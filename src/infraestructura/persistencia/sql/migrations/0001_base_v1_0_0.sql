@@ -1,8 +1,5 @@
-BEGIN TRANSACTION;
--- Este script se ejecuta en cada arranque de la app (ver ejecutar() en infraestructura/ui/flet/app.py): NO debe borrar tablas.
--- Todas las tablas se crean con IF NOT EXISTS, asi el script es idempotente y conserva los datos.
--- Creacion de esquema de base de datos
--- create schema if not exists appbasquet;
+-- Esquema base congelado en v1.0.0 (US-204, ADR-004).
+-- yoyo-migrations envuelve cada migracion en su propia transaccion, por eso no lleva BEGIN/COMMIT.
 -- Tabla usuario
 CREATE TABLE IF NOT EXISTS usuario (
     idUsuario integer PRIMARY KEY AUTOINCREMENT,
@@ -121,7 +118,7 @@ CREATE TABLE IF NOT EXISTS partidoCuarto (
     nroCuarto integer NOT NULL CHECK(nroCuarto >= 1),
     puntos integer NOT NULL CHECK(puntos >= 0),
     PRIMARY KEY (idPartido, idClub, nroCuarto),
-    FOREIGN KEY (idPartido) REFERENCES partido (idPartido) ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (idPartido) REFERENCES partido (idPartido) ON DELETE CASCADE on UPDATE CASCADE,
     FOREIGN KEY (idClub) REFERENCES club (idClub) ON DELETE RESTRICT ON UPDATE CASCADE
 ) STRICT;
 -- Tabla jugador Partido
@@ -185,4 +182,3 @@ CREATE TABLE IF NOT EXISTS estadisticaEquipoPartido (
     FOREIGN KEY (idPartido) REFERENCES partido (idPartido) ON DELETE CASCADE ON UPDATE CASCADE,
     FOREIGN KEY (idClub) REFERENCES club (idClub) ON DELETE RESTRICT ON UPDATE CASCADE
 ) STRICT;
-COMMIT;

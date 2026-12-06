@@ -1,6 +1,11 @@
 import sqlite3
 
 from infraestructura.logger import get_logger
+from infraestructura.persistencia.migraciones import (
+    MigracionError,
+    aplicar_migraciones,
+    aplicar_migraciones_en_memoria,
+)
 
 logger = get_logger(__name__)
 
@@ -12,8 +17,9 @@ class SQLiteManager:
     vistas, la carga de datos semilla y la limpieza de la base de datos.
 
     Args:
-        db_path (str): Ruta al archivo ``.db`` de SQLite (se crea si no existe).
-        schema_path (str): Ruta al archivo SQL que define las tablas.
+        db_path (str): Ruta al archivo ``.db`` de SQLite (se crea si no existe)
+            o ``":memory:"`` para pruebas en memoria.
+        migrations_dir (str): Carpeta con los archivos ``.sql`` de migracion.
         views_path (str): Ruta al archivo SQL que define las vistas.
         seed_path (str | None): Ruta al archivo SQL con datos de prueba.
             Si es ``None`` :meth:`cargar_seed` no ejecutará ningún script.
@@ -28,13 +34,13 @@ class SQLiteManager:
     def __init__(
         self,
         db_path: str,
-        schema_path: str,
+        migrations_dir: str,
         views_path: str,
         seed_path: str | None = None,
         limpieza_path: str | None = None,
     ):
         self.db_path = db_path
-        self.schema_path = schema_path
+        self.migrations_dir = migrations_dir
         self.views_path = views_path
         self.seed_path = seed_path
         self.limpieza_path = limpieza_path
@@ -60,37 +66,40 @@ class SQLiteManager:
         return self.conexion
 
     def inicializar_schema(self) -> None:
-        """Ejecuta los scripts SQL de esquema y vistas sobre la conexión activa.
+        """Aplica las migraciones pendientes y recrea las vistas SQL sobre la conexión activa.
 
-        Carga y ejecuta primero ``schema.sql`` (tablas) y luego ``views.sql``
-        (vistas). Los errores se registran en el logger pero no se propagan,
-        permitiendo que la aplicación continúe.
+        Primero ejecuta las migraciones de ``migrations_dir`` (vía ``yoyo-migrations`` en
+        bases en disco, o en memoria para ``":memory:"``) y luego aplica ``views.sql``.
+        Si ocurre un error, se registra en el logger y se propaga :class:`MigracionError`
+        para evitar que la aplicación continúe con una base a medio migrar (US-204, AC5).
 
         Raises:
-            No propaga excepciones; registra :class:`sqlite3.Error`,
-            :class:`FileNotFoundError` y :class:`OSError` vía logger.
+            MigracionError: si la conexión no está abierta, falla alguna migración o
+                falla la creación de vistas.
 
         Returns:
             None
         """
         if self.conexion is None:
-            logger.error("No se puede inicializar el esquema: La conexion no fue abierta (falta llamar a connect())")
-            return
-        try:
-            # 1. Cargamos las tablas (schema.sql)
-            with open(self.schema_path, encoding="utf-8") as archivo_sql:
-                schema = archivo_sql.read()
-            self.conexion.executescript(schema)
+            mensaje = "No se puede inicializar el esquema: La conexion no fue abierta (falta llamar a connect())"
+            logger.error(mensaje)
+            raise MigracionError(mensaje)
 
-            # 2. Cargamos las vistas (views.sql) - si es que hay
+        # 1. Aplicamos migraciones pendientes de tablas (yoyo-migrations)
+        if self.db_path == ":memory:":
+            aplicar_migraciones_en_memoria(self.conexion, self.migrations_dir)
+        else:
+            aplicar_migraciones(self.db_path, self.migrations_dir)
+
+        # 2. Recreamos las vistas (views.sql) despues de migrar
+        try:
             with open(self.views_path, encoding="utf-8") as archivo_vistas:
                 vistas = archivo_vistas.read()
             self.conexion.executescript(vistas)
-
-            logger.info("Esquema de db y vistas creado correctamente")
+            logger.info("Esquema de db y vistas inicializado correctamente")
         except (sqlite3.Error, FileNotFoundError, OSError) as e:
-            logger.error(f"Error al crear la vistas o la db: {e}")
-            return
+            logger.exception("Error al recrear las vistas de la base de datos")
+            raise MigracionError(f"Error al crear las vistas de la base de datos: {e}") from e
 
     def cargar_seed(self) -> None:
         """Carga el script SQL de datos semilla en la base de datos.

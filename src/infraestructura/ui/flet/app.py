@@ -6,6 +6,7 @@ pasa a las pantallas, que solo dependen de casos de uso y DTOs.
 
 import os
 import sqlite3
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -67,6 +68,7 @@ from infraestructura.observabilidad import nueva_accion
 from infraestructura.persistencia.database_manager import SQLiteManager
 from infraestructura.persistencia.json_estado_aviso_almacen import JsonEstadoAvisoAlmacen
 from infraestructura.persistencia.json_sesion_almacen import JsonSesionAlmacen
+from infraestructura.persistencia.migraciones import MigracionError
 from infraestructura.repositorios.sqlite_club_repositorio import SqliteClubRepositorio
 from infraestructura.repositorios.sqlite_competencia_repositorio import SqliteCompetenciaRepositorio
 from infraestructura.repositorios.sqlite_jugador_repositorio import SqliteJugadorRepositorio
@@ -491,6 +493,33 @@ def _main(page: ft.Page, deps: Dependencias, aviso_version: Callable[[ft.Page], 
         aviso_version(page)  # despues de dibujar: la consulta a GitHub nunca demora la primera pantalla
 
 
+def _mostrar_error_arranque(mensaje: str) -> None:
+    """Muestra un mensaje claro cuando falla el arranque (por ej., una migracion) sin abrir la app."""
+    detalle = (
+        f"No se pudo iniciar StatsPro porque fallo la actualizacion de la base de datos.\n\n"
+        f"Detalle: {mensaje}\n\n"
+        f"Tus datos anteriores no fueron modificados. Revisa el log en:\n{r.APP_LOG_FILE}"
+    )
+    print(detalle, file=sys.stderr)
+
+    def _pantalla_error(page: ft.Page) -> None:
+        page.title = "StatsPro — Error al iniciar"
+        page.window.width = 560
+        page.window.height = 320
+        page.padding = 24
+        page.add(
+            ft.Column(
+                controls=[
+                    ft.Text("Error al actualizar la base de datos", size=20, weight=ft.FontWeight.BOLD),
+                    ft.Text(detalle, selectable=True),
+                ],
+                spacing=12,
+            )
+        )
+
+    ft.run(_pantalla_error, assets_dir=r.ASSETS_DIR)
+
+
 def ejecutar() -> None:
     """
     Abre la base, arma las dependencias y la ventana; bloquea hasta que se cierra la ventana.
@@ -498,13 +527,18 @@ def ejecutar() -> None:
     logger.info("Iniciando la interfaz grafica")
     # SQLite crea el archivo de la base, pero no su carpeta (la primera vez, ~/.statspro/ puede no existir)
     os.makedirs(r.DATOS_DIR, exist_ok=True)
-    db = SQLiteManager(r.DB_FILE, r.SCHEMA_SQL, r.VISTA_SQL)
+    db = SQLiteManager(r.DB_FILE, r.MIGRATIONS_DIR, r.VISTA_SQL)
     conexion = db.connect()
     try:
         # El esquema y la sesion recordada son la accion "arranque" (US-110). ft.run queda afuera: si no,
         # las tareas de Flet heredarian este contexto y todos los clics saldrian con el mismo correlation_id.
         with nueva_accion("arranque"):
-            db.inicializar_schema()
+            try:
+                db.inicializar_schema()
+            except MigracionError as err:
+                logger.error("Arranque abortado por fallo de migracion", extra={"error": str(err)})
+                _mostrar_error_arranque(str(err))
+                return
             deps = construir_dependencias(conexion, Pbkdf2PasswordHasher(), JsonSesionAlmacen(Path(r.SESSION_FILE)))
         # assets_dir absoluta: relativa, Flet la buscaria desde donde se lanzo la app y no encontraria el logo
         aviso_version = armar_aviso_version(Path(r.AVISO_VERSION_FILE))
