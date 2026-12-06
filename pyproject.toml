@@ -11,6 +11,7 @@ requires-python = ">=3.12"
 dependencies = [
     "flet[desktop]==1.1.3",
     "pandas==3.1.1",
+    "yoyo-migrations==9.0.0",
 ]
 
 # Comando "statspro" al instalar el paquete (por ahora: uv tool install --editable .)
