@@ -587,36 +587,36 @@ Centraliza las reglas obligatorias del dominio para que desarrollo y testing sea
 
 ## 7. Requisitos No Funcionales (NFR)
 
-| ID    | Requisito           | Medición / Umbral                                                                        | Severidad  |
-| ----- | ------------------- | ---------------------------------------------------------------------------------------- | ---------- |
-| NFR-1 | Portabilidad        | Ejecución nativa en Windows 10+, Linux, macOS, Android 9+ (sin iOS — ver nota en US-404) | Bloqueante |
-| NFR-2 | Rendimiento Ingesta | Procesamiento de Excel con Pandas < 5 seg                                                | Alta       |
-| NFR-3 | Fiabilidad de Datos | Integridad referencial en SQLite (FKs activas)                                           | Bloqueante |
-| NFR-4 | Usabilidad          | Carga de partido completo en < 3 clics desde selección de archivo                        | Media      |
-| NFR-5 | Arranque            | Tiempo de inicio de la GUI < 3 seg en entorno objetivo                                   | Alta       |
-| NFR-6 | Offline             | 100% de funcionalidades críticas sin conexión a internet                                 | Bloqueante |
-| NFR-7 | Cobertura de Tests  | ≥80% no críticos; ≥95% en módulos críticos (ver Catálogo de Criticidad)                  | Alta       |
-| NFR-8 | Compatibilidad de datos | Actualizar la app nunca pierde ni rompe los datos del usuario: migraciones aditivas y backfills explícitos de metadatos técnicos (sección 3) | Bloqueante |
-| NFR-9 | Sincronización futura | La sincronización no bloquea la UI ni la operación offline; los cambios locales pendientes sobreviven reinicios y fallos de red | Bloqueante para Hito 5 |
+| ID    | Requisito               | Medición / Umbral                                                                                                                            | Severidad              |
+| ----- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| NFR-1 | Portabilidad            | Ejecución nativa en Windows 10+, Linux, macOS, Android 9+ (sin iOS — ver nota en US-404)                                                     | Bloqueante             |
+| NFR-2 | Rendimiento Ingesta     | Procesamiento de Excel con Pandas < 5 seg                                                                                                    | Alta                   |
+| NFR-3 | Fiabilidad de Datos     | Integridad referencial en SQLite (FKs activas)                                                                                               | Bloqueante             |
+| NFR-4 | Usabilidad              | Carga de partido completo en < 3 clics desde selección de archivo                                                                            | Media                  |
+| NFR-5 | Arranque                | Tiempo de inicio de la GUI < 3 seg en entorno objetivo                                                                                       | Alta                   |
+| NFR-6 | Offline                 | 100% de funcionalidades críticas sin conexión a internet                                                                                     | Bloqueante             |
+| NFR-7 | Cobertura de Tests      | ≥80% no críticos; ≥95% en módulos críticos (ver Catálogo de Criticidad)                                                                      | Alta                   |
+| NFR-8 | Compatibilidad de datos | Actualizar la app nunca pierde ni rompe los datos del usuario: migraciones aditivas y backfills explícitos de metadatos técnicos (sección 3) | Bloqueante             |
+| NFR-9 | Sincronización futura   | La sincronización no bloquea la UI ni la operación offline; los cambios locales pendientes sobreviven reinicios y fallos de red              | Bloqueante para Hito 5 |
 
 ---
 
 ## 8. Registro de Decisiones Arquitectónicas (ADR)
 
-| ID      | Título                   | Estado                                                                                    | Decisión                                                                                                                                           | Bloquea         |
-| ------- | ------------------------ | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| ADR-001 | Arquitectura Local-First | Aprobado (`docs/adr/ADR-001-arquitectura-local-first.md`)                                 | SQLite + offline-first                                                                                                                             | Hito 1          |
-| ADR-002 | Framework UI             | Aprobado (`docs/adr/ADR-002-framework-ui.md`)                                             | Flet (Python puro); se descarta Compose Multiplatform. Desde 2026-10-31 es la única interfaz (la CLI se retira)                                    | US-105          |
-| ADR-003 | Protocolo de Ingesta     | Pendiente — propuesta con archivos reales (`docs/adr/ADR-003-protocolo-ingesta-excel.md`) | Mapeo fijo en código, buscando encabezados por texto; falta elegir la librería de PDF                                                              | US-201, US-206  |
-| ADR-004 | Versionado de DB         | Aprobado (`docs/adr/ADR-004-versionado-db.md`)                                          | `yoyo-migrations` desde su API Python; sin SQLAlchemy; migraciones aditivas y backfills técnicos explícitos (sección 3)                            | US-204          |
-| ADR-005 | Reportes PDF             | Aprobado (`docs/adr/ADR-005-reportes-pdf.md`)                                             | `reportlab`; se descarta `weasyprint`                                                                                                              | US-302          |
-| ADR-006 | Seguridad y Cifrado      | Aprobado v1.0.0 / Pendiente Hito 4 (`docs/adr/ADR-006-seguridad-cifrado.md`)              | Hash de passwords con `pbkdf2_hmac` y salt dinámico; cifrado DB (SQLCipher) y migración a bcrypt/argon2 quedan para Hito 4, con preguntas abiertas | US-104 / Hito 4 |
-| ADR-007 | Motor de Visualización   | Aprobado (`docs/adr/ADR-007-motor-visualizacion.md`)                                      | `matplotlib`; se descarta `plotly` para este motor                                                                                                 | US-301          |
-| ADR-008 | Estrategia de Backup     | Aprobado (`docs/adr/ADR-008-estrategia-backup.md`)                                        | Exportación/restauración manual con `VACUUM INTO`/backup online de SQLite                                                                          | Hito 4          |
-| ADR-009 | Pipeline CI/CD           | Aprobado, ya implementado (`docs/adr/ADR-009-pipeline-cicd.md`)                           | GitHub Actions (hosted) para lint, tests y cobertura automáticos                                                                                   | US-109          |
-| ADR-010 | Carga del rival          | Aprobado, ya implementado (`docs/adr/ADR-010-carga-rival-y-totales.md`)                   | Boxscore completo solo del club propio; del rival, totales en `estadisticaEquipoPartido` o boxscore con alta automática en la misma transacción   | US-113          |
-| ADR-011 | Logs estructurados       | Aprobado, ya implementado (`docs/adr/ADR-011-logs-estructurados.md`)                      | `logging` de la biblioteca estándar con formatter JSON propio y `ContextVar` para el `correlation_id`; sin structlog ni servicio externo           | US-110          |
-| ADR-012 | Sincronización local-first | Aprobado para la preparación local; proveedor pendiente del spike (`docs/adr/ADR-012-sincronizacion-local-first.md`) | SQLite local + UUID de sincronización, outbox transaccional y tombstones; Supabase candidato para Hito 5 | US-231 / Hito 5 |
+| ID      | Título                     | Estado                                                                                                               | Decisión                                                                                                                                           | Bloquea         |
+| ------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| ADR-001 | Arquitectura Local-First   | Aprobado (`docs/adr/ADR-001-arquitectura-local-first.md`)                                                            | SQLite + offline-first                                                                                                                             | Hito 1          |
+| ADR-002 | Framework UI               | Aprobado (`docs/adr/ADR-002-framework-ui.md`)                                                                        | Flet (Python puro); se descarta Compose Multiplatform. Desde 2026-10-31 es la única interfaz (la CLI se retira)                                    | US-105          |
+| ADR-003 | Protocolo de Ingesta       | Pendiente — propuesta con archivos reales (`docs/adr/ADR-003-protocolo-ingesta-excel.md`)                            | Mapeo fijo en código, buscando encabezados por texto; falta elegir la librería de PDF                                                              | US-201, US-206  |
+| ADR-004 | Versionado de DB           | Aprobado (`docs/adr/ADR-004-versionado-db.md`)                                                                       | `yoyo-migrations` desde su API Python; sin SQLAlchemy; migraciones aditivas y backfills técnicos explícitos (sección 3)                            | US-204          |
+| ADR-005 | Reportes PDF               | Aprobado (`docs/adr/ADR-005-reportes-pdf.md`)                                                                        | `reportlab`; se descarta `weasyprint`                                                                                                              | US-302          |
+| ADR-006 | Seguridad y Cifrado        | Aprobado v1.0.0 / Pendiente Hito 4 (`docs/adr/ADR-006-seguridad-cifrado.md`)                                         | Hash de passwords con `pbkdf2_hmac` y salt dinámico; cifrado DB (SQLCipher) y migración a bcrypt/argon2 quedan para Hito 4, con preguntas abiertas | US-104 / Hito 4 |
+| ADR-007 | Motor de Visualización     | Aprobado (`docs/adr/ADR-007-motor-visualizacion.md`)                                                                 | `matplotlib`; se descarta `plotly` para este motor                                                                                                 | US-301          |
+| ADR-008 | Estrategia de Backup       | Aprobado (`docs/adr/ADR-008-estrategia-backup.md`)                                                                   | Exportación/restauración manual con `VACUUM INTO`/backup online de SQLite                                                                          | Hito 4          |
+| ADR-009 | Pipeline CI/CD             | Aprobado, ya implementado (`docs/adr/ADR-009-pipeline-cicd.md`)                                                      | GitHub Actions (hosted) para lint, tests y cobertura automáticos                                                                                   | US-109          |
+| ADR-010 | Carga del rival            | Aprobado, ya implementado (`docs/adr/ADR-010-carga-rival-y-totales.md`)                                              | Boxscore completo solo del club propio; del rival, totales en `estadisticaEquipoPartido` o boxscore con alta automática en la misma transacción    | US-113          |
+| ADR-011 | Logs estructurados         | Aprobado, ya implementado (`docs/adr/ADR-011-logs-estructurados.md`)                                                 | `logging` de la biblioteca estándar con formatter JSON propio y `ContextVar` para el `correlation_id`; sin structlog ni servicio externo           | US-110          |
+| ADR-012 | Sincronización local-first | Aprobado para la preparación local; proveedor pendiente del spike (`docs/adr/ADR-012-sincronizacion-local-first.md`) | SQLite local + UUID de sincronización, outbox transaccional y tombstones; Supabase candidato para Hito 5                                           | US-231 / Hito 5 |
 
 Estructura canónica de un ADR (ver `docs/documentacion_app_estadistica/ADR/template_adr.md`): Contexto → Alternativas Consideradas → Decisión Tomada → Ventajas y Desventajas. Los ADR escritos viven en `docs/adr/` (no en el submódulo de documentación, que es de otro repositorio). ADR-003 sigue pendiente de elegir la librería de PDF; ADR-006 conserva preguntas para el Hito 4; ADR-012 deja pendiente la validación del proveedor y del protocolo remoto hasta completar el spike.
 
@@ -1424,22 +1424,23 @@ Se revisó en modo oscuro. Login y registro usan el formato del muestrario para 
 - **Esfuerzo:** M (3-5 días) · **Prioridad:** Media · **Dependencias:** US-107, US-108 · **Estado:** ✅ Hecha (2026-11-27)
 - **Antes era la US-108.** El "comando" como unidad de trazabilidad pasa a ser la **acción del usuario** en la GUI (un botón que invoca un caso de uso).
 - **Objetivo Funcional:** proveer observabilidad transversal estructurada para depuración y soporte, con correlación de eventos extremo-a-extremo por acción del usuario.
-> **Decisiones tomadas (2026-11-27, ver ADR-011):**
->
-> - **Nombre explícito de cada acción:** `ejecutar_mostrando_errores(accion, etiqueta, nombre="clubes.crear")`, con el formato
->   `pantalla.que_hace`. Es obligatorio (keyword-only): una pantalla nueva no puede olvidarse de nombrar su acción.
-> - **JSON con la biblioteca estándar:** `FormateadorJson` propio (`json.dumps`), sin `structlog` ni `python-json-logger`.
-> - **Sink por variables de entorno:** `STATSPRO_LOG_SINK=archivo|consola` (default `archivo`, `~/.statspro/logs/app.log`) y
->   `STATSPRO_LOG_NIVEL` (default `INFO`). Un valor desconocido usa el default: un error de tipeo no impide abrir la app. Sin Seq,
->   SigNoz ni otro servicio: se evaluó un `docker compose` para desarrollo y se descartó (con `consola` + `jq` alcanza).
-> - **Eventos de entidades en los casos de uso**, con `logging.getLogger(__name__)` de la biblioteca estándar: la aplicación no
->   importa infraestructura. El `correlation_id` lo agrega el handler, no el que loguea.
-> - **Arranque y navegación también son acciones:** el esquema y la sesión recordada salen con `accion="arranque"`; cada cambio de
->   pantalla, con `accion="navegar"`. Si una acción abre otra (Guardar navega), sigue el `correlation_id` de la de afuera.
-> - **Los filtros van en el handler**, no en el logger raíz: los filtros de un logger no ven lo que propagan sus hijos.
-> - **Emails tapados** además de los secretos: son dato personal (y los mensajes de dominio a veces los incluyen). El login fallido
->   se loguea sin el email.
-> - Fuera de alcance por ahora: importación Excel y backup/restore (no existen todavía; se suman en la US-216 y las US-402 y US-410).
+
+  > **Decisiones tomadas (2026-11-27, ver ADR-011):**
+  >
+  > - **Nombre explícito de cada acción:** `ejecutar_mostrando_errores(accion, etiqueta, nombre="clubes.crear")`, con el formato
+  >   `pantalla.que_hace`. Es obligatorio (keyword-only): una pantalla nueva no puede olvidarse de nombrar su acción.
+  > - **JSON con la biblioteca estándar:** `FormateadorJson` propio (`json.dumps`), sin `structlog` ni `python-json-logger`.
+  > - **Sink por variables de entorno:** `STATSPRO_LOG_SINK=archivo|consola` (default `archivo`, `~/.statspro/logs/app.log`) y
+  >   `STATSPRO_LOG_NIVEL` (default `INFO`). Un valor desconocido usa el default: un error de tipeo no impide abrir la app. Sin Seq,
+  >   SigNoz ni otro servicio: se evaluó un `docker compose` para desarrollo y se descartó (con `consola` + `jq` alcanza).
+  > - **Eventos de entidades en los casos de uso**, con `logging.getLogger(__name__)` de la biblioteca estándar: la aplicación no
+  >   importa infraestructura. El `correlation_id` lo agrega el handler, no el que loguea.
+  > - **Arranque y navegación también son acciones:** el esquema y la sesión recordada salen con `accion="arranque"`; cada cambio de
+  >   pantalla, con `accion="navegar"`. Si una acción abre otra (Guardar navega), sigue el `correlation_id` de la de afuera.
+  > - **Los filtros van en el handler**, no en el logger raíz: los filtros de un logger no ven lo que propagan sus hijos.
+  > - **Emails tapados** además de los secretos: son dato personal (y los mensajes de dominio a veces los incluyen). El login fallido
+  >   se loguea sin el email.
+  > - Fuera de alcance por ahora: importación Excel y backup/restore (no existen todavía; se suman en la US-216 y las US-402 y US-410).
 
 - **Eventos de log obligatorios:** inicio/fin de cada acción del usuario (pantalla, acción, resultado y duración); `LoginLocalUseCase`/cierre de sesión, `SessionManager.set_active_club` (US-104/106), fallos de autenticación; inicio/fin de transacciones críticas (`CargarPartidoUseCase` de US-108; importación Excel y backup/restore cuando existan, US-201 y US-402); creación/actualización de entidades principales; excepciones de dominio y errores de infraestructura, clasificados por severidad.
 - **Criterios de Aceptación:**
@@ -1535,7 +1536,7 @@ ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev`). El `.exe` pr
   - **AC18 — Labels automáticos** (`pr-meta.yml`): por capa según las carpetas (`.github/labeler.yml`), y la épica (`H1-E2`), la
     US (`US-107`) y el milestone de la HU, encontrada por `Closes #N` o por el número de la rama.
   - **AC19 — Benchmarks de consultas:** `pytest-benchmark` en `tests/benchmarks/`, fuera de la suite normal (`-m "not
-    benchmark"` en `pyproject.toml`); el job `benchmark` los corre en cada PR y en cada push a una rama base. Miden 19
+benchmark"` en `pyproject.toml`); el job `benchmark` los corre en cada PR y en cada push a una rama base. Miden 19
     consultas (las lecturas de los cinco repositorios, las vistas de `views.sql` y las dos escrituras transaccionales) sobre
     datos de volumen en dos escalas (`temporada`: 240 partidos; `x10`: 2.400) y guardan el `EXPLAIN QUERY PLAN` de cada una.
     El reporte va en un **segundo comentario** editable (`<!-- resumen-benchmark -->`): tabla por repositorio con la mediana
@@ -1585,40 +1586,6 @@ base) elige **yoyo-migrations** (sección 8); la US-204 lo implementa.
 
 Se puede tomar cualquier historia cuyas dependencias estén todas mergeadas en `main`. Las que no
 dependen de nada se pueden tomar desde el primer día.
-
-| US     | Qué deja hecho                                             | Depende de              | Tamaño | Sale de |
-| ------ | ---------------------------------------------------------- | ----------------------- | ------ | ------- |
-| US-204 | Migraciones con yoyo; la base de v1.0.0 como punto de partida | v1.0.0 publicada        | M      | US-204  |
-| US-231 | Identidades estables y metadatos locales para sincronización futura | US-204, ADR-012 | M | nueva |
-| US-208 | Copia de la base antes de migrar; bloqueo de bases más nuevas | US-204                  | S      | US-204  |
-| US-209 | El CI rechaza migraciones destructivas o editadas           | US-204                  | S      | nueva   |
-| US-206 | Lectura del listado de jugadores de la CAB en Excel         | —                       | S      | US-206  |
-| US-210 | Lectura del listado en PDF                                  | US-206, ADR-003         | S      | US-206  |
-| US-211 | `IdentificadorJugadores` (nombre → jugador del club)        | —                       | S      | US-206  |
-| US-212 | Caso de uso para importar una lista de buena fe             | US-206, US-211          | M      | US-206  |
-| US-213 | Importar lista desde archivo en `ListaBuenaFeScreen`        | US-212                  | S      | US-206  |
-| US-201 | Lectura de la planilla de partido en Excel                  | US-206                  | M      | US-201  |
-| US-214 | Lectura de la planilla de partido en PDF                    | US-201, US-210          | S      | US-201  |
-| US-215 | Validación de la planilla contra la fila `TOTALES`          | US-201                  | XS     | US-201  |
-| US-216 | Caso de uso para importar una planilla de partido           | US-201, US-211, US-215  | M      | US-201  |
-| US-217 | `ImportScreen`: importar una planilla con vista previa      | US-216                  | M      | US-201  |
-| US-207 | Carga masiva de planillas                                   | US-217                  | S      | US-207  |
-| US-202 | `formulas.py`: tiro y eficiencia                            | —                       | S      | US-202  |
-| US-218 | Promedio de puntos por cuarto                               | —                       | S      | US-202  |
-| US-219 | Valores cada 40 minutos y aviso de muestra chica            | —                       | XS     | US-202  |
-| US-203 | `AnalyticsService` (interfaz completa) y boxscore de un partido | —                    | S      | US-203  |
-| US-220 | Totales de jugador por competencia, categoría y año         | US-203                  | M      | US-203  |
-| US-221 | Partidos y totales de un club (a favor y en contra)         | US-203                  | M      | US-203  |
-| US-222 | Puntos por cuarto de un club                                | US-203                  | S      | US-203  |
-| US-223 | Evolución de un jugador partido a partido                   | US-203, US-202          | S      | US-203  |
-| US-224 | Métricas avanzadas en el detalle de partido                 | US-202, US-203          | M      | US-203  |
-| US-225 | Barra común de filtros de estadísticas                      | —                       | S      | US-205  |
-| US-226 | Caso de uso de líderes de una competencia                   | US-220, US-202, US-219  | S      | US-205  |
-| US-205 | `LideresScreen`                                             | US-225, US-226          | S      | US-205  |
-| US-227 | Caso de uso de comparativa entre dos clubes                 | US-221, US-222, US-202, US-218, US-219 | M | US-202 |
-| US-228 | `ComparativaScreen`                                         | US-227, US-225          | S      | US-205  |
-| US-229 | Caso de uso de comparativa de jugadores                     | US-220, US-202, US-219  | S      | US-202  |
-| US-230 | Pantalla de comparativa de jugadores                        | US-229, US-225          | S      | nueva   |
 
 **Puntos donde dos historias en paralelo pueden chocar** (se resuelven con una línea cada una):
 `pyproject.toml`/`uv.lock` (US-204, US-206, US-210 suman dependencias; si chocan, `uv lock`), el
@@ -1683,42 +1650,21 @@ los que usa.
 
 #### US-204 — Migraciones de Esquema con yoyo y Base v1.0.0
 
-- **Esfuerzo:** M (3-5 días) · **Prioridad:** Urgente (es la primera del hito) · **Depende de:**
-  v1.0.0 publicada · **Toca la base:** sí, solo agrega las tablas de control de yoyo; no cambia
-  ninguna tabla de datos
-- **Objetivo:** que una versión nueva de la app pueda agregar tablas o columnas a la base de un
-  usuario sin perder sus datos, aplicando las migraciones pendientes al abrir.
-- **Entrega:** la carpeta `migrations/` con `0001_base_v1_0_0.sql`, la función que aplica las
-  migraciones pendientes al arrancar y la guía para escribir una. La usan la US-208, la US-209,
-  la US-410 y toda historia futura que agregue algo a la base.
-- **Por qué yoyo-migrations (ADR-004):** las migraciones son archivos `.sql` planos como los que ya
-  usa el proyecto. No necesita SQLAlchemy (Alembic sí, y el proyecto no tiene ORM). Registra lo
-  aplicado en una tabla propia y corre cada migración en una transacción. Es el mismo modelo que las
-  migraciones de Supabase: archivos numerados que se aplican una vez y en orden.
+- **Esfuerzo:** M (3-5 días) · **Prioridad:** Urgente (es la primera del hito) · **Depende de:** v1.0.0 publicada · **Toca la base:** sí, solo agrega las tablas de control de yoyo; no cambia ninguna tabla de datos
+- **Objetivo:** que una versión nueva de la app pueda agregar tablas o columnas a la base de un usuario sin perder sus datos, aplicando las migraciones pendientes al abrir.
+- **Entrega:** la carpeta `migrations/` con `0001_base_v1_0_0.sql`, la función que aplica las migraciones pendientes al arrancar y la guía para escribir una. La usan la US-208, la US-209, la US-410 y toda historia futura que agregue algo a la base.
+- **Por qué yoyo-migrations (ADR-004):** las migraciones son archivos `.sql` planos como los que ya usa el proyecto. No necesita SQLAlchemy (Alembic sí, y el proyecto no tiene ORM). Registra lo aplicado en una tabla propia y corre cada migración en una transacción. Es el mismo modelo que las migraciones de Supabase: archivos numerados que se aplican una vez y en orden.
 - **Alcance:**
-  - `0001_base_v1_0_0.sql` es **copia exacta** del `schema.sql` del tag `v1.0.0`. `schema.sql` se
-    borra: desde acá las tablas solo existen por migraciones. `views.sql`, `seed.sql` y
-    `limpieza.sql` siguen como están.
-  - `DatabaseManager.inicializar_schema` pasa a aplicar las migraciones pendientes y después
-    recrear las vistas (`views.sql`). Los tests que creaban la base con `schema.sql` la crean igual
-    que la app.
+  - `0001_base_v1_0_0.sql` es **copia exacta** del `schema.sql` del tag `v1.0.0`. `schema.sql` se borra: desde acá las tablas solo existen por migraciones. `views.sql`, `seed.sql` y `limpieza.sql` siguen como están.
+  - `DatabaseManager.inicializar_schema` pasa a aplicar las migraciones pendientes y después recrear las vistas (`views.sql`). Los tests que creaban la base con `schema.sql` la crean igual que la app.
 - **Criterios de Aceptación:**
-  - **AC1 — ADR:** `docs/adr/ADR-004-versionado-db.md` queda aprobado con yoyo-migrations y la regla
-    de migraciones aditivas de la sección 3.
+  - **AC1 — ADR:** `docs/adr/ADR-004-versionado-db.md` queda aprobado con yoyo-migrations y la regla de migraciones aditivas de la sección 3.
   - **AC2 — Base nueva:** sobre una base vacía se aplican todas las migraciones y la app abre.
-  - **AC3 — Base de un usuario de v1.0.0:** una base con las tablas de v1.0.0 y sin las tablas de
-    yoyo se reconoce como v1.0.0. La `0001` se marca como aplicada **sin ejecutarse** y se aplican
-    solo las siguientes. No se pierde ni cambia ninguna fila.
+  - **AC3 — Base de un usuario de v1.0.0:** una base con las tablas de v1.0.0 y sin las tablas de yoyo se reconoce como v1.0.0. La `0001` se marca como aplicada **sin ejecutarse** y se aplican solo las siguientes. No se pierde ni cambia ninguna fila.
   - **AC4 — Al día:** si no hay pendientes, no se hace nada (abrir dos veces da el mismo resultado).
-  - **AC5 — Falla:** una migración que falla no deja cambios (su transacción se deshace), la app no
-    abre y muestra un mensaje claro. Se registra en el log. Hoy `inicializar_schema` registra el
-    error y sigue de largo: eso se cambia, porque abrir con una base a medio migrar rompe después.
-  - **AC6 — Binario:** el instalador de un _pre-release_ abre una base creada con la v1.0.0 y la
-    migra (yoyo se instala con `flet build`; se prueba como el AC14 de la US-109).
-- **Testing Mínimo:** _integración_ con una base v1.0.0 con datos (armada con la `0001` y
-  `seed.sql`) más una migración de prueba (`tests/.../migraciones_prueba/0002_agrega_columna.sql`,
-  una columna con `DEFAULT`): la cantidad de filas de cada tabla no cambia y la columna existe. Base
-  vacía, base al día y una migración rota que se deshace entera.
+  - **AC5 — Falla:** una migración que falla no deja cambios (su transacción se deshace), la app no abre y muestra un mensaje claro. Se registra en el log. Hoy `inicializar_schema` registra el error y sigue de largo: eso se cambia, porque abrir con una base a medio migrar rompe después.
+  - **AC6 — Binario:** el instalador de un _pre-release_ abre una base creada con la v1.0.0 y la migra (yoyo se instala con `flet build`; se prueba como el AC14 de la US-109).
+- **Testing Mínimo:** _integración_ con una base v1.0.0 con datos (armada con la `0001` y `seed.sql`) más una migración de prueba (`tests/.../migraciones_prueba/0002_agrega_columna.sql`, una columna con `DEFAULT`): la cantidad de filas de cada tabla no cambia y la columna existe. Base vacía, base al día y una migración rota que se deshace entera.
 - **Archivos:**
 
 ```text
@@ -2152,18 +2098,19 @@ tomar en paralelo con la H2-E1. La US-203 tampoco depende de nada y abre la lect
   `PandasAnalyticsService` con `get_boxscore_partido(partido_id)` implementado y los demás métodos
   lanzando `NotImplementedError` hasta que los complete su historia:
 
-| Método                                                                            | Lo implementa |
-| --------------------------------------------------------------------------------- | ------------- |
-| `get_boxscore_partido(partido_id)`                                                | US-203        |
-| `get_totales_jugador(jugador_id, *, competencia_id, anio, categoria_id, condicion)` | US-220      |
-| `get_partidos_club(club_id, *, competencia_id, anio, categoria_id, condicion)`    | US-221        |
-| `get_totales_club(club_id, *, competencia_id, anio, categoria_id, condicion)`     | US-221        |
-| `get_cuartos_club(club_id, *, competencia_id, anio, categoria_id)`                | US-222        |
-| `get_evolucion_jugador(jugador_id, metrica, *, competencia_id, anio, categoria_id, condicion)` | US-223 |
+| Método                                                                                         | Lo implementa |
+| ---------------------------------------------------------------------------------------------- | ------------- |
+| `get_boxscore_partido(partido_id)`                                                             | US-203        |
+| `get_totales_jugador(jugador_id, *, competencia_id, anio, categoria_id, condicion)`            | US-220        |
+| `get_partidos_club(club_id, *, competencia_id, anio, categoria_id, condicion)`                 | US-221        |
+| `get_totales_club(club_id, *, competencia_id, anio, categoria_id, condicion)`                  | US-221        |
+| `get_cuartos_club(club_id, *, competencia_id, anio, categoria_id)`                             | US-222        |
+| `get_evolucion_jugador(jugador_id, metrica, *, competencia_id, anio, categoria_id, condicion)` | US-223        |
 
-  Los filtros son los de la barra común de la sección 6; `condicion` es local, visitante o `None`.
-  Todos son opcionales: sin ninguno, el acumulado es global (toda la carrera o toda la historia del
-  club).
+Los filtros son los de la barra común de la sección 6; `condicion` es local, visitante o `None`.
+Todos son opcionales: sin ninguno, el acumulado es global (toda la carrera o toda la historia del
+club).
+
 - **Criterios de Aceptación:**
   - **AC1:** `PandasAnalyticsService` lee **solo de las vistas SQL** con `pandas.read_sql()`. Los
     recortes se resuelven en pandas sobre lo leído, no con una vista nueva por cada combinación.
@@ -2413,20 +2360,20 @@ aprobados.
 
 ### Mapa de dependencias del Hito 3
 
-| US     | Qué deja hecho                                         | Depende de                     | Tamaño | Sale de |
-| ------ | ------------------------------------------------------ | ------------------------------ | ------ | ------- |
-| US-301 | `ChartGenerator` (matplotlib → imagen en memoria)      | —                              | S      | US-301  |
-| US-304 | `ChartComponent` para mostrar gráficos en pantalla     | US-301                         | XS     | US-301  |
-| US-305 | Gráfico de rendimiento de un jugador                   | US-223, US-301                 | S      | US-301  |
-| US-306 | Líderes con club, varios años y local/visitante        | US-226                         | S      | US-301  |
-| US-307 | `DashboardScreen` del club activo                      | US-225, US-304, US-305, US-306 | M      | US-301  |
-| US-308 | Filtros ampliados en `LideresScreen`                   | US-205, US-306                 | S      | US-301  |
-| US-302 | Base de informes PDF (`PDFReportGenerator`)            | —                              | M      | US-302  |
-| US-309 | Informe PDF de un partido                              | US-302, US-224, US-301         | M      | US-302  |
-| US-310 | Botón "Exportar PDF" en el detalle de partido          | US-309                         | XS     | US-302  |
-| US-303 | Caso de uso de scouting del rival                      | US-221, US-222, US-218, US-202 | M      | US-303  |
-| US-311 | `ScoutingScreen`                                       | US-303, US-225                 | S      | US-303  |
-| US-312 | Exportar el scouting a PDF                             | US-303, US-302, US-311         | S      | US-303  |
+| US     | Qué deja hecho                                     | Depende de                     | Tamaño | Sale de |
+| ------ | -------------------------------------------------- | ------------------------------ | ------ | ------- |
+| US-301 | `ChartGenerator` (matplotlib → imagen en memoria)  | —                              | S      | US-301  |
+| US-304 | `ChartComponent` para mostrar gráficos en pantalla | US-301                         | XS     | US-301  |
+| US-305 | Gráfico de rendimiento de un jugador               | US-223, US-301                 | S      | US-301  |
+| US-306 | Líderes con club, varios años y local/visitante    | US-226                         | S      | US-301  |
+| US-307 | `DashboardScreen` del club activo                  | US-225, US-304, US-305, US-306 | M      | US-301  |
+| US-308 | Filtros ampliados en `LideresScreen`               | US-205, US-306                 | S      | US-301  |
+| US-302 | Base de informes PDF (`PDFReportGenerator`)        | —                              | M      | US-302  |
+| US-309 | Informe PDF de un partido                          | US-302, US-224, US-301         | M      | US-302  |
+| US-310 | Botón "Exportar PDF" en el detalle de partido      | US-309                         | XS     | US-302  |
+| US-303 | Caso de uso de scouting del rival                  | US-221, US-222, US-218, US-202 | M      | US-303  |
+| US-311 | `ScoutingScreen`                                   | US-303, US-225                 | S      | US-303  |
+| US-312 | Exportar el scouting a PDF                         | US-303, US-302, US-311         | S      | US-303  |
 
 ### Épica H3-E1: Dashboards e Informes (v2.1.0)
 
@@ -2648,26 +2595,26 @@ la US-413). ADR-002 (Flet) está aprobado.
 
 ### Mapa de dependencias del Hito 4
 
-| US     | Qué deja hecho                                            | Depende de                     | Tamaño | Sale de |
-| ------ | --------------------------------------------------------- | ------------------------------ | ------ | ------- |
-| US-401 | Modo claro/oscuro según el sistema                        | —                              | S      | US-401  |
-| US-405 | Diseño adaptable a pantallas de 1080p y 720p              | US-401                         | M      | US-401  |
-| US-406 | Validación visual de formularios en todas las pantallas   | US-405                         | S      | US-401  |
-| US-407 | Trayectoria de un jugador por año, competencia y categoría | US-220                        | S      | US-301  |
-| US-408 | `PlayerProfileScreen`                                     | US-407, US-305, US-304, US-225 | M      | US-401  |
-| US-409 | Versión e ícono visibles en la app                        | —                              | S      | US-404  |
-| US-402 | Exportar un backup con metadata                           | US-208                         | S      | US-402  |
-| US-410 | Restaurar un backup                                       | US-402, US-204                 | M      | US-402  |
-| US-411 | Pantalla de copias de seguridad                           | US-402, US-410                 | S      | US-401  |
-| US-403 | Política de contraseñas fuertes                           | —                              | S      | US-403  |
-| US-412 | Cambio de contraseña                                      | US-403                         | S      | nueva   |
-| US-413 | Lista de contraseñas comprometidas                        | US-403, ADR-006                | M      | US-403  |
-| US-414 | Hash con Argon2/bcrypt y migración de hashes viejos       | ADR-006                        | S      | US-403  |
-| US-415 | Expiración de la sesión recordada                         | —                              | S      | US-403  |
-| US-416 | Cifrado opcional de la base (SQLCipher)                   | US-208, ADR-006                | M      | US-403  |
-| US-404 | App de Android en el release                              | US-405                         | M      | US-404  |
-| US-417 | macOS en el release                                       | —                              | S      | US-404  |
-| US-418 | Guía de instalación por plataforma                        | US-404 (y US-417, si se hace)  | S      | US-404  |
+| US     | Qué deja hecho                                             | Depende de                     | Tamaño | Sale de |
+| ------ | ---------------------------------------------------------- | ------------------------------ | ------ | ------- |
+| US-401 | Modo claro/oscuro según el sistema                         | —                              | S      | US-401  |
+| US-405 | Diseño adaptable a pantallas de 1080p y 720p               | US-401                         | M      | US-401  |
+| US-406 | Validación visual de formularios en todas las pantallas    | US-405                         | S      | US-401  |
+| US-407 | Trayectoria de un jugador por año, competencia y categoría | US-220                         | S      | US-301  |
+| US-408 | `PlayerProfileScreen`                                      | US-407, US-305, US-304, US-225 | M      | US-401  |
+| US-409 | Versión e ícono visibles en la app                         | —                              | S      | US-404  |
+| US-402 | Exportar un backup con metadata                            | US-208                         | S      | US-402  |
+| US-410 | Restaurar un backup                                        | US-402, US-204                 | M      | US-402  |
+| US-411 | Pantalla de copias de seguridad                            | US-402, US-410                 | S      | US-401  |
+| US-403 | Política de contraseñas fuertes                            | —                              | S      | US-403  |
+| US-412 | Cambio de contraseña                                       | US-403                         | S      | nueva   |
+| US-413 | Lista de contraseñas comprometidas                         | US-403, ADR-006                | M      | US-403  |
+| US-414 | Hash con Argon2/bcrypt y migración de hashes viejos        | ADR-006                        | S      | US-403  |
+| US-415 | Expiración de la sesión recordada                          | —                              | S      | US-403  |
+| US-416 | Cifrado opcional de la base (SQLCipher)                    | US-208, ADR-006                | M      | US-403  |
+| US-404 | App de Android en el release                               | US-405                         | M      | US-404  |
+| US-417 | macOS en el release                                        | —                              | S      | US-404  |
+| US-418 | Guía de instalación por plataforma                         | US-404 (y US-417, si se hace)  | S      | US-404  |
 
 ### Épica H4-E1: Interfaz de Usuario Adaptable (v3.1.0)
 
@@ -2978,12 +2925,12 @@ entre versiones (sección 3).
 | Cierre de una épica que no es la última de su hito   | MINOR | H2-E1 → v1.1.0           |
 | Actualización de dependencias o corrección de un bug | PATCH | v1.1.0 → v1.1.1          |
 
-| Hito | Épicas y versión                                                                  |
-| ---- | --------------------------------------------------------------------------------- |
+| Hito | Épicas y versión                                                                                      |
+| ---- | ----------------------------------------------------------------------------------------------------- |
 | H1   | cierre del hito → **v1.0.0** (la primera versión; los tags `v0.1.0-rc.*` fueron pruebas del workflow) |
-| H2   | H2-E1 → v1.1.0 · H2-E2 → v1.2.0 · H2-E3 → **v2.0.0**                              |
-| H3   | H3-E1 → v2.1.0 · H3-E2 → v2.2.0 · H3-E3 → **v3.0.0**                              |
-| H4   | H4-E1 → v3.1.0 · H4-E2 → v3.2.0 · H4-E3 → v3.3.0 · H4-E4 → **v4.0.0**             |
+| H2   | H2-E1 → v1.1.0 · H2-E2 → v1.2.0 · H2-E3 → **v2.0.0**                                                  |
+| H3   | H3-E1 → v2.1.0 · H3-E2 → v2.2.0 · H3-E3 → **v3.0.0**                                                  |
+| H4   | H4-E1 → v3.1.0 · H4-E2 → v3.2.0 · H4-E3 → v3.3.0 · H4-E4 → **v4.0.0**                                 |
 
 Si una épica se agrega o se divide, la tabla se corre: la última épica de cada hito siempre da el
 MAJOR. La app avisa cuando hay una versión nueva (spike en curso), así que publicar seguido no le
@@ -2991,17 +2938,11 @@ complica la vida a nadie.
 
 ### Ramas
 
-```text
-feature/usNNN-descripcion ──squash──▶ main ──(cierre de épica) tag vX.Y.0──▶ release.yml
-hotfix/descripcion (desde el último tag) ──tag vX.Y.Z──▶ release.yml
-                                          └──merge commit──▶ main
-```
-
-| Rama                        | Propósito                                                                                   | Su PR se mergea con             |
-| --------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------- |
-| `main`                      | Integración y releases. Siempre publicable: cada PR la deja andando. Nunca se pushea directo. | —                              |
-| `feature/usNNN-descripcion` | Una historia, o una parte chica de ella. Sale de `main` actualizado.                         | **_squash_** (hacia `main`)    |
-| `release/vX.Y.Z`            | Solo el cambio de versión y el changelog.                                                    | **_squash_** (hacia `main`)    |
+| Rama                        | Propósito                                                                                        | Su PR se mergea con               |
+| --------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------- |
+| `main`                      | Integración y releases. Siempre publicable: cada PR la deja andando. Nunca se pushea directo.    | —                                 |
+| `feature/usNNN-descripcion` | Una historia, o una parte chica de ella. Sale de `main` actualizado.                             | **_squash_** (hacia `main`)       |
+| `release/vX.Y.Z`            | Solo el cambio de versión y el changelog.                                                        | **_squash_** (hacia `main`)       |
 | `hotfix/descripcion`        | Bug de una versión publicada, o una actualización que no puede esperar. Sale del **último tag**. | **_merge commit_** (hacia `main`) |
 
 **Por qué el hotfix sale del tag y no de `main`:** `main` ya tiene historias de la épica en curso
@@ -3015,18 +2956,6 @@ recorriendo los tags alcanzables desde `main`) volvería a listar el patch en la
 **El _squash_ en las PR de trabajo** junta los commits de trabajo ("wip", "fix typo") en uno solo,
 con el título del PR como mensaje (por eso el título sigue Conventional Commits, AC11 de la US-109).
 Así a `main` llega un commit por PR, y el borrador de git-cliff tiene un renglón por cada uno.
-
-### Dependabot
-
-Una PR por semana como máximo por cada ecosistema (`uv`, `github-actions`, `docker`), con **todas**
-sus actualizaciones juntas (`.github/dependabot.yml`). Dependabot no puede juntar ecosistemas
-distintos en una sola PR. Las alertas de seguridad llegan en PR aparte, porque no esperan al lunes.
-
-- Su PR se revisa y se mergea a `main` como cualquier otra (_squash_). No publica nada por sí sola:
-  viaja en la próxima versión.
-- Si tiene que llegar a los usuarios antes (seguridad, un bug de una librería que usa la app), se
-  publica como **patch** con el procedimiento de hotfix: se hace _cherry-pick_ del commit de
-  Dependabot sobre la rama que sale del último tag.
 
 ### Release de una épica (o de un hito)
 
@@ -3058,49 +2987,13 @@ distintos en una sola PR. Las alertas de seguridad llegan en PR aparte, porque n
    por qué.
 4. Abrir la PR `hotfix/... → main` para que la revise el otro integrante y corra el CI.
 5. Con la PR aprobada: `git tag vX.Y.Z+1` sobre el último commit de la rama y `git push origin
-   vX.Y.Z+1`; `release.yml` publica el patch.
+vX.Y.Z+1`; `release.yml` publica el patch.
 6. Mergear la PR con **_merge commit_**. Si choca en `pyproject.toml` o en `CHANGELOG.md`, se queda
    con la versión del hotfix y en `CHANGELOG.md` con las dos secciones.
-
-### Formato del `CHANGELOG.md`
-
-**Se escribe a mano** (decidido el 2026-11-28, al publicar la v1.0.0; antes lo generaba git-cliff
-entero). Lo lee quien usa la app, en _Releases_ y en el aviso de versión nueva: tiene que contar qué
-puede hacer de nuevo, no qué commits entraron. Una lista de commits no le dice nada a un entrenador
-("Añadir DTO para renombrar un club rival").
-
-- Una sección `## [X.Y.Z] - AAAA-MM-DD` por versión, la más nueva arriba. `release.yml` publica esa
-  sección como notas y falla sin publicar si no está.
-- Adentro: un párrafo de qué trae la versión y un `###` por área ("Cargar un partido", "El
-  plantel"), en segunda persona y desde el uso. Al final, "Lo que todavía no hace", si cambió, y
-  "Quiénes la hicieron": nombre y usuario de GitHub de cada persona con commits o PR en la versión
-  (`git shortlog -sn vANTERIOR..HEAD`), sin bots ni emails.
-- Refactors, tests, CI y documentación no van. Una corrección va contada como lo que ya no falla;
-  un patch de dependencias, con qué se actualizó y por qué importa.
-- **Borrador:** `make changelog VERSION=X.Y.Z` imprime los `feat`, `fix` y `refactor` desde la
-  última versión (configuración en `cliff.toml`), sin tocar el archivo.
-
-### Transición al flujo nuevo (fuera de este PRD, pendiente)
-
-Este PRD ya describe el flujo nuevo. Para que el repositorio coincida falta:
-
-- Borrar `develop` (y las `feature/epica*`/`feature/hito*` que queden) después de mergear lo que
-  tengan a `main`.
-- `.github/workflows/MainAction.yml`: sacar `develop`, `feature/epica*` y `feature/hito*` de
-  `branches`.
-- Ruleset de GitHub "main y develop" → solo `main`; _squash_ y _merge commit_ habilitados (el
-  segundo, para los hotfix).
-- ~~`RUNBOOK.md` (ramas, ruleset y release) y el comentario de `Makefile` sobre `develop -> main`.~~
-  Hecho (2026-11-28), junto con el changelog escrito a mano (ya no hace falta la sección
-  "Dependencias" en `cliff.toml`).
-- Milestones `M1 - v1.0.0` … `M4 - v4.0.0`, y una issue por cada historia nueva de los Hitos 2 a 4
-  (las divididas se cierran apuntando a sus reemplazos).
 
 ---
 
 ## 16. Roadmap Futuro (Hitos 5–9, visión de producto)
-
-> Los hitos 5–9 son **visión de producto, no compromisos de entrega**. Se refinan y priorizan según feedback real de usuarios al cierre de la v4.0.0. Cada hito cierra con su MAJOR (Hito N → vN.0.0, sección 15). Se transcriben completos porque forman parte del PRD original, aunque no son parte del plan de trabajo actual.
 
 - **Hito 5 · Ecosistema Conectado y Colaborativo (v5.0.0):** sincronizar en segundo plano los
   agregados locales preparados en Hito 2, manteniendo SQLite como base operativa y la app 100%
@@ -3120,18 +3013,18 @@ Este PRD ya describe el flujo nuevo. Para que el repositorio coincida falta:
 (Duplicado intencional de la sección 8, en el formato de tabla de bloqueo que traían ambas
 fuentes, por si se prefiere consultar esta vista en vez de la de "Registro de Decisiones":)
 
-| ADR     | Título                   | Bloquea       | Decisión recomendada                                                                                                                  |
-| ------- | ------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| ADR-001 | Arquitectura Local-First | Hito 1        | ✅ SQLite + offline-first (ya definido)                                                                                               |
-| ADR-002 | Framework UI             | US-105        | ✅ Flet, se descarta Compose Multiplatform; única interfaz desde el 2026-10-31 (ver `docs/adr/ADR-002`)                               |
-| ADR-003 | Protocolo de Ingesta     | US-210/US-214 | ⏳ Propuesta con archivos reales: mapeo fijo buscando encabezados por texto; falta elegir la librería de PDF (ver `docs/adr/ADR-003`) |
-| ADR-004 | Versionado de DB         | US-204        | ✅ `yoyo-migrations` por API Python; migraciones aditivas y backfills explícitos de metadatos técnicos |
-| ADR-012 | Sincronización Local-First | US-231 / Hito 5 | ✅ Preparar UUID/outbox/tombstones en Hito 2; Supabase y protocolo remoto sujetos al spike |
-| ADR-005 | Reportes PDF             | US-302        | ✅ `reportlab` (ya definido, ver `docs/adr/ADR-005`)                                                                                  |
-| ADR-006 | Seguridad y Cifrado      | US-413/414/416 | ✅ v1.0.0: `pbkdf2_hmac` con salt **dinámico**. Hito 4: SQLCipher + bcrypt/argon2, con preguntas abiertas de viabilidad multiplataforma   |
-| ADR-007 | Motor de Visualización   | US-301        | ✅ `matplotlib` (ya definido, ver `docs/adr/ADR-007`)                                                                                 |
-| ADR-008 | Estrategia de Backup     | Hito 4        | ✅ Export manual con `VACUUM INTO`/backup online de SQLite (ya definido, ver `docs/adr/ADR-008`)                                      |
-| ADR-009 | Pipeline CI/CD           | US-109        | ✅ GitHub Actions hosteados por GitHub, ya implementado (ver `docs/adr/ADR-009`)                                                      |
+| ADR     | Título                     | Bloquea         | Decisión recomendada                                                                                                                    |
+| ------- | -------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| ADR-001 | Arquitectura Local-First   | Hito 1          | ✅ SQLite + offline-first (ya definido)                                                                                                 |
+| ADR-002 | Framework UI               | US-105          | ✅ Flet, se descarta Compose Multiplatform; única interfaz desde el 2026-10-31 (ver `docs/adr/ADR-002`)                                 |
+| ADR-003 | Protocolo de Ingesta       | US-210/US-214   | ⏳ Propuesta con archivos reales: mapeo fijo buscando encabezados por texto; falta elegir la librería de PDF (ver `docs/adr/ADR-003`)   |
+| ADR-004 | Versionado de DB           | US-204          | ✅ `yoyo-migrations` por API Python; migraciones aditivas y backfills explícitos de metadatos técnicos                                  |
+| ADR-012 | Sincronización Local-First | US-231 / Hito 5 | ✅ Preparar UUID/outbox/tombstones en Hito 2; Supabase y protocolo remoto sujetos al spike                                              |
+| ADR-005 | Reportes PDF               | US-302          | ✅ `reportlab` (ya definido, ver `docs/adr/ADR-005`)                                                                                    |
+| ADR-006 | Seguridad y Cifrado        | US-413/414/416  | ✅ v1.0.0: `pbkdf2_hmac` con salt **dinámico**. Hito 4: SQLCipher + bcrypt/argon2, con preguntas abiertas de viabilidad multiplataforma |
+| ADR-007 | Motor de Visualización     | US-301          | ✅ `matplotlib` (ya definido, ver `docs/adr/ADR-007`)                                                                                   |
+| ADR-008 | Estrategia de Backup       | Hito 4          | ✅ Export manual con `VACUUM INTO`/backup online de SQLite (ya definido, ver `docs/adr/ADR-008`)                                        |
+| ADR-009 | Pipeline CI/CD             | US-109          | ✅ GitHub Actions hosteados por GitHub, ya implementado (ver `docs/adr/ADR-009`)                                                        |
 
 ---
 
