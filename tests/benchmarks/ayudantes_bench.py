@@ -48,10 +48,12 @@ def construir_base(escala: str) -> Datos:
     """Arma una base en memoria con el schema y las vistas reales, y la llena con `ESCALAS[escala]` temporadas."""
     temporadas = ESCALAS[escala]
     rng = random.Random(42)  # noqa: S311 - datos de prueba, no criptografía
+    from infraestructura.persistencia.migraciones import aplicar_migraciones_en_memoria
+
     con = sqlite3.connect(":memory:")
     con.execute("PRAGMA foreign_keys = ON;")
-    with open(ruta.SCHEMA_SQL, encoding="utf-8") as schema, open(ruta.VISTA_SQL, encoding="utf-8") as vistas:
-        con.executescript(schema.read())
+    aplicar_migraciones_en_memoria(con, ruta.MIGRATIONS_DIR)
+    with open(ruta.VISTA_SQL, encoding="utf-8") as vistas:
         con.executescript(vistas.read())
 
     with con:
