@@ -99,7 +99,7 @@ def abrir(tmp_path):
     managers: list[SQLiteManager] = []
 
     def _abrir() -> SimpleNamespace:
-        manager = SQLiteManager(db_path, r.SCHEMA_SQL, r.VISTA_SQL)
+        manager = SQLiteManager(db_path, r.MIGRATIONS_DIR, r.VISTA_SQL)
         conexion = manager.connect()
         manager.inicializar_schema()
         managers.append(manager)

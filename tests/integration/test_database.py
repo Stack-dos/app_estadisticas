@@ -4,30 +4,28 @@ import pytest
 
 import config.rutas as ruta
 from infraestructura.persistencia.database_manager import SQLiteManager
+from infraestructura.persistencia.migraciones import aplicar_migraciones_en_memoria
 
 
 def test_schema_sql_ejecuta_sin_errores():
-    """Smoke test: schema.sql se aplica en DB vacía sin excepciones."""
+    """Smoke test: las migraciones de esquema se aplican en DB vacía sin excepciones."""
     conexion = sqlite3.connect(":memory:")
     conexion.execute("PRAGMA foreign_keys = ON;")
-    with open(ruta.SCHEMA_SQL, encoding="utf-8") as f:
-        conexion.executescript(f.read())
+    aplicar_migraciones_en_memoria(conexion, ruta.MIGRATIONS_DIR)
     conexion.close()
 
 
 def test_views_sql_ejecuta_sin_errores():
-    """Smoke test: views.sql se aplica luego del schema sin excepciones."""
-    conexion = sqlite3.connect(":memory:")
-    with open(ruta.SCHEMA_SQL, encoding="utf-8") as f:
-        conexion.executescript(f.read())
-    with open(ruta.VISTA_SQL, encoding="utf-8") as f:
-        conexion.executescript(f.read())
-    conexion.close()
+    """Smoke test: views.sql se aplica luego de las migraciones sin excepciones."""
+    manager = SQLiteManager(":memory:", ruta.MIGRATIONS_DIR, ruta.VISTA_SQL)
+    manager.connect()
+    manager.inicializar_schema()
+    manager.close_connection()
 
 
 def test_seed_sql_ejecuta_sin_errores():
     """Smoke test: seed.sql se aplica luego del schema+vistas sin excepciones."""
-    manager = SQLiteManager(":memory:", ruta.SCHEMA_SQL, ruta.VISTA_SQL, ruta.SEED_SQL)
+    manager = SQLiteManager(":memory:", ruta.MIGRATIONS_DIR, ruta.VISTA_SQL, ruta.SEED_SQL)
     manager.connect()
     manager.inicializar_schema()
     manager.cargar_seed()
@@ -137,7 +135,7 @@ def test_close_connection_cierra_la_conexion():
     Test para verificar el cierre correcto de conexion
     """
 
-    manager = SQLiteManager(":memory:", ruta.SCHEMA_SQL, ruta.VISTA_SQL)
+    manager = SQLiteManager(":memory:", ruta.MIGRATIONS_DIR, ruta.VISTA_SQL)
     conexion = manager.connect()
 
     manager.close_connection()
@@ -151,7 +149,7 @@ def test_limpieza_elimina_datos_de_seed():
     Test que verifica la limpieza correcta de los datos seed
     """
 
-    manager = SQLiteManager(":memory:", ruta.SCHEMA_SQL, ruta.VISTA_SQL, ruta.SEED_SQL, ruta.CLEAR_SQL)
+    manager = SQLiteManager(":memory:", ruta.MIGRATIONS_DIR, ruta.VISTA_SQL, ruta.SEED_SQL, ruta.CLEAR_SQL)
     conexion = manager.connect()
     manager.inicializar_schema()
     manager.cargar_seed()
@@ -167,7 +165,7 @@ def test_limpieza_elimina_datos_de_seed():
 
 
 def test_seed_execution_devuelve_datos_en_vistas():
-    manager = SQLiteManager(":memory:", ruta.SCHEMA_SQL, ruta.VISTA_SQL, ruta.SEED_SQL)
+    manager = SQLiteManager(":memory:", ruta.MIGRATIONS_DIR, ruta.VISTA_SQL, ruta.SEED_SQL)
     conexion = manager.connect()
     manager.inicializar_schema()
     manager.cargar_seed()
@@ -179,7 +177,7 @@ def test_seed_execution_devuelve_datos_en_vistas():
 
 
 def test_division_by_zero_devuelve_cero_en_vistas():
-    manager = SQLiteManager(":memory:", ruta.SCHEMA_SQL, ruta.VISTA_SQL, ruta.SEED_SQL)
+    manager = SQLiteManager(":memory:", ruta.MIGRATIONS_DIR, ruta.VISTA_SQL, ruta.SEED_SQL)
     conexion = manager.connect()
     manager.inicializar_schema()
     manager.cargar_seed()
@@ -336,7 +334,7 @@ def test_foreign_key_behavior(db_conexion_sin_seed):
 
 def test_view_semantics_and_cardinality():
     # Setup: Inicializar con datos semilla
-    manager = SQLiteManager(":memory:", ruta.SCHEMA_SQL, ruta.VISTA_SQL, ruta.SEED_SQL)
+    manager = SQLiteManager(":memory:", ruta.MIGRATIONS_DIR, ruta.VISTA_SQL, ruta.SEED_SQL)
     conexion = manager.connect()
     manager.inicializar_schema()
     manager.cargar_seed()
