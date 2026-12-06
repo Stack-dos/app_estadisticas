@@ -12,7 +12,7 @@ Dos grupos de rutas:
 import os
 
 RUTA_SRC = os.path.dirname(os.path.dirname(__file__))
-SCHEMA_SQL = os.path.join(RUTA_SRC, "infraestructura", "persistencia", "sql", "schema.sql")
+MIGRATIONS_DIR = os.path.join(RUTA_SRC, "infraestructura", "persistencia", "sql", "migrations")
 VISTA_SQL = os.path.join(RUTA_SRC, "infraestructura", "persistencia", "sql", "views.sql")
 SEED_SQL = os.path.join(RUTA_SRC, "infraestructura", "persistencia", "sql", "seed.sql")
 CLEAR_SQL = os.path.join(RUTA_SRC, "infraestructura", "persistencia", "sql", "limpieza.sql")
