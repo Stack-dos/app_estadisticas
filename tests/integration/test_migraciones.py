@@ -63,8 +63,7 @@ def test_base_vacia_aplica_todas_las_migraciones_y_vistas(tmp_path: Path) -> Non
         manager.inicializar_schema()
 
         tablas = {
-            str(fila[0])
-            for fila in conexion.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+            str(fila[0]) for fila in conexion.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
         }
         assert TABLAS_BASE_V1_0_0.issubset(tablas)
         assert "_yoyo_migration" in tablas
@@ -150,8 +149,7 @@ def test_migracion_rota_hace_rollback_y_registra_en_log(
     conexion = sqlite3.connect(db_path)
     try:
         tablas = {
-            str(fila[0])
-            for fila in conexion.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+            str(fila[0]) for fila in conexion.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
         }
         assert "tabla_que_debe_revertirse" not in tablas
     finally:
