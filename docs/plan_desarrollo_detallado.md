@@ -1708,6 +1708,8 @@ tests/integration/test_migraciones.py
   y fuera de transacciones exitosas, tombstones y reintentos idempotentes.
 - **Archivos:** migraciones SQLite bajo `src/infraestructura/persistencia/sql/migrations/`,
   repositorios del agregado definido en ADR-012, pruebas de integración y guía de migraciones.
+  El backfill de `sync_id` es un `UPDATE`, que la guardia de la US-209 rechaza: esta historia suma
+  la excepción (solo `UPDATE ... SET sync_id`) en `tests/unit/test_migraciones_permitidas.py`.
 
 #### US-208 — Copia de la Base Antes de Migrar y Bloqueo de Bases Más Nuevas
 
@@ -1738,12 +1740,14 @@ tests/integration/test_migraciones.py
   que alguien lo vea en la revisión.
 - **Entrega:** un test y un paso del CI que tiene que pasar toda migración nueva.
 - **Criterios de Aceptación:**
-  - **AC1 — Solo sentencias aditivas:** un test recorre `migrations/` y falla si encuentra
-    `DROP TABLE`, `DROP COLUMN`, `RENAME`, `DELETE` o `UPDATE` de datos de negocio, y dice el
-    archivo y la línea. La única excepción permitida es el backfill de `sync_id` definido en
-    US-231; el test verifica que no se actualicen columnas de negocio.
-  - **AC2 — Migraciones inmutables:** el CI falla si un PR modifica, renombra o borra un archivo
-    de `migrations/` que ya está en `main` (solo se pueden agregar archivos nuevos).
+  - **AC1 — Solo sentencias aditivas:** un test recorre `src/infraestructura/persistencia/sql/migrations/`
+    y falla si encuentra `DROP TABLE`, `DROP COLUMN`, `RENAME`, `DELETE` o `UPDATE`, y dice el
+    archivo y la línea. Mira solo el inicio de cada sentencia, sin comentarios ni strings (el
+    `ON DELETE CASCADE` de una FK no cuenta). Por ahora todo `UPDATE` está prohibido: la US-231
+    suma la excepción del backfill de `sync_id` y verifica que no se actualicen columnas de negocio.
+  - **AC2 — Migraciones inmutables:** el job `guardia-migraciones` del CI falla si un PR modifica,
+    renombra o borra un archivo de esa carpeta que ya está en la rama base (solo se pueden agregar
+    archivos nuevos). Forma parte de `ci-ok`.
   - **AC3:** los dos chequeos están en la guía `12-como-agregar-una-migracion.md`.
 - **Testing Mínimo:** el test con una migración de ejemplo prohibida (en `tests/`) falla, y con una
   permitida pasa; un PR de prueba que edita la `0001` queda en rojo.

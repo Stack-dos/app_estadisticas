@@ -86,4 +86,26 @@ Al abrir StatsPro (`src/infraestructura/ui/flet/app.py` → `SQLiteManager.inici
 4. Si una migración **falla**, su transacción se revierte completa, el error queda en `~/.statspro/logs/app.log` y la app muestra un mensaje claro sin abrirse (para no operar sobre una base a medio migrar).
 5. Después de migrar, se ejecuta `views.sql`.
 
-> **Nota sobre CI (US-209):** el guardia automático que valida en cada PR que no existan sentencias destructivas ni ediciones sobre migraciones ya en `main` se incorpora en la US-209.
+---
+
+## 5. Guardia del CI (US-209)
+
+Las reglas de la sección 1 no dependen de que alguien las vea en la revisión: dos chequeos dejan la PR en rojo si se rompen.
+
+1. **Solo sentencias aditivas** — `tests/unit/test_migraciones_permitidas.py` (corre con la suite normal, también local con `uv run pytest`).
+   - Recorre cada `.sql` de la carpeta de migraciones y falla si encuentra `DROP TABLE`, `ALTER TABLE ... DROP`, `ALTER TABLE ... RENAME`, `DELETE` o `UPDATE`, diciendo **archivo y línea**:
+     ```text
+     0002_ejemplo.sql:4: DROP TABLE esta prohibido (ver docs/info_modulo/12-como-agregar-una-migracion.md)
+     ```
+   - Solo mira el **inicio de cada sentencia**, y antes vacía comentarios y strings: el `ON DELETE CASCADE` de una `FOREIGN KEY`, un `-- DROP TABLE` comentado o un `INSERT` con el texto `'DELETE'` no cuentan.
+   - Hoy todo `UPDATE` está prohibido. La US-231 suma la única excepción (el backfill de `sync_id`) cuando exista.
+2. **Migraciones inmutables** — job `guardia-migraciones` de `.github/workflows/MainAction.yml` (solo en PRs).
+   - Corre `git diff --name-status --diff-filter=MDR origin/<rama base> HEAD` sobre la carpeta de migraciones: si la PR **modifica (M), borra (D) o renombra (R)** una migración que ya está en la rama base, falla y la lista. Agregar archivos nuevos (A) está permitido.
+   - Para probarlo local antes de abrir la PR:
+     ```bash
+     git fetch origin
+     git diff --name-status --diff-filter=MDR origin/main HEAD -- src/infraestructura/persistencia/sql/migrations/
+     ```
+     Si imprime algo, la PR va a quedar en rojo.
+
+Si de verdad hace falta un cambio no aditivo, primero va un ADR que lo justifique (sección 3 del PRD) y después se ajusta la guardia en esa misma PR.
