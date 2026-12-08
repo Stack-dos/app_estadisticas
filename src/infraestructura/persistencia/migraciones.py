@@ -62,6 +62,31 @@ def _inspeccionar_tablas(ruta_db: Path) -> set[str]:
         conexion.close()
 
 
+def _verificar_que_no_es_mas_nueva(ruta_db: Path, ids_conocidos: set[str]) -> None:
+    """Frena si la base tiene migraciones aplicadas que esta version de la app no trae (US-208, AC3).
+
+    Solo lee: corre antes de ``get_backend``, que ya escribe en la base (crea ``yoyo_lock``).
+
+    Raises:
+        MigracionError: si hay migraciones registradas en ``_yoyo_migration`` que no estan
+            en la carpeta de migraciones de esta version.
+    """
+    conexion = sqlite3.connect(ruta_db)
+    try:
+        filas = conexion.execute("SELECT migration_id FROM _yoyo_migration").fetchall()
+    finally:
+        conexion.close()
+
+    desconocidas = sorted({str(fila[0]) for fila in filas} - ids_conocidos)
+    if desconocidas:
+        logger.error("La base fue migrada por una version mas nueva", extra={"migraciones": desconocidas})
+        raise MigracionError(
+            "La base de datos fue actualizada por una versión más nueva de la aplicación. "
+            "Instalá la última versión para abrirla; no se modificó ningún dato. "
+            f"(Migraciones desconocidas: {', '.join(desconocidas)})"
+        )
+
+
 def _detectar_baseline_v1_0_0(tablas: set[str]) -> bool:
     """Determina si la base corresponde a una instalacion v1.0.0 sin historial de yoyo.
 
@@ -119,7 +144,8 @@ def aplicar_migraciones(
 
     Raises:
         MigracionError: si la carpeta de migraciones no existe, si el esquema previo
-            no es reconocible o si falla alguna migracion (su transaccion se revierte).
+            no es reconocible, si la base fue migrada por una version mas nueva (no se
+            toca el archivo) o si falla alguna migracion (su transaccion se revierte).
     """
     ruta = Path(ruta_db)
     carpeta = Path(migrations_dir)
@@ -131,6 +157,9 @@ def aplicar_migraciones(
         es_baseline_v1 = _detectar_baseline_v1_0_0(tablas_previas)
 
         migraciones = read_migrations(str(carpeta))
+        if "_yoyo_migration" in tablas_previas:
+            _verificar_que_no_es_mas_nueva(ruta, {str(m.id) for m in migraciones})
+
         url_sqlite = f"sqlite:///{ruta.resolve().as_posix()}"
         backend = get_backend(url_sqlite)
         try:

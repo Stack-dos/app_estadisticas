@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import hashlib
+import shutil
 import sqlite3
 from pathlib import Path
 
 import pytest
 
+import config.rutas as ruta
 from infraestructura.persistencia.backup_service import borrar_copias_viejas, crear_copia
-from infraestructura.persistencia.migraciones import TABLAS_BASE_V1_0_0
+from infraestructura.persistencia.migraciones import TABLAS_BASE_V1_0_0, MigracionError, aplicar_migraciones
 
 
 def _contar_filas(conexion: sqlite3.Connection) -> dict[str, int]:
@@ -105,3 +108,35 @@ def test_si_no_puede_borrar_una_copia_sigue_con_las_demas(tmp_path: Path, monkey
 
     assert borrar_copias_viejas(tmp_path) == [copias[1]]
     assert copias[0].exists()
+
+
+def _sha256(archivo: Path) -> str:
+    return hashlib.sha256(archivo.read_bytes()).hexdigest()
+
+
+def _base_migrada_por_una_version_mas_nueva(tmp_path: Path) -> Path:
+    """Base con todas las migraciones de hoy mas una ``9999_futura`` que esta version no trae."""
+    carpeta_futura = tmp_path / "migrations_futuras"
+    shutil.copytree(ruta.MIGRATIONS_DIR, carpeta_futura)
+    (carpeta_futura / "9999_futura.sql").write_text("CREATE TABLE futura (id integer PRIMARY KEY);", encoding="utf-8")
+    db_path = tmp_path / "de_una_version_nueva.db"
+    aplicar_migraciones(db_path, carpeta_futura)
+    return db_path
+
+
+def test_base_con_migracion_desconocida_no_abre_y_no_se_modifica(tmp_path: Path) -> None:
+    """AC3: una base migrada por una version mas nueva bloquea sin tocar el archivo."""
+    db_path = _base_migrada_por_una_version_mas_nueva(tmp_path)
+    hash_antes = _sha256(db_path)
+
+    with pytest.raises(MigracionError, match="9999_futura"):
+        aplicar_migraciones(db_path, ruta.MIGRATIONS_DIR)
+
+    assert _sha256(db_path) == hash_antes
+
+
+def test_base_al_dia_con_esta_version_abre_sin_bloquear(tmp_path: Path) -> None:
+    db_path = tmp_path / "al_dia.db"
+    aplicar_migraciones(db_path, ruta.MIGRATIONS_DIR)
+
+    assert aplicar_migraciones(db_path, ruta.MIGRATIONS_DIR) == []
