@@ -37,6 +37,19 @@ incluye metadata (versión de schema, fecha/hora, hash de integridad), tal como 
 la US-402. **No se contempla backup automático programado por ahora** — queda como posible mejora
 futura, fuera del alcance de esta ADR y de la US-402 tal como está definida hoy.
 
+### Actualización 2026-12-08 (US-208)
+
+- **Mecanismo elegido: `VACUUM INTO`.** Está en `crear_copia(conexion, destino)` de
+  `src/infraestructura/persistencia/backup_service.py`, y la reusan la US-402, la US-410 y la
+  US-416. No corre si la conexión tiene una transacción abierta, y no pisa un archivo que ya existe.
+- **Única copia automática: la de antes de migrar.** No es el backup programado descartado arriba.
+  Solo ocurre cuando una versión nueva va a cambiar el esquema (ADR-004), que es el único momento en
+  que la app misma pone en riesgo los datos. Va a
+  `~/.statspro/backups/antes-de-migrar-AAAAMMDD-HHMMSS-ffffff.db` y se guardan las últimas 5. Si la
+  copia falla, no se migra.
+- **Las copias manuales no se rotan.** La rotación solo toca los archivos con el prefijo
+  `antes-de-migrar-`.
+
 ## Ventajas y Desventajas
 
 ### Ventajas
