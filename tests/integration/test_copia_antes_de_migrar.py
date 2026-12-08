@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from infraestructura.persistencia.backup_service import crear_copia
+from infraestructura.persistencia.backup_service import borrar_copias_viejas, crear_copia
 from infraestructura.persistencia.migraciones import TABLAS_BASE_V1_0_0
 
 
@@ -49,3 +49,59 @@ def test_crear_copia_falla_con_una_transaccion_abierta(db_conexion, tmp_path: Pa
 
     with pytest.raises(sqlite3.OperationalError):
         crear_copia(db_conexion, tmp_path / "copia.db")
+
+
+def _crear_copias_falsas(carpeta: Path, cantidad: int) -> list[Path]:
+    """Crea copias vacias con fechas crecientes; devuelve de la mas vieja a la mas nueva."""
+    carpeta.mkdir(parents=True, exist_ok=True)
+    copias = [carpeta / f"antes-de-migrar-202612{dia:02d}-120000.db" for dia in range(1, cantidad + 1)]
+    for copia in copias:
+        copia.touch()
+    return copias
+
+
+def test_la_sexta_copia_borra_la_mas_vieja(tmp_path: Path) -> None:
+    """AC2: se conservan las ultimas 5 copias."""
+    copias = _crear_copias_falsas(tmp_path, 6)
+
+    borradas = borrar_copias_viejas(tmp_path)
+
+    assert borradas == [copias[0]]
+    assert sorted(tmp_path.iterdir()) == copias[1:]
+
+
+def test_con_cinco_o_menos_no_borra_nada(tmp_path: Path) -> None:
+    copias = _crear_copias_falsas(tmp_path, 5)
+
+    assert borrar_copias_viejas(tmp_path) == []
+    assert sorted(tmp_path.iterdir()) == copias
+
+
+def test_no_toca_archivos_que_no_son_copias_antes_de_migrar(tmp_path: Path) -> None:
+    _crear_copias_falsas(tmp_path, 6)
+    otros = [tmp_path / "backup-manual-20200101-000000.db", tmp_path / "antes-de-migrar-notas.txt"]
+    for otro in otros:
+        otro.touch()
+
+    borrar_copias_viejas(tmp_path)
+
+    assert all(otro.exists() for otro in otros)
+
+
+def test_carpeta_inexistente_no_falla(tmp_path: Path) -> None:
+    assert borrar_copias_viejas(tmp_path / "no-existe") == []
+
+
+def test_si_no_puede_borrar_una_copia_sigue_con_las_demas(tmp_path: Path, monkeypatch) -> None:
+    copias = _crear_copias_falsas(tmp_path, 7)
+    unlink_real = Path.unlink
+
+    def unlink_que_falla_con_la_mas_vieja(self: Path, *args, **kwargs) -> None:
+        if self == copias[0]:
+            raise PermissionError("archivo abierto por otro programa")
+        unlink_real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", unlink_que_falla_con_la_mas_vieja)
+
+    assert borrar_copias_viejas(tmp_path) == [copias[1]]
+    assert copias[0].exists()
