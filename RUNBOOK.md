@@ -129,6 +129,13 @@ Qué hace cada caso de uso por dentro: [docs/info_modulo/03-casos-de-uso.md](doc
 
 La aplicación no se cierra por un error: después de cualquiera de estos mensajes se puede seguir usando.
 
+**Errores al abrir** (la app no arranca; se ven en una ventana de error):
+
+| Qué ves | Qué significa | Qué hacer |
+| --- | --- | --- |
+| `La base de datos fue actualizada por una versión más nueva de la aplicación...` | Se instaló una versión más vieja que la que ya actualizó la base (US-208). No se modificó nada | Instalar la última versión |
+| `No se pudo hacer la copia de seguridad de la base antes de actualizarla...` | Una versión nueva tenía que actualizar la base y no pudo copiarla antes (sin espacio, sin permisos en `~/.statspro/backups/`). No se actualizó ni se modificó nada | Liberar espacio o revisar los permisos de la carpeta y volver a abrir |
+
 ---
 
 ## 5. La base de datos y los logs
@@ -137,6 +144,7 @@ La aplicación no se cierra por un error: después de cualquiera de estos mensaj
 | --- | --- |
 | Base de datos (SQLite) | `~/.statspro/estadisticas.db`, en la carpeta de tu usuario del sistema operativo (en Windows, `C:\Users\<usuario>\.statspro\`) |
 | Logs | `~/.statspro/logs/app.log` (rota a los 10 MB, conserva 5 archivos). Una línea JSON por evento (ver abajo) |
+| Copias antes de actualizar la base | `~/.statspro/backups/antes-de-migrar-*.db` (US-208): una por cada actualización de la base, se guardan las últimas 5 |
 | Sesión recordada ("Recordarme") | `~/.statspro/session.json`, en la carpeta de tu usuario del sistema operativo (en Windows, `C:\Users\<usuario>\.statspro\`). Guarda id de usuario, email y club activo; nunca la contraseña |
 | Rutas y scripts SQL | `src/config/rutas.py` y `src/infraestructura/persistencia/sql/` |
 
@@ -206,7 +214,8 @@ Al abrir, la app pregunta a GitHub (`api.github.com`) si salió una versión est
   ```
 
   La carpeta `logs/` de la raíz ya no se usa: se puede borrar.
-- **Cada arranque es seguro para los datos:** la app ejecuta el esquema cada vez que se abre, pero `schema.sql` solo crea lo que falta (`CREATE TABLE IF NOT EXISTS`), nunca borra.
+- **Cada arranque es seguro para los datos:** al abrirse, la app aplica solo las migraciones que faltan (US-204), y todas son aditivas: nunca borran. Antes de aplicarlas copia la base a `~/.statspro/backups/` (US-208).
+- **Volver a la base de antes de una actualización:** con la aplicación cerrada, reemplazar `estadisticas.db` por la copia `antes-de-migrar-*.db` más reciente (renombrada a `estadisticas.db`) y abrir la versión de la app que la usaba. Si se abre una versión nueva, va a volver a actualizarla.
 - **Hacer un backup:** copiar el archivo `estadisticas.db` con la aplicación cerrada.
 - **Empezar de cero:** borrar `estadisticas.db`. Se vuelve a crear vacía la próxima vez que se abre la app. **Se pierden todos los datos.**
 - **Olvidar la sesión recordada a mano:** borrar `~/.statspro/session.json` (o "Cerrar sesión" desde la app). Si el archivo se rompe o queda con un usuario que ya no

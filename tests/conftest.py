@@ -19,6 +19,14 @@ def prohibir_abrir_la_ventana(monkeypatch):
     monkeypatch.setattr("flet.run", _falla)
 
 
+@pytest.fixture(autouse=True)
+def backups_en_carpeta_temporal(monkeypatch, tmp_path):
+    """Ningun test escribe copias en ~/.statspro/backups/ real (US-208): migrar una base con datos copia."""
+    carpeta = tmp_path / "backups"
+    monkeypatch.setattr(ruta, "BACKUPS_DIR", str(carpeta))
+    return carpeta
+
+
 @pytest.fixture
 def db_conexion():
     manager = SQLiteManager(

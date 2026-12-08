@@ -1712,24 +1712,36 @@ tests/integration/test_migraciones.py
 #### US-208 — Copia de la Base Antes de Migrar y Bloqueo de Bases Más Nuevas
 
 - **Esfuerzo:** S (1-2 días) · **Prioridad:** Alta · **Depende de:** US-204 · **Toca la base:** no
-  (copia el archivo)
+  (copia el archivo) · **Estado:** 🔧 Implementada en `feature/copia-base-previa`, falta el PR
 - **Objetivo:** que si una migración sale mal haya una copia de la base de antes, y que una versión
   vieja de la app nunca toque una base que ya migró una versión más nueva.
-- **Entrega:** `crear_copia(conexion, destino)` en `persistencia/backup_service.py` (con
-  `VACUUM INTO`, ADR-008) y la carpeta `~/.statspro/backups/` en `config/rutas.py`. Las usan la
-  US-402, la US-410 y la US-416.
+- **Entrega:** `crear_copia(conexion, destino)` y `borrar_copias_viejas(carpeta)` en
+  `persistencia/backup_service.py` (con `VACUUM INTO`, ADR-008) y `BACKUPS_DIR`
+  (`~/.statspro/backups/`) en `config/rutas.py`. `crear_copia` la usan la US-402, la US-410 y la
+  US-416.
 - **Criterios de Aceptación:**
   - **AC1:** si hay migraciones pendientes, antes de aplicarlas se crea
-    `~/.statspro/backups/antes-de-migrar-AAAAMMDD-HHMMSS.db`. Si la copia falla, no se migra y la
-    app no abre (mensaje claro).
+    `~/.statspro/backups/antes-de-migrar-AAAAMMDD-HHMMSS-ffffff.db` (con microsegundos, así dos
+    arranques en el mismo segundo no chocan y el nombre sigue ordenando por fecha). Si la copia
+    falla, no se migra y la app no abre (mensaje claro).
   - **AC2:** se conservan las últimas 5 copias de este tipo; las más viejas se borran.
   - **AC3:** si la base tiene migraciones aplicadas que esta versión no conoce, la app no abre:
     explica que hay que actualizarla y no toca la base.
+- **Cómo quedó:**
+  - Los dos chequeos (base más nueva y pendientes) leen la base con `sqlite3` **antes** de armar el
+    backend de yoyo, porque armarlo y su `lock()` ya escriben en el archivo.
+  - La copia se hace antes de marcar la `0001` en una base v1.0.0: es la base tal como la dejó el
+    usuario. Una base vacía (instalación nueva) no se copia.
+  - Si no se puede borrar una copia vieja (archivo abierto por otro programa) se registra un aviso y
+    la app abre igual.
+  - `aplicar_migraciones` recibe `backups_dir` (por defecto `BACKUPS_DIR`, leída al llamar). Un
+    fixture `autouse` de `tests/conftest.py` la redirige a una carpeta temporal en todos los tests.
 - **Testing Mínimo:** _integración_: con una migración pendiente se crea la copia y abre igual que
   el original; sin pendientes no se copia nada; la sexta copia borra la más vieja; una base con
   una migración desconocida bloquea sin modificar el archivo (mismo hash antes y después).
 - **Archivos:** `src/infraestructura/persistencia/backup_service.py`, `src/config/rutas.py`,
-  `src/infraestructura/persistencia/migraciones.py`, `tests/integration/test_copia_antes_de_migrar.py`.
+  `src/infraestructura/persistencia/migraciones.py`, `tests/integration/test_copia_antes_de_migrar.py`,
+  `tests/conftest.py`.
 
 #### US-209 — Guardia de Migraciones en el CI
 
