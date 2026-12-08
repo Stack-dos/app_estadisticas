@@ -140,3 +140,89 @@ def test_base_al_dia_con_esta_version_abre_sin_bloquear(tmp_path: Path) -> None:
     aplicar_migraciones(db_path, ruta.MIGRATIONS_DIR)
 
     assert aplicar_migraciones(db_path, ruta.MIGRATIONS_DIR) == []
+
+
+FIXTURE_0002 = Path(__file__).parent / "migraciones_prueba" / "0002_agrega_columna.sql"
+
+
+def _base_v1_0_0_con_datos_y_una_pendiente(tmp_path: Path) -> tuple[Path, Path]:
+    """Base real de v1.0.0 (0001 + seed, sin yoyo) y una carpeta de migraciones con la 0002 de prueba."""
+    carpeta = tmp_path / "migrations"
+    shutil.copytree(ruta.MIGRATIONS_DIR, carpeta)
+    shutil.copy(FIXTURE_0002, carpeta / FIXTURE_0002.name)
+
+    db_path = tmp_path / "usuario.db"
+    conexion = sqlite3.connect(db_path)
+    try:
+        conexion.executescript((carpeta / "0001_base_v1_0_0.sql").read_text(encoding="utf-8"))
+        conexion.executescript(Path(ruta.SEED_SQL).read_text(encoding="utf-8"))
+    finally:
+        conexion.close()
+    return db_path, carpeta
+
+
+def _copias(carpeta: Path) -> list[Path]:
+    return sorted(carpeta.glob("antes-de-migrar-*.db"))
+
+
+def test_con_una_pendiente_copia_la_base_de_antes_de_migrar(tmp_path: Path, backups_en_carpeta_temporal) -> None:
+    """AC1: la copia se crea y es identica (en filas y en esquema) a la base antes de migrar."""
+    db_path, carpeta = _base_v1_0_0_con_datos_y_una_pendiente(tmp_path)
+    original = sqlite3.connect(db_path)
+    filas_antes = _contar_filas(original)
+    original.close()
+
+    assert aplicar_migraciones(db_path, carpeta) == ["0002_agrega_columna"]
+
+    [copia] = _copias(backups_en_carpeta_temporal)
+    conexion = sqlite3.connect(copia)
+    try:
+        assert _contar_filas(conexion) == filas_antes
+        columnas_club = {str(fila[1]) for fila in conexion.execute("PRAGMA table_info(club)")}
+        tablas = {str(fila[0]) for fila in conexion.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    finally:
+        conexion.close()
+    assert "nota_migracion" not in columnas_club  # es la base de ANTES de la 0002
+    assert "_yoyo_migration" not in tablas  # y de antes de marcar la 0001 (decision D3)
+
+
+def test_sin_pendientes_no_copia(tmp_path: Path, backups_en_carpeta_temporal) -> None:
+    db_path, carpeta = _base_v1_0_0_con_datos_y_una_pendiente(tmp_path)
+    aplicar_migraciones(db_path, carpeta)
+    [primera] = _copias(backups_en_carpeta_temporal)
+
+    assert aplicar_migraciones(db_path, carpeta) == []
+    assert _copias(backups_en_carpeta_temporal) == [primera]
+
+
+def test_base_nueva_no_copia(tmp_path: Path, backups_en_carpeta_temporal) -> None:
+    """Decision D2: una instalacion nueva no tiene datos que proteger."""
+    aplicar_migraciones(tmp_path / "nueva.db", ruta.MIGRATIONS_DIR)
+
+    assert not backups_en_carpeta_temporal.exists()
+
+
+def test_si_la_copia_falla_no_migra_ni_toca_la_base(tmp_path: Path) -> None:
+    """AC1: sin copia no hay migracion."""
+    db_path, carpeta = _base_v1_0_0_con_datos_y_una_pendiente(tmp_path)
+    hash_antes = _sha256(db_path)
+    un_archivo = tmp_path / "no-es-una-carpeta"
+    un_archivo.write_text("x", encoding="utf-8")
+
+    with pytest.raises(MigracionError, match="copia de seguridad"):
+        aplicar_migraciones(db_path, carpeta, backups_dir=un_archivo)
+
+    assert _sha256(db_path) == hash_antes
+
+
+def test_migrar_conserva_solo_las_ultimas_cinco_copias(tmp_path: Path, backups_en_carpeta_temporal) -> None:
+    """AC2 de punta a punta: con 5 copias viejas, la nueva borra la mas vieja."""
+    viejas = _crear_copias_falsas(backups_en_carpeta_temporal, 5)
+    db_path, carpeta = _base_v1_0_0_con_datos_y_una_pendiente(tmp_path)
+
+    aplicar_migraciones(db_path, carpeta)
+
+    copias = _copias(backups_en_carpeta_temporal)
+    assert len(copias) == 5
+    assert viejas[0] not in copias
+    assert copias[:4] == viejas[1:]
