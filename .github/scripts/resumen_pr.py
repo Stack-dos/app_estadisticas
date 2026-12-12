@@ -32,6 +32,7 @@ JOBS = {
     "tests-docker": "Tests Docker",
     "check_dep": "Vulnerabilidades conocidas (pip-audit)",
     "dependency-review": "Dependencias nuevas (dependency review)",
+    "guardia-migraciones": "Migraciones existentes sin cambios",
     "benchmark": "Benchmarks (informativo)",
 }
 ICONOS = {"success": "✅", "failure": "❌", "cancelled": "⏹️", "skipped": "⏭️"}

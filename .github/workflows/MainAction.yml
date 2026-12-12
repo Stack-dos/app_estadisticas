@@ -55,6 +55,35 @@ jobs:
           # El resultado va al comentario de resumen; sin esto la action publicaria otro comentario aparte
           comment-summary-in-pr: never
 
+  # US-209, AC2: una migracion que ya esta en la rama base no se edita, renombra ni borra (se corrige con
+  # otra nueva). La otra mitad de la guardia (solo sentencias aditivas) es tests/unit/test_migraciones_permitidas.py.
+  # Como dependency-review: corre siempre para "ci-ok", pero solo compara en las PRs.
+  guardia-migraciones:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # fetch-depth 0: hace falta la rama base para comparar
+      - name: Checkout repository
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # --diff-filter=MDR: Modificados, borrados (Deleted) y Renombrados. Los Agregados (A) estan permitidos.
+      - name: Verificar que no se tocan migraciones existentes
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE: ${{ github.base_ref }}
+          CARPETA: src/infraestructura/persistencia/sql/migrations/
+        run: |
+          tocadas=$(git diff --name-status --diff-filter=MDR "origin/$BASE" HEAD -- "$CARPETA")
+          if [ -n "$tocadas" ]; then
+            echo "$tocadas"
+            echo "::error::La PR modifica, borra o renombra migraciones que ya estan en $BASE. Corregilas con una migracion nueva (docs/info_modulo/12-como-agregar-una-migracion.md)."
+            exit 1
+          fi
+          echo "Sin cambios sobre migraciones existentes"
+
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -171,7 +200,7 @@ jobs:
   # si falla al comentar, la PR no se pone en rojo por algo que no es del codigo.
   resumen-pr:
     if: ${{ always() && github.event_name == 'pull_request' }}
-    needs: [check_dep, dependency-review, lint, static, tests-linux, tests-docker, tests-windows, benchmark]
+    needs: [check_dep, dependency-review, guardia-migraciones, lint, static, tests-linux, tests-docker, tests-windows, benchmark]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -264,7 +293,7 @@ jobs:
   # always(): corre aunque un job anterior falle; sin esto se saltearia y GitHub lo tomaria como aprobado.
   ci-ok:
     if: ${{ always() }}
-    needs: [check_dep, dependency-review, lint, static, tests-linux, tests-docker, tests-windows]
+    needs: [check_dep, dependency-review, guardia-migraciones, lint, static, tests-linux, tests-docker, tests-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
