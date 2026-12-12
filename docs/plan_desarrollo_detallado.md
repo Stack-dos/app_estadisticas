@@ -1664,19 +1664,6 @@ los que usa.
   - **AC4 — Al día:** si no hay pendientes, no se hace nada (abrir dos veces da el mismo resultado).
   - **AC5 — Falla:** una migración que falla no deja cambios (su transacción se deshace), la app no abre y muestra un mensaje claro. Se registra en el log. Hoy `inicializar_schema` registra el error y sigue de largo: eso se cambia, porque abrir con una base a medio migrar rompe después.
   - **AC6 — Binario:** el instalador de un _pre-release_ abre una base creada con la v1.0.0 y la migra (yoyo se instala con `flet build`; se prueba como el AC14 de la US-109).
-- **Testing Mínimo:** _integración_ con una base v1.0.0 con datos (armada con la `0001` y `seed.sql`) más una migración de prueba (`tests/.../migraciones_prueba/0002_agrega_columna.sql`, una columna con `DEFAULT`): la cantidad de filas de cada tabla no cambia y la columna existe. Base vacía, base al día y una migración rota que se deshace entera.
-- **Archivos:**
-
-```text
-src/infraestructura/persistencia/sql/migrations/0001_base_v1_0_0.sql
-src/infraestructura/persistencia/migraciones.py          ← aplicar_migraciones(ruta_db) sobre yoyo
-src/infraestructura/persistencia/database_manager.py     ← inicializar_schema usa migraciones.py
-src/infraestructura/persistencia/sql/schema.sql          ← se borra
-pyproject.toml / uv.lock                                 ← + yoyo-migrations (versión exacta)
-docs/adr/ADR-004-versionado-db.md
-docs/info_modulo/12-como-agregar-una-migracion.md
-tests/integration/test_migraciones.py
-```
 
 #### US-231 — Preparación Local para Sincronización Futura
 
@@ -1703,13 +1690,6 @@ tests/integration/test_migraciones.py
     sincronizador; la app conserva el mismo comportamiento offline.
   - **AC5 — Compatibilidad:** una base v1.0.0 con datos migra sin perderlos; reabrir la app no
     cambia identidades ni duplica eventos de sincronización.
-- **Testing Mínimo:** migrar una base v1.0.0 con datos y comprobar PK/FK/valores de negocio
-  intactos; probar generación y unicidad de `sync_id`, actualización de `updated_at`, outbox dentro
-  y fuera de transacciones exitosas, tombstones y reintentos idempotentes.
-- **Archivos:** migraciones SQLite bajo `src/infraestructura/persistencia/sql/migrations/`,
-  repositorios del agregado definido en ADR-012, pruebas de integración y guía de migraciones.
-  El backfill de `sync_id` es un `UPDATE`, que la guardia de la US-209 rechaza: esta historia suma
-  la excepción (solo `UPDATE ... SET sync_id`) en `tests/unit/test_migraciones_permitidas.py`.
 
 #### US-208 — Copia de la Base Antes de Migrar y Bloqueo de Bases Más Nuevas
 
@@ -1738,12 +1718,6 @@ tests/integration/test_migraciones.py
     la app abre igual.
   - `aplicar_migraciones` recibe `backups_dir` (por defecto `BACKUPS_DIR`, leída al llamar). Un
     fixture `autouse` de `tests/conftest.py` la redirige a una carpeta temporal en todos los tests.
-- **Testing Mínimo:** _integración_: con una migración pendiente se crea la copia y abre igual que
-  el original; sin pendientes no se copia nada; la sexta copia borra la más vieja; una base con
-  una migración desconocida bloquea sin modificar el archivo (mismo hash antes y después).
-- **Archivos:** `src/infraestructura/persistencia/backup_service.py`, `src/config/rutas.py`,
-  `src/infraestructura/persistencia/migraciones.py`, `tests/integration/test_copia_antes_de_migrar.py`,
-  `tests/conftest.py`.
 
 #### US-209 — Guardia de Migraciones en el CI
 
@@ -1761,10 +1735,6 @@ tests/integration/test_migraciones.py
     renombra o borra un archivo de esa carpeta que ya está en la rama base (solo se pueden agregar
     archivos nuevos). Forma parte de `ci-ok`.
   - **AC3:** los dos chequeos están en la guía `12-como-agregar-una-migracion.md`.
-- **Testing Mínimo:** el test con una migración de ejemplo prohibida (en `tests/`) falla, y con una
-  permitida pasa; un PR de prueba que edita la `0001` queda en rojo.
-- **Archivos:** `tests/unit/test_migraciones_permitidas.py`, `.github/workflows/MainAction.yml`
-  (paso de `git diff --diff-filter=MDR` contra `main`), `docs/info_modulo/12-como-agregar-una-migracion.md`.
 
 #### US-206 — Lectura del Listado de Jugadores de la CAB en Excel
 
