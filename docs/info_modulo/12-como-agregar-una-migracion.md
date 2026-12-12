@@ -67,6 +67,7 @@ Notas importantes:
      - Todas las filas previas siguen intactas.
      - La tabla o columna nueva existe con el `DEFAULT` o `NULL` esperado.
      - Re-ejecutar `aplicar_migraciones(...)` devuelve `[]` (idempotencia).
+   - Migrar una base con datos **crea una copia** en `backups_dir`. En los tests no hace falta pasarla: el fixture `autouse` `backups_en_carpeta_temporal` de `tests/conftest.py` la manda a una carpeta temporal, así ningún test escribe en `~/.statspro/backups/`.
 2. **Suite completa local:**
    ```bash
    uv run pytest
@@ -80,6 +81,9 @@ Notas importantes:
 
 Al abrir StatsPro (`src/infraestructura/ui/flet/app.py` → `SQLiteManager.inicializar_schema()`):
 
+0. **Antes de escribir nada** (US-208), se lee la base con `sqlite3`, sin yoyo: armar el backend de yoyo y su `lock()` ya escriben en el archivo.
+   - Si tiene migraciones aplicadas que esta versión **no trae** (la migró una versión más nueva), la app no abre, pide instalar la última versión y **no toca el archivo**.
+   - Si tiene datos y hay migraciones pendientes, se copia a `~/.statspro/backups/antes-de-migrar-AAAAMMDD-HHMMSS-ffffff.db` y se borran las copias de este tipo más allá de las últimas 5. Si la copia falla, no se migra y la app no abre. Una base nueva no se copia.
 1. Si la base es **nueva/vacía**, `yoyo` ejecuta todas las migraciones desde `0001_base_v1_0_0`.
 2. Si la base es una **instalación de `v1.0.0`** (tiene las 15 tablas base pero no `_yoyo_migration`), se marca `0001_base_v1_0_0` como aplicada **sin ejecutarla** y solo corren las migraciones `0002+`.
 3. Si la base ya está **al día**, no se ejecuta nada.
