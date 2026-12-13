@@ -1,7 +1,7 @@
 # ADR-003: Protocolo de Ingesta de archivos de Gesdeportiva (Excel y PDF)
 
-- **Estado**: Aprobado para el Excel (US-206); falta elegir la librería de PDF (primer paso de la US-210)
-- **Fecha**: 2026-10-03 · **Actualizado**: 2026-12-12 (US-206: openpyxl directo para el Excel)
+- **Estado**: Aprobado (Excel en la US-206, PDF en la US-210)
+- **Fecha**: 2026-10-03 · **Actualizado**: 2026-12-12 (US-206: openpyxl directo para el Excel; US-210: pdfplumber para el PDF)
 
 ## Contexto
 
@@ -68,10 +68,21 @@ contenido:
 
 ## Decisión Tomada
 
-**Propuesta, a confirmar entre los dos:**
-
 - Mapeo fijo en código, buscando los encabezados por texto.
-- `pdfplumber` para el PDF.
+- **`pdfplumber` para el PDF (decidido en la US-210, 2026-12-12)**, fijado en `pdfplumber==0.11.11`.
+  La US-214 lo reusa para la planilla de partido, que es una tabla. Se descartó `pypdf` (solo texto
+  plano) y `PyMuPDF` (licencia AGPL y binario pesado). Para el listado alcanza con
+  `extract_text()` línea por línea: el texto sale igual que en pantalla, con dos rarezas que
+  resuelve el lector del PDF y no `armar_listado`:
+  - Los guiones del título vienen como **guion blando** (U+00AD) y a veces sin el espacio de antes
+    (`MIXTO­ CORDOBA`). El lector los cambia por `" - "` y `armar_listado` limpia los espacios.
+  - El título ocupa **dos líneas** (corta antes del organizador): va desde la línea que empieza con
+    `Jugadores` hasta el encabezado.
+  - Cada jugador es una línea con las tres estadísticas al final (`25 21,2 3,6`), que se quitan
+    con una regex.
+- El PDF y el Excel del mismo listado dan el mismo título y los mismos nombres, pero **no
+  siempre en el mismo orden**: en los archivos reales, Gesdeportiva desempata distinto a los
+  jugadores con los mismos partidos. Cada lector conserva el orden de su archivo.
 - **`openpyxl` directo para el Excel (decidido en la US-206, 2026-12-12)**, sin pandas. La propuesta
   original era `pandas` + `openpyxl`, pero `pandas.read_excel` supone una tabla con el encabezado en
   la primera fila. Acá hay un título combinado, un encabezado corrido y filas vacías con formato

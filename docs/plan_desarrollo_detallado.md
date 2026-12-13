@@ -607,7 +607,7 @@ Centraliza las reglas obligatorias del dominio para que desarrollo y testing sea
 | ------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
 | ADR-001 | Arquitectura Local-First   | Aprobado (`docs/adr/ADR-001-arquitectura-local-first.md`)                                                            | SQLite + offline-first                                                                                                                             | Hito 1          |
 | ADR-002 | Framework UI               | Aprobado (`docs/adr/ADR-002-framework-ui.md`)                                                                        | Flet (Python puro); se descarta Compose Multiplatform. Desde 2026-10-31 es la única interfaz (la CLI se retira)                                    | US-105          |
-| ADR-003 | Protocolo de Ingesta       | Aprobado para el Excel; PDF pendiente (`docs/adr/ADR-003-protocolo-ingesta-excel.md`)                                | Mapeo fijo en código buscando encabezados por texto; openpyxl directo para el Excel (US-206); falta elegir la librería de PDF                      | US-201, US-206  |
+| ADR-003 | Protocolo de Ingesta       | Aprobado (`docs/adr/ADR-003-protocolo-ingesta-excel.md`)                                                             | Mapeo fijo en código buscando encabezados por texto; openpyxl directo para el Excel (US-206); pdfplumber para el PDF (US-210)                      | US-201, US-206  |
 | ADR-004 | Versionado de DB           | Aprobado (`docs/adr/ADR-004-versionado-db.md`)                                                                       | `yoyo-migrations` desde su API Python; sin SQLAlchemy; migraciones aditivas y backfills técnicos explícitos (sección 3)                            | US-204          |
 | ADR-005 | Reportes PDF               | Aprobado (`docs/adr/ADR-005-reportes-pdf.md`)                                                                        | `reportlab`; se descarta `weasyprint`                                                                                                              | US-302          |
 | ADR-006 | Seguridad y Cifrado        | Aprobado v1.0.0 / Pendiente Hito 4 (`docs/adr/ADR-006-seguridad-cifrado.md`)                                         | Hash de passwords con `pbkdf2_hmac` y salt dinámico; cifrado DB (SQLCipher) y migración a bcrypt/argon2 quedan para Hito 4, con preguntas abiertas | US-104 / Hito 4 |
@@ -618,7 +618,7 @@ Centraliza las reglas obligatorias del dominio para que desarrollo y testing sea
 | ADR-011 | Logs estructurados         | Aprobado, ya implementado (`docs/adr/ADR-011-logs-estructurados.md`)                                                 | `logging` de la biblioteca estándar con formatter JSON propio y `ContextVar` para el `correlation_id`; sin structlog ni servicio externo           | US-110          |
 | ADR-012 | Sincronización local-first | Aprobado para la preparación local; proveedor pendiente del spike (`docs/adr/ADR-012-sincronizacion-local-first.md`) | SQLite local + UUID de sincronización, outbox transaccional y tombstones; Supabase candidato para Hito 5                                           | US-231 / Hito 5 |
 
-Estructura canónica de un ADR (ver `docs/documentacion_app_estadistica/ADR/template_adr.md`): Contexto → Alternativas Consideradas → Decisión Tomada → Ventajas y Desventajas. Los ADR escritos viven en `docs/adr/` (no en el submódulo de documentación, que es de otro repositorio). ADR-003 sigue pendiente de elegir la librería de PDF; ADR-006 conserva preguntas para el Hito 4; ADR-012 deja pendiente la validación del proveedor y del protocolo remoto hasta completar el spike.
+Estructura canónica de un ADR (ver `docs/documentacion_app_estadistica/ADR/template_adr.md`): Contexto → Alternativas Consideradas → Decisión Tomada → Ventajas y Desventajas. Los ADR escritos viven en `docs/adr/` (no en el submódulo de documentación, que es de otro repositorio). ADR-006 conserva preguntas para el Hito 4; ADR-012 deja pendiente la validación del proveedor y del protocolo remoto hasta completar el spike.
 
 ---
 
@@ -1578,8 +1578,8 @@ confiables, exponerlas en pantallas de la GUI y asegurar la evolución del esque
 > - Aparece una pantalla para la comparativa de jugadores (US-230): el caso de uso existía en el
 >   plan, pero ninguna pantalla lo mostraba.
 
-**Decisiones previas:** ADR-003 (protocolo de ingesta) sigue abierto solo en la librería de PDF y
-bloquea únicamente las US-210 y US-214; lo cierra quien tome la US-210. ADR-004 (versionado de la
+**Decisiones previas:** ADR-003 (protocolo de ingesta) quedó aprobado en las US-206 (openpyxl) y
+US-210 (pdfplumber). ADR-004 (versionado de la
 base) elige **yoyo-migrations** (sección 8); la US-204 lo implementa.
 
 ### Mapa de dependencias del Hito 2
@@ -1782,19 +1782,32 @@ los que usa.
 #### US-210 — Lectura del Listado de Jugadores en PDF
 
 - **Esfuerzo:** S (1-2 días) · **Prioridad:** Media · **Depende de:** US-206, ADR-003 (la elección
-  de la librería de PDF es el primer paso de esta US) · **Toca la base:** no
+  de la librería de PDF es el primer paso de esta US) · **Toca la base:** no · **Estado:** 🔧
+  Implementada en `feature/lectura-buena-fe-pdf` (PR hacia la rama de la US-206)
 - **Objetivo:** aceptar también el PDF del listado, con el mismo resultado que el Excel.
 - **Entrega:** la librería de PDF fijada en `pyproject.toml` (la reusa la US-214) y `.pdf`
   registrado en `leer_listado`. La pantalla de la US-213 lo acepta sin cambios.
 - **Criterios de Aceptación:**
   - **AC1:** ADR-003 aprobado con la librería elegida.
-  - **AC2 — Mismo resultado:** el Excel y el PDF del mismo listado producen el mismo
-    `ListadoJugadoresDTO`.
+  - **AC2 — Mismo resultado:** el Excel y el PDF del mismo listado producen el mismo título y los
+    mismos nombres. El orden puede cambiar: en los archivos reales Gesdeportiva desempata distinto
+    a los jugadores con los mismos partidos, y cada lector conserva el orden de su archivo.
   - **AC3:** los errores de formato son los mismos del AC1 de la US-206.
-- **Testing Mínimo:** _unitaria_ que compara el DTO de los dos fixtures; PDF sin encabezado.
-- **Archivos:** `src/infraestructura/ingest/listado_jugadores_pdf.py`,
-  `src/infraestructura/ingest/lectores.py`, `pyproject.toml`/`uv.lock`, `docs/adr/ADR-003-*.md`,
-  `tests/unit/test_listado_jugadores_pdf.py`, `tests/integration/fixtures/listado_jugadores_anonimo.pdf`.
+- **Cómo quedó:**
+  - `pdfplumber==0.11.11` (ADR-003). `listado_jugadores_pdf.py` lee el texto con `extract_text()`
+    y recorre las líneas con un solo iterador, como el Excel: el título va desde la línea que
+    empieza con `Jugadores` hasta el encabezado (en el PDF ocupa dos líneas), y cada línea que
+    sigue es un jugador sin las tres estadísticas del final (regex `ESTADISTICAS`).
+  - Los guiones del título vienen como guion blando (U+00AD), a veces sin el espacio de antes: se
+    cambian por `" - "` antes de llamar a `armar_listado`.
+  - `INICIO_TITULO`, `ENCABEZADO_NOMBRES` y los mensajes de error pasaron a `listado_jugadores.py`:
+    los dos lectores fallan con el mismo texto (AC3). `PdfminerException` (archivo que no es PDF)
+    se traduce a `FormatoArchivoInvalidoError`.
+  - `.pdf` quedó registrado en `LECTORES_LISTADO`.
+  - El fixture `listado_jugadores_anonimo.pdf` se generó con `pdf_con_filas` (del test): un PDF
+    mínimo con Helvetica que pdfplumber lee igual que el real (guion blando, título en dos
+    líneas), con los nombres del fixture de Excel y el mismo cambio de orden que los reales.
+  - Tests: `tests/unit/test_listado_jugadores_pdf.py`.
 
 #### US-211 — Identificación de Jugadores por Nombre Dentro del Club
 
@@ -3011,7 +3024,7 @@ fuentes, por si se prefiere consultar esta vista en vez de la de "Registro de De
 | ------- | -------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | ADR-001 | Arquitectura Local-First   | Hito 1          | ✅ SQLite + offline-first (ya definido)                                                                                                 |
 | ADR-002 | Framework UI               | US-105          | ✅ Flet, se descarta Compose Multiplatform; única interfaz desde el 2026-10-31 (ver `docs/adr/ADR-002`)                                 |
-| ADR-003 | Protocolo de Ingesta       | US-210/US-214   | ⏳ Excel aprobado (openpyxl directo, US-206); falta elegir la librería de PDF (ver `docs/adr/ADR-003`)                                  |
+| ADR-003 | Protocolo de Ingesta       | US-210/US-214   | ✅ openpyxl directo para el Excel (US-206) y pdfplumber para el PDF (US-210) (ver `docs/adr/ADR-003`)                                   |
 | ADR-004 | Versionado de DB           | US-204          | ✅ `yoyo-migrations` por API Python; migraciones aditivas y backfills explícitos de metadatos técnicos                                  |
 | ADR-012 | Sincronización Local-First | US-231 / Hito 5 | ✅ Preparar UUID/outbox/tombstones en Hito 2; Supabase y protocolo remoto sujetos al spike                                              |
 | ADR-005 | Reportes PDF               | US-302          | ✅ `reportlab` (ya definido, ver `docs/adr/ADR-005`)                                                                                    |
