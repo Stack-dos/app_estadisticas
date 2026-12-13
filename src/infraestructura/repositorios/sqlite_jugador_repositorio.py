@@ -88,6 +88,44 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
             resultado.append(j_aux)
         return resultado
 
+    def listar_conocidos_del_club(self, id_club: int) -> list[Jugador]:
+        """
+        Lista los jugadores que el club ya conoce, para reconocerlos por nombre al importar un listado (US-211).
+
+        Entra quien tuvo algun vinculo con el club (vigente o cerrado) o figura en alguna de sus listas de buena fe,
+        salvo que hoy tenga un vinculo vigente con otro club: ese ya es "de otro club" y nunca se empareja.
+
+        Args:
+            id_club (int): Club en el que se busca.
+
+        Returns:
+            list[Jugador]: Sin repetidos, ordenados por apellido y nombre.
+        """
+        cursor = self.conexion.cursor()
+        cursor.execute(
+            """
+            SELECT j.idJugador, j.nombre, j.apellido, j.anioNacimiento
+            FROM jugador AS j
+            WHERE (
+                EXISTS (SELECT 1 FROM jugadorClub AS jc WHERE jc.idJugador = j.idJugador AND jc.idClub = :club)
+                OR EXISTS (
+                    SELECT 1
+                    FROM jugadorListaBuenaFe AS jl
+                    JOIN listaBuenaFe AS l ON l.idListaBuenaFe = jl.idListaBuenaFe
+                    JOIN inscripcion AS i ON i.idInscripcion = l.idInscripcion
+                    WHERE jl.idJugador = j.idJugador AND i.idClub = :club
+                )
+            )
+            AND NOT EXISTS (
+                SELECT 1 FROM jugadorClub AS otro
+                WHERE otro.idJugador = j.idJugador AND otro.fechaHasta IS NULL AND otro.idClub <> :club
+            )
+            ORDER BY j.apellido, j.nombre;
+            """,
+            {"club": id_club},
+        )
+        return [self._row_to_entity(row) for row in cursor.fetchall()]
+
     def buscar_por_nombre(self, texto: str) -> list[Jugador]:
         """
         Busca jugadores por nombre o apellido en toda la base (sin filtrar por club).
