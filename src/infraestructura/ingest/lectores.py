@@ -1,8 +1,8 @@
 """Puerta de entrada a la lectura de los archivos que exporta Gesdeportiva (Hito 2, ADR-003).
 
 `leer_listado`: elige el lector segun la extension del archivo, asi quien lo llama (la
-US-212 y la pantalla de la US-213) no sabe si el listado vino en Excel o en PDF. La US-210 suma el PDF agregando
-una linea a `LECTORES_LISTADO`.
+US-212 y la pantalla de la US-213) no sabe si el listado vino en Excel (US-206) o en PDF (US-210). Un formato
+nuevo es una linea mas en `LECTORES_LISTADO`.
 """
 
 from collections.abc import Callable
@@ -11,10 +11,12 @@ from pathlib import Path
 from aplicacion.dtos.ingest_dto import ListadoJugadoresDTO
 from dominio.exceptions import FormatoArchivoInvalidoError
 from infraestructura.ingest.listado_jugadores_excel import leer_listado_excel
+from infraestructura.ingest.listado_jugadores_pdf import leer_listado_pdf
 
 # Extension (en minusculas) -> lector. La US-213 arma con estas claves el filtro del selector de archivos.
 LECTORES_LISTADO: dict[str, Callable[[Path], ListadoJugadoresDTO]] = {
     ".xlsx": leer_listado_excel,
+    ".pdf": leer_listado_pdf,
 }
 
 
