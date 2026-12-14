@@ -134,8 +134,15 @@ def construir_base(escala: str) -> Datos:
                     for club in (local, visitante)
                     for j in rng.sample(planteles[club], EN_CANCHA)
                 ]
-                marcadores = ",".join("?" * len(filas[0]))  # el f-string solo arma los "?"; los valores van aparte
-                con.executemany(f"INSERT INTO jugadorPartido VALUES ({marcadores})", filas)  # noqa: S608
+                con.executemany(
+                    "INSERT INTO jugadorPartido ("
+                    "idJugador, idPartido, idClub, minutosJugados, puntos, "
+                    "T2C, T2L, T3C, T3L, T1C, T1L, "
+                    "rebotesDef, rebotesOf, asistencias, recuperos, perdidas, "
+                    "taponesRecibidos, taponesRealizados, faltasRecibidas, faltasCometidas"
+                    ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    filas,
+                )
 
     con.row_factory = sqlite3.Row  # como db_conexion en tests/conftest.py: los repositorios leen por nombre
     tablas = ["usuario", "club", "jugador", "jugadorClub", "competencia", "inscripcion", "jugadorListaBuenaFe"]
