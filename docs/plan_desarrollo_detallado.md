@@ -607,7 +607,7 @@ Centraliza las reglas obligatorias del dominio para que desarrollo y testing sea
 | ------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
 | ADR-001 | Arquitectura Local-First   | Aprobado (`docs/adr/ADR-001-arquitectura-local-first.md`)                                                            | SQLite + offline-first                                                                                                                             | Hito 1          |
 | ADR-002 | Framework UI               | Aprobado (`docs/adr/ADR-002-framework-ui.md`)                                                                        | Flet (Python puro); se descarta Compose Multiplatform. Desde 2026-10-31 es la única interfaz (la CLI se retira)                                    | US-105          |
-| ADR-003 | Protocolo de Ingesta       | Pendiente — propuesta con archivos reales (`docs/adr/ADR-003-protocolo-ingesta-excel.md`)                            | Mapeo fijo en código, buscando encabezados por texto; falta elegir la librería de PDF                                                              | US-201, US-206  |
+| ADR-003 | Protocolo de Ingesta       | Aprobado para el Excel; PDF pendiente (`docs/adr/ADR-003-protocolo-ingesta-excel.md`)                                | Mapeo fijo en código buscando encabezados por texto; openpyxl directo para el Excel (US-206); falta elegir la librería de PDF                      | US-201, US-206  |
 | ADR-004 | Versionado de DB           | Aprobado (`docs/adr/ADR-004-versionado-db.md`)                                                                       | `yoyo-migrations` desde su API Python; sin SQLAlchemy; migraciones aditivas y backfills técnicos explícitos (sección 3)                            | US-204          |
 | ADR-005 | Reportes PDF               | Aprobado (`docs/adr/ADR-005-reportes-pdf.md`)                                                                        | `reportlab`; se descarta `weasyprint`                                                                                                              | US-302          |
 | ADR-006 | Seguridad y Cifrado        | Aprobado v1.0.0 / Pendiente Hito 4 (`docs/adr/ADR-006-seguridad-cifrado.md`)                                         | Hash de passwords con `pbkdf2_hmac` y salt dinámico; cifrado DB (SQLCipher) y migración a bcrypt/argon2 quedan para Hito 4, con preguntas abiertas | US-104 / Hito 4 |
@@ -1664,19 +1664,6 @@ los que usa.
   - **AC4 — Al día:** si no hay pendientes, no se hace nada (abrir dos veces da el mismo resultado).
   - **AC5 — Falla:** una migración que falla no deja cambios (su transacción se deshace), la app no abre y muestra un mensaje claro. Se registra en el log. Hoy `inicializar_schema` registra el error y sigue de largo: eso se cambia, porque abrir con una base a medio migrar rompe después.
   - **AC6 — Binario:** el instalador de un _pre-release_ abre una base creada con la v1.0.0 y la migra (yoyo se instala con `flet build`; se prueba como el AC14 de la US-109).
-- **Testing Mínimo:** _integración_ con una base v1.0.0 con datos (armada con la `0001` y `seed.sql`) más una migración de prueba (`tests/.../migraciones_prueba/0002_agrega_columna.sql`, una columna con `DEFAULT`): la cantidad de filas de cada tabla no cambia y la columna existe. Base vacía, base al día y una migración rota que se deshace entera.
-- **Archivos:**
-
-```text
-src/infraestructura/persistencia/sql/migrations/0001_base_v1_0_0.sql
-src/infraestructura/persistencia/migraciones.py          ← aplicar_migraciones(ruta_db) sobre yoyo
-src/infraestructura/persistencia/database_manager.py     ← inicializar_schema usa migraciones.py
-src/infraestructura/persistencia/sql/schema.sql          ← se borra
-pyproject.toml / uv.lock                                 ← + yoyo-migrations (versión exacta)
-docs/adr/ADR-004-versionado-db.md
-docs/info_modulo/12-como-agregar-una-migracion.md
-tests/integration/test_migraciones.py
-```
 
 #### US-231 — Preparación Local para Sincronización Futura
 
@@ -1703,13 +1690,6 @@ tests/integration/test_migraciones.py
     sincronizador; la app conserva el mismo comportamiento offline.
   - **AC5 — Compatibilidad:** una base v1.0.0 con datos migra sin perderlos; reabrir la app no
     cambia identidades ni duplica eventos de sincronización.
-- **Testing Mínimo:** migrar una base v1.0.0 con datos y comprobar PK/FK/valores de negocio
-  intactos; probar generación y unicidad de `sync_id`, actualización de `updated_at`, outbox dentro
-  y fuera de transacciones exitosas, tombstones y reintentos idempotentes.
-- **Archivos:** migraciones SQLite bajo `src/infraestructura/persistencia/sql/migrations/`,
-  repositorios del agregado definido en ADR-012, pruebas de integración y guía de migraciones.
-  El backfill de `sync_id` es un `UPDATE`, que la guardia de la US-209 rechaza: esta historia suma
-  la excepción (solo `UPDATE ... SET sync_id`) en `tests/unit/test_migraciones_permitidas.py`.
 
 #### US-208 — Copia de la Base Antes de Migrar y Bloqueo de Bases Más Nuevas
 
@@ -1738,12 +1718,6 @@ tests/integration/test_migraciones.py
     la app abre igual.
   - `aplicar_migraciones` recibe `backups_dir` (por defecto `BACKUPS_DIR`, leída al llamar). Un
     fixture `autouse` de `tests/conftest.py` la redirige a una carpeta temporal en todos los tests.
-- **Testing Mínimo:** _integración_: con una migración pendiente se crea la copia y abre igual que
-  el original; sin pendientes no se copia nada; la sexta copia borra la más vieja; una base con
-  una migración desconocida bloquea sin modificar el archivo (mismo hash antes y después).
-- **Archivos:** `src/infraestructura/persistencia/backup_service.py`, `src/config/rutas.py`,
-  `src/infraestructura/persistencia/migraciones.py`, `tests/integration/test_copia_antes_de_migrar.py`,
-  `tests/conftest.py`.
 
 #### US-209 — Guardia de Migraciones en el CI
 
@@ -1761,20 +1735,17 @@ tests/integration/test_migraciones.py
     renombra o borra un archivo de esa carpeta que ya está en la rama base (solo se pueden agregar
     archivos nuevos). Forma parte de `ci-ok`.
   - **AC3:** los dos chequeos están en la guía `12-como-agregar-una-migracion.md`.
-- **Testing Mínimo:** el test con una migración de ejemplo prohibida (en `tests/`) falla, y con una
-  permitida pasa; un PR de prueba que edita la `0001` queda en rojo.
-- **Archivos:** `tests/unit/test_migraciones_permitidas.py`, `.github/workflows/MainAction.yml`
-  (paso de `git diff --diff-filter=MDR` contra `main`), `docs/info_modulo/12-como-agregar-una-migracion.md`.
 
 #### US-206 — Lectura del Listado de Jugadores de la CAB en Excel
 
 - **Esfuerzo:** S (1-2 días) · **Prioridad:** Alta · **Depende de:** — (usa el mapeo por texto que
-  propone el ADR-003) · **Toca la base:** no
+  propone el ADR-003) · **Toca la base:** no · **Estado:** 🔧 Implementada en
+  `feature/lectura-buena-fe-excel`, falta el PR
 - **Objetivo:** convertir el listado "Jugadores" que exporta Gesdeportiva en Excel en datos
   tipados, sin tocar la base.
 - **Entrega:** `ListadoJugadoresDTO` (título desarmado y nombres), `FormatoArchivoInvalidoError`,
-  el paquete `infraestructura/ingest/` y `leer_listado(ruta)`, que elige el lector según la
-  extensión. La US-210 le suma el PDF sin cambiar a quien lo llama. Los usan la US-210, la US-212,
+  la carpeta `infraestructura/ingest/` y `leer_listado(ruta)` (en `lectores.py`), que elige el
+  lector según la extensión. La US-210 le suma el PDF sin cambiar a quien lo llama. Los usan la US-210, la US-212,
   la US-213 y la US-201.
 - **Criterios de Aceptación:**
   - **AC1 — Formato:** un archivo sin el título o sin el encabezado `Apellidos y Nombre` lanza
@@ -1787,19 +1758,26 @@ tests/integration/test_migraciones.py
 - **Fuera de alcance:** `Partidos jugados`, `Minutos partido` y `Puntos partido` son los datos
   oficiales de la temporada y no se guardan. Más adelante servirían para mostrar cuánto de la
   temporada de un jugador está cargado (ver "Muestra chica" en la sección 6).
-- **Testing Mínimo:** _unitarias_ contra el fixture (tildes, espacios de más, jugador con 0
-  partidos, título incompleto, encabezado faltante, extensión desconocida).
-- **Archivos:**
-
-```text
-src/dominio/exceptions.py                         ← + FormatoArchivoInvalidoError
-src/aplicacion/dtos/ingest_dto.py                 ← ListadoJugadoresDTO
-src/infraestructura/ingest/__init__.py            ← leer_listado(ruta): lector por extensión
-src/infraestructura/ingest/listado_jugadores_excel.py
-pyproject.toml / uv.lock                          ← + openpyxl (versión exacta)
-tests/unit/test_listado_jugadores_excel.py
-tests/integration/fixtures/listado_jugadores_anonimo.xlsx
-```
+- **Cómo quedó:**
+  - Tres piezas en `src/infraestructura/ingest/`. `listado_jugadores.py` tiene `armar_listado(titulo,
+    nombres)`, lo común a los dos formatos: valida el título (8 partes separadas por `" - "`, la
+    primera `Jugadores`, ninguna vacía), limpia los nombres (`" ".join(s.split())`) y descarta los
+    vacíos. `listado_jugadores_excel.py` solo sabe dónde está cada cosa en la hoja. `lectores.py`
+    tiene `leer_listado` y `LECTORES_LISTADO` (extensión → lector); la US-210 suma `.pdf` ahí y la
+    US-213 arma con sus claves el filtro del selector de archivos.
+  - Se lee con **openpyxl directo** (`openpyxl==3.1.5`, sin pandas; ver ADR-003), en modo
+    `read_only` y `data_only`, y el libro se cierra en un `finally` (en `read_only` el archivo queda
+    abierto y Windows lo bloquea). Se importa con `# type: ignore[import-untyped]`, como yoyo.
+  - Un solo iterador de filas se consume en orden: primero el título (la primera celda que empieza
+    con `Jugadores`; arriba está `CONFEDERACIÓN ARGENTINA DE BASQUETBOL`), después el encabezado y
+    el resto son los nombres. Un encabezado arriba del título no cuenta.
+  - Un archivo que no es Excel (`BadZipFile`, o `KeyError` de un zip sin las partes de un `.xlsx`)
+    se traduce a `FormatoArchivoInvalidoError` solo alrededor de `load_workbook`.
+  - `temporada` y `anio` quedan como texto: nadie hace cuentas con ellos y la competencia la elige
+    el usuario.
+  - El fixture es una copia del Excel real con los 20 nombres inventados (conserva tildes, `Ñ`, el
+    espacio al final y los 3 jugadores con 0 partidos). Los casos rotos se arman en cada test.
+  - Tests: `tests/unit/test_listado_jugadores.py` y `tests/unit/test_listado_jugadores_excel.py`.
 
 #### US-210 — Lectura del Listado de Jugadores en PDF
 
@@ -1815,7 +1793,7 @@ tests/integration/fixtures/listado_jugadores_anonimo.xlsx
   - **AC3:** los errores de formato son los mismos del AC1 de la US-206.
 - **Testing Mínimo:** _unitaria_ que compara el DTO de los dos fixtures; PDF sin encabezado.
 - **Archivos:** `src/infraestructura/ingest/listado_jugadores_pdf.py`,
-  `src/infraestructura/ingest/__init__.py`, `pyproject.toml`/`uv.lock`, `docs/adr/ADR-003-*.md`,
+  `src/infraestructura/ingest/lectores.py`, `pyproject.toml`/`uv.lock`, `docs/adr/ADR-003-*.md`,
   `tests/unit/test_listado_jugadores_pdf.py`, `tests/integration/fixtures/listado_jugadores_anonimo.pdf`.
 
 #### US-211 — Identificación de Jugadores por Nombre Dentro del Club
@@ -1906,7 +1884,7 @@ tests/integration/fixtures/listado_jugadores_anonimo.xlsx
 - **Testing Mínimo:** _unitarias_ contra el fixture: `mm:ss`, `A/I`, espacios de más, bloques en
   filas distintas, encabezado faltante.
 - **Archivos:** `src/infraestructura/ingest/planilla_partido_excel.py`,
-  `src/infraestructura/ingest/__init__.py` (+ `leer_planilla`), `src/aplicacion/dtos/ingest_dto.py`
+  `src/infraestructura/ingest/lectores.py` (+ `leer_planilla`), `src/aplicacion/dtos/ingest_dto.py`
   (+ `PlanillaPartidoDTO`), `tests/unit/test_planilla_partido_excel.py`,
   `tests/integration/fixtures/planilla_partido_anonima.xlsx`.
 
@@ -1925,7 +1903,7 @@ tests/integration/fixtures/listado_jugadores_anonimo.xlsx
   recalcular: necesita el minuto a minuto.
 - **Testing Mínimo:** _unitaria_ que compara el DTO de los dos fixtures.
 - **Archivos:** `src/infraestructura/ingest/planilla_partido_pdf.py`,
-  `src/infraestructura/ingest/__init__.py`, `tests/unit/test_planilla_partido_pdf.py`,
+  `src/infraestructura/ingest/lectores.py`, `tests/unit/test_planilla_partido_pdf.py`,
   `tests/integration/fixtures/planilla_partido_anonima.pdf`.
 
 #### US-215 — Validación de la Planilla Contra la Fila TOTALES
@@ -3033,7 +3011,7 @@ fuentes, por si se prefiere consultar esta vista en vez de la de "Registro de De
 | ------- | -------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | ADR-001 | Arquitectura Local-First   | Hito 1          | ✅ SQLite + offline-first (ya definido)                                                                                                 |
 | ADR-002 | Framework UI               | US-105          | ✅ Flet, se descarta Compose Multiplatform; única interfaz desde el 2026-10-31 (ver `docs/adr/ADR-002`)                                 |
-| ADR-003 | Protocolo de Ingesta       | US-210/US-214   | ⏳ Propuesta con archivos reales: mapeo fijo buscando encabezados por texto; falta elegir la librería de PDF (ver `docs/adr/ADR-003`)   |
+| ADR-003 | Protocolo de Ingesta       | US-210/US-214   | ⏳ Excel aprobado (openpyxl directo, US-206); falta elegir la librería de PDF (ver `docs/adr/ADR-003`)                                  |
 | ADR-004 | Versionado de DB           | US-204          | ✅ `yoyo-migrations` por API Python; migraciones aditivas y backfills explícitos de metadatos técnicos                                  |
 | ADR-012 | Sincronización Local-First | US-231 / Hito 5 | ✅ Preparar UUID/outbox/tombstones en Hito 2; Supabase y protocolo remoto sujetos al spike                                              |
 | ADR-005 | Reportes PDF               | US-302          | ✅ `reportlab` (ya definido, ver `docs/adr/ADR-005`)                                                                                    |

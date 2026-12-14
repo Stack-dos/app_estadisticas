@@ -1,7 +1,7 @@
 # ADR-003: Protocolo de Ingesta de archivos de Gesdeportiva (Excel y PDF)
 
-- **Estado**: Pendiente — propuesta con archivos reales; falta elegir la librería de PDF
-- **Fecha**: 2026-10-03 · **Actualizado**: 2026-10-31 (se revisaron archivos reales)
+- **Estado**: Aprobado para el Excel (US-206); falta elegir la librería de PDF (primer paso de la US-210)
+- **Fecha**: 2026-10-03 · **Actualizado**: 2026-12-12 (US-206: openpyxl directo para el Excel)
 
 ## Contexto
 
@@ -72,7 +72,16 @@ contenido:
 
 - Mapeo fijo en código, buscando los encabezados por texto.
 - `pdfplumber` para el PDF.
-- `pandas` + `openpyxl` para el Excel (`pandas` ya es dependencia).
+- **`openpyxl` directo para el Excel (decidido en la US-206, 2026-12-12)**, sin pandas. La propuesta
+  original era `pandas` + `openpyxl`, pero `pandas.read_excel` supone una tabla con el encabezado en
+  la primera fila. Acá hay un título combinado, un encabezado corrido y filas vacías con formato
+  (la hoja dice `A1:G100` y los datos terminan en la fila 30), así que pandas obligaba a leer con
+  `header=None` y a pelear con los `NaN`. Con `iter_rows(values_only=True)` se recorre la hoja
+  como tuplas y se busca cada marcador por texto. pandas igual necesita openpyxl para leer
+  `.xlsx`, así que no se agrega nada que no hiciera falta.
+- Lo común a los dos formatos (validar el título y limpiar los nombres) vive en una función
+  compartida (`armar_listado` para el listado), y cada lector solo sabe dónde está cada dato en
+  su archivo.
 - Cada parser devuelve el mismo DTO para los dos formatos (`PlanillaPartidoDTO` o
   `ListadoJugadoresDTO`), así el resto de la ingesta no sabe de qué formato vino el archivo.
 - Competencia, categoría y fecha no se toman del archivo: los nombres no coinciden entre archivos

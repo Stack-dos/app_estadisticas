@@ -177,3 +177,12 @@ class CuartosInconsistentesError(ErrorDeDominio):
     """Se lanza cuando los puntos por cuarto no cierran entre equipos o contra el boxscore (US-108)."""
 
     pass
+
+
+class FormatoArchivoInvalidoError(ErrorDeDominio):
+    """Se lanza cuando un archivo a importar no tiene el formato esperado o su extension no se soporta (US-206).
+
+    El mensaje dice que falto (titulo, encabezado, formato), porque la pantalla lo muestra tal cual.
+    """
+
+    pass
