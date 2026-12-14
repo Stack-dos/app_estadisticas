@@ -102,7 +102,7 @@ Las reglas de la sección 1 no dependen de que alguien las vea en la revisión: 
      0002_ejemplo.sql:4: DROP TABLE esta prohibido (ver docs/info_modulo/12-como-agregar-una-migracion.md)
      ```
    - Solo mira el **inicio de cada sentencia**, y antes vacía comentarios y strings: el `ON DELETE CASCADE` de una `FOREIGN KEY`, un `-- DROP TABLE` comentado o un `INSERT` con el texto `'DELETE'` no cuentan.
-   - Hoy todo `UPDATE` está prohibido. La US-231 suma la única excepción (el backfill de `sync_id`) cuando exista.
+   - Todo `UPDATE` está prohibido salvo la única excepción aprobada por US-231: el backfill técnico `UPDATE <tabla> SET sync_id = ... [, updated_at = ...] WHERE sync_id IS NULL`, que nunca puede tocar columnas de negocio.
 2. **Migraciones inmutables** — job `guardia-migraciones` de `.github/workflows/MainAction.yml` (solo en PRs).
    - Corre `git diff --name-status --diff-filter=MDR origin/<rama base> HEAD` sobre la carpeta de migraciones: si la PR **modifica (M), borra (D) o renombra (R)** una migración que ya está en la rama base, falla y la lista. Agregar archivos nuevos (A) está permitido.
    - Para probarlo local antes de abrir la PR:
