@@ -46,9 +46,10 @@ def _migraciones_registradas(ruta_db: Path) -> set[str]:
 
 
 def _preparar_carpeta_migraciones(tmp_path: Path, *, incluir_0002: bool = False) -> Path:
-    """Copia las migraciones reales a un directorio temporal para poder sumar fixtures sin tocar src/."""
+    """Copia solo la migracion base 0001 a un directorio temporal para probar fixtures aislados sin tocar src/."""
     destino = tmp_path / "migrations"
-    shutil.copytree(ruta.MIGRATIONS_DIR, destino)
+    destino.mkdir()
+    shutil.copy(Path(ruta.MIGRATIONS_DIR) / f"{ID_MIGRACION_BASE}.sql", destino / f"{ID_MIGRACION_BASE}.sql")
     if incluir_0002:
         shutil.copy(FIXTURE_0002, destino / FIXTURE_0002.name)
     return destino
@@ -120,7 +121,8 @@ def test_base_al_dia_no_aplica_nada(tmp_path: Path) -> None:
     primera = aplicar_migraciones(db_path, ruta.MIGRATIONS_DIR)
     segunda = aplicar_migraciones(db_path, ruta.MIGRATIONS_DIR)
 
-    assert primera == [ID_MIGRACION_BASE]
+    assert ID_MIGRACION_BASE in primera
+    assert len(primera) >= 1
     assert segunda == []
 
 

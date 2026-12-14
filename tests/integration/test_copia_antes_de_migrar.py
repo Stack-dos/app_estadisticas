@@ -148,7 +148,8 @@ FIXTURE_0002 = Path(__file__).parent / "migraciones_prueba" / "0002_agrega_colum
 def _base_v1_0_0_con_datos_y_una_pendiente(tmp_path: Path) -> tuple[Path, Path]:
     """Base real de v1.0.0 (0001 + seed, sin yoyo) y una carpeta de migraciones con la 0002 de prueba."""
     carpeta = tmp_path / "migrations"
-    shutil.copytree(ruta.MIGRATIONS_DIR, carpeta)
+    carpeta.mkdir()
+    shutil.copy(Path(ruta.MIGRATIONS_DIR) / "0001_base_v1_0_0.sql", carpeta / "0001_base_v1_0_0.sql")
     shutil.copy(FIXTURE_0002, carpeta / FIXTURE_0002.name)
 
     db_path = tmp_path / "usuario.db"
