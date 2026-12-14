@@ -9,9 +9,15 @@ from collections.abc import Iterable
 from aplicacion.dtos.ingest_dto import ListadoJugadoresDTO
 from dominio.exceptions import FormatoArchivoInvalidoError
 
+INICIO_TITULO = "Jugadores"
+ENCABEZADO_NOMBRES = "Apellidos y Nombre"
 SEPARADOR_TITULO = " - "
 FORMATO_TITULO = "Jugadores - CLUB - CATEGORÍA - CIUDAD - COMPETENCIA - TEMPORADA - ORGANIZADOR - AÑO"
 PARTES_TITULO = 8  # "Jugadores" + los 7 datos
+
+# Los dos lectores fallan con los mismos mensajes (US-210 AC3).
+ERROR_SIN_TITULO = f"No se encontró el título del listado (debe empezar con '{INICIO_TITULO}')."
+ERROR_SIN_ENCABEZADO = f"No se encontró el encabezado '{ENCABEZADO_NOMBRES}' debajo del título."
 
 
 def _limpiar(texto: str) -> str:
@@ -35,7 +41,7 @@ def armar_listado(titulo: str, nombres: Iterable[str]) -> ListadoJugadoresDTO:
             un dato.
     """
     partes = [_limpiar(parte) for parte in titulo.split(SEPARADOR_TITULO)]
-    if len(partes) != PARTES_TITULO or partes[0] != "Jugadores" or "" in partes:
+    if len(partes) != PARTES_TITULO or partes[0] != INICIO_TITULO or "" in partes:
         raise FormatoArchivoInvalidoError(
             f"El título del listado no tiene el formato esperado ({FORMATO_TITULO}). Se leyó: '{_limpiar(titulo)}'."
         )

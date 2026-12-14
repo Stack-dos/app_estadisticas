@@ -14,10 +14,13 @@ from openpyxl import load_workbook  # type: ignore[import-untyped]
 
 from aplicacion.dtos.ingest_dto import ListadoJugadoresDTO
 from dominio.exceptions import FormatoArchivoInvalidoError
-from infraestructura.ingest.listado_jugadores import armar_listado
-
-INICIO_TITULO = "Jugadores"
-ENCABEZADO_NOMBRES = "Apellidos y Nombre"
+from infraestructura.ingest.listado_jugadores import (
+    ENCABEZADO_NOMBRES,
+    ERROR_SIN_ENCABEZADO,
+    ERROR_SIN_TITULO,
+    INICIO_TITULO,
+    armar_listado,
+)
 
 Fila = tuple[Any, ...]
 
@@ -60,7 +63,7 @@ def _buscar_titulo(filas: Iterator[Fila]) -> str:
         for valor in fila:
             if isinstance(valor, str) and valor.strip().startswith(INICIO_TITULO):
                 return valor
-    raise FormatoArchivoInvalidoError(f"No se encontró el título del listado (debe empezar con '{INICIO_TITULO}').")
+    raise FormatoArchivoInvalidoError(ERROR_SIN_TITULO)
 
 
 def _buscar_columna_nombres(filas: Iterator[Fila]) -> int:
@@ -69,4 +72,4 @@ def _buscar_columna_nombres(filas: Iterator[Fila]) -> int:
         for posicion, valor in enumerate(fila):
             if isinstance(valor, str) and valor.strip() == ENCABEZADO_NOMBRES:
                 return posicion
-    raise FormatoArchivoInvalidoError(f"No se encontró el encabezado '{ENCABEZADO_NOMBRES}' debajo del título.")
+    raise FormatoArchivoInvalidoError(ERROR_SIN_ENCABEZADO)

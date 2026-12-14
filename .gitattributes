@@ -2,3 +2,6 @@
 # bash falla con "$'\r': command not found". Lo usa empaquetado/linux/ (US-109).
 *.sh      text eol=lf
 *.desktop text eol=lf
+
+# El fixture PDF de la US-210 no tiene bytes NUL y git lo tomaria como texto: con CRLF se rompen sus offsets.
+*.pdf     binary
