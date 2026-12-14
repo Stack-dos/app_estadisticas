@@ -18,6 +18,12 @@ class JugadorRepositorio(ABC):
         pass
 
     @abstractmethod
+    def listar_conocidos_del_club(self, id_club: int) -> list[Jugador]:
+        """Jugadores que pasaron por el club (algun vinculo o alguna de sus listas de buena fe) y que hoy no estan
+        en otro club. Es donde la US-211 busca a quien corresponde un nombre de un listado."""
+        pass
+
+    @abstractmethod
     def buscar_por_nombre(self, texto: str) -> list[Jugador]:
         "Busca jugadores por nombre o apellido en todos los clubes, sin distinguir mayusculas ni tildes"
         pass

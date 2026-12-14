@@ -252,3 +252,23 @@ def test_listar_con_club_actual_da_el_club_vigente_o_none(db_conexion, crear_jug
     assert filas[con_club.idJugador] == nombre_club_2
     # Un jugador aparece una sola vez aunque tenga vinculos cerrados
     assert len(filas) == db_conexion.execute("SELECT COUNT(*) FROM jugador").fetchone()[0]
+
+
+def test_listar_conocidos_del_club_junta_vinculos_y_listas_sin_los_que_hoy_estan_en_otro_club(db_conexion):
+    """US-211 AC3. En el seed, los jugadores 1 a 5 estan en la lista del club 1 (sin vinculos) y 6 a 10 en la del 2."""
+    repo = SqliteJugadorRepositorio(db_conexion)
+    vigente = repo.guardar(Jugador(nombre="Vigente", apellido="Uno"))
+    repo.link_to_club(JugadorClub("2025-01-01", None, idJugador=vigente.idJugador, idClub=1))
+    sin_club = repo.guardar(Jugador(nombre="Sin", apellido="Club"))
+    repo.link_to_club(JugadorClub("2020-01-01", None, idJugador=sin_club.idJugador, idClub=1))
+    repo.cerrar_vinculo(sin_club.idJugador, "2021-01-01")
+    se_fue = repo.guardar(Jugador(nombre="Se", apellido="Fue"))
+    repo.link_to_club(JugadorClub("2020-01-01", None, idJugador=se_fue.idJugador, idClub=1))
+    repo.cerrar_vinculo(se_fue.idJugador, "2021-01-01")
+    repo.link_to_club(JugadorClub("2022-01-01", None, idJugador=se_fue.idJugador, idClub=2))
+    repo.link_to_club(JugadorClub("2026-01-01", None, idJugador=1, idClub=2))  # en la lista del 1, hoy en el 2
+    repo.link_to_club(JugadorClub("2026-01-01", None, idJugador=2, idClub=1))  # en la lista y con vinculo
+
+    ids = [j.idJugador for j in repo.listar_conocidos_del_club(1)]
+
+    assert sorted(ids) == sorted([2, 3, 4, 5, vigente.idJugador, sin_club.idJugador])

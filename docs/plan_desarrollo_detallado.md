@@ -1812,7 +1812,7 @@ los que usa.
 #### US-211 — Identificación de Jugadores por Nombre Dentro del Club
 
 - **Esfuerzo:** S (1-2 días) · **Prioridad:** Alta · **Depende de:** — · **Toca la base:** no (solo
-  lee)
+  lee) · **Estado:** 🔧 Implementada en `feature/identificacion-jugadores`, falta mergear el PR
 - **Objetivo:** decidir, para un nombre `APELLIDOS, NOMBRES` y un club, si es un jugador que ya
   existe, uno nuevo o un caso ambiguo, sin guardar nada.
 - **Entrega:** el servicio `IdentificadorJugadores`. Lo usan la US-212 y la US-216.
@@ -1826,10 +1826,23 @@ los que usa.
   - **AC2:** el mismo nombre en otro club da `Nuevo`.
   - **AC3:** si `JugadorRepositorio` no tiene cómo listar los jugadores de un club por vínculos y
     listas, el método se agrega en esta US, con su test de integración.
-- **Testing Mínimo:** _unitarias_ con repositorio falso: 0, 1 y 2 coincidencias, tildes y espacios,
-  y el mismo nombre en otro club.
-- **Archivos:** `src/aplicacion/servicios/identificador_jugadores.py`,
-  `tests/unit/test_identificador_jugadores.py` (y el repositorio, si aplica el AC3).
+- **Cómo quedó:**
+  - `IdentificadorJugadores.identificar(nombres, id_club)` recibe el listado entero y devuelve una
+    `Identificacion` por nombre, en el mismo orden. Consulta el repositorio una sola vez por
+    listado, no una vez por nombre.
+  - `Existente(jugador)`, `Nuevo(nombre, apellido)` y `Ambiguo(nombre, apellido, candidatos)` son
+    dataclasses `frozen`. `Nuevo` y `Ambiguo` traen el nombre ya separado, para que la US-212 pueda
+    dar de alta sin volver a separarlo.
+  - `separar_nombre` corta en la primera coma (`APELLIDOS, NOMBRES`). Sin coma, sin apellido o sin
+    nombre, lanza `DatoInvalidoError`.
+  - La comparación usa `normalizar_texto` (sin tildes ni mayúsculas) sobre el apellido y el nombre
+    por separado, con un solo espacio entre palabras: `CRUZ, JUAN` no es `Juan Cruz` al revés.
+  - **AC3:** `JugadorRepositorio.listar_conocidos_del_club(id_club)` (nuevo). Devuelve quien tuvo
+    algún vínculo con el club (vigente o cerrado) o está en alguna de sus listas, **salvo que hoy
+    tenga un vínculo vigente con otro club**: ese ya es "de otro club" y no se empareja. Así entra
+    el jugador que se desvinculó y vuelve, pero no el que se pasó a otro club.
+  - Tests: `tests/unit/test_identificador_jugadores.py` y uno de integración en
+    `tests/integration/test_repositorios_jugador.py`.
 
 #### US-212 — Caso de Uso para Importar una Lista de Buena Fe
 
