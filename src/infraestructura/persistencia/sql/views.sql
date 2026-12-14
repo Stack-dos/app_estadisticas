@@ -32,6 +32,7 @@ SELECT
     SUM(jp.faltasRecibidas) AS faltas_recibidas,
     SUM(jp.faltasCometidas) AS faltas_cometidas
 FROM jugadorPartido AS jp
+WHERE jp.deleted_at IS NULL
 GROUP BY jp.idPartido, jp.idClub
 UNION ALL
 SELECT
@@ -55,8 +56,13 @@ SELECT
     e.faltasRecibidas,
     e.faltasCometidas
 FROM estadisticaEquipoPartido AS e
-WHERE NOT EXISTS (
-    SELECT 1 FROM jugadorPartido AS jp2 WHERE jp2.idPartido = e.idPartido AND jp2.idClub = e.idClub
+WHERE e.deleted_at IS NULL
+  AND NOT EXISTS (
+    SELECT 1
+    FROM jugadorPartido AS jp2
+    WHERE jp2.idPartido = e.idPartido
+      AND jp2.idClub = e.idClub
+      AND jp2.deleted_at IS NULL
 );
 
 -- Vista 1: Resumen de partidos para UI y Pandas
@@ -80,7 +86,12 @@ FROM partido AS p
     INNER JOIN club AS cl ON p.idClubLocal = cl.idCLub
     INNER JOIN club AS cv ON p.idClubVisitante = cv.idClub
     LEFT JOIN v_totales_equipo_partido AS tl ON tl.id_partido = p.idPartido AND tl.id_club = p.idClubLocal
-    LEFT JOIN v_totales_equipo_partido AS tv ON tv.id_partido = p.idPartido AND tv.id_club = p.idClubVisitante;
+    LEFT JOIN v_totales_equipo_partido AS tv ON tv.id_partido = p.idPartido AND tv.id_club = p.idClubVisitante
+WHERE p.deleted_at IS NULL
+  AND c.deleted_at IS NULL
+  AND cat.deleted_at IS NULL
+  AND cl.deleted_at IS NULL
+  AND cv.deleted_at IS NULL;
 
 -- Vista 2: Boxscore detallado (fuente principal para Pandas)
 CREATE VIEW IF NOT EXISTS v_boxscore_completo AS
@@ -110,7 +121,10 @@ SELECT
     part.faltasCometidas AS faltas_cometidas
 FROM jugadorPartido AS part
     INNER JOIN jugador AS j ON part.idJugador = j.idJugador
-    INNER JOIN club AS c ON part.idClub = c.idClub;
+    INNER JOIN club AS c ON part.idClub = c.idClub
+WHERE part.deleted_at IS NULL
+  AND j.deleted_at IS NULL
+  AND c.deleted_at IS NULL;
 
 -- Vista 3: Acumulados por temporada
 CREATE VIEW IF NOT EXISTS v_jugador_totales_temporada AS
@@ -142,6 +156,10 @@ FROM jugadorPartido jp
     INNER JOIN jugador j ON jp.idJugador = j.idJugador
     INNER JOIN partido p ON jp.idPartido = p.idPartido
     INNER JOIN competencia comp ON p.idCompetencia = comp.idCompetencia
+WHERE jp.deleted_at IS NULL
+  AND j.deleted_at IS NULL
+  AND p.deleted_at IS NULL
+  AND comp.deleted_at IS NULL
 GROUP BY j.idJugador, comp.anio;
 
 -- Vista 4: Detalle de inscripciones y listas
@@ -158,7 +176,11 @@ FROM inscripcion i
     INNER JOIN competencia comp ON i.idCompetencia = comp.idCompetencia
     INNER JOIN listaBuenaFe lbf ON lbf.idInscripcion = i.idInscripcion
     INNER JOIN jugadorListaBuenaFe jlbf ON jlbf.idListaBuenaFe = lbf.idListaBuenaFe
-    INNER JOIN jugador j ON jlbf.idJugador = j.idJugador;
+    INNER JOIN jugador j ON jlbf.idJugador = j.idJugador
+WHERE cl.deleted_at IS NULL
+  AND cat.deleted_at IS NULL
+  AND comp.deleted_at IS NULL
+  AND j.deleted_at IS NULL;
 
 -- Vista 5 (US-113): promedios por jugador y club, para los lideres de la pantalla de Inicio.
 CREATE VIEW IF NOT EXISTS v_lideres_club AS
@@ -172,6 +194,8 @@ SELECT
     ROUND(AVG(jp.asistencias), 1) AS asistencias_promedio
 FROM jugadorPartido AS jp
     INNER JOIN jugador AS j ON jp.idJugador = j.idJugador
+WHERE jp.deleted_at IS NULL
+  AND j.deleted_at IS NULL
 GROUP BY jp.idClub, jp.idJugador;
 
 COMMIT;

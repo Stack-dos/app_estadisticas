@@ -3,6 +3,7 @@ import sqlite3
 from dominio.entidades.club import Club, UsuarioClub
 from dominio.repositorios.club_repositorio import ClubRepositorio
 from infraestructura.logger import get_logger
+from infraestructura.persistencia.sync_helpers import ahora_utc, nuevo_sync_id, registrar_outbox
 
 logger = get_logger(__name__)
 
@@ -60,7 +61,7 @@ class SqliteClubRepositorio(ClubRepositorio):
         query = """
         SELECT c.idClub,c.nombre FROM club c
         JOIN usuarioClub uc ON c.idClub = uc.idClub
-        WHERE uc.idUsuario = ?;
+        WHERE uc.idUsuario = ? AND c.deleted_at IS NULL;
         """
         cursor.execute(query, (id_usuario,))
         rows = cursor.fetchall()
@@ -84,7 +85,7 @@ class SqliteClubRepositorio(ClubRepositorio):
         """
         cursor = self.conexion.cursor()
 
-        query = "SELECT * FROM club WHERE idClub = ?;"
+        query = "SELECT * FROM club WHERE idClub = ? AND deleted_at IS NULL;"
         cursor.execute(query, (id_club,))
         row = cursor.fetchone()
         if row is None:
@@ -103,7 +104,7 @@ class SqliteClubRepositorio(ClubRepositorio):
         """
         cursor = self.conexion.cursor()
 
-        query = "SELECT * FROM club WHERE nombre LIKE ?;"
+        query = "SELECT * FROM club WHERE nombre LIKE ? AND deleted_at IS NULL;"
         cursor.execute(query, (f"%{nombre}%",))
         rows = cursor.fetchall()
         if not rows:
@@ -121,8 +122,36 @@ class SqliteClubRepositorio(ClubRepositorio):
             list[Club]: Lista de todos los clubes (vacia si no hay ninguno).
         """
         cursor = self.conexion.cursor()
-        cursor.execute("SELECT idClub, nombre FROM club ORDER BY nombre;")
+        cursor.execute("SELECT idClub, nombre FROM club WHERE deleted_at IS NULL ORDER BY nombre;")
         return [self._row_to_entity_Club(row) for row in cursor.fetchall()]
+
+    def _insertar_o_reactivar_club(self, cursor: sqlite3.Cursor, nombre: str) -> int:
+        """Inserta un club nuevo o reactiva uno borrado logicamente, registrando el outbox en la misma transaccion."""
+        ahora = ahora_utc()
+        borrado = cursor.execute(
+            "SELECT idClub, sync_id FROM club WHERE nombre = ? AND deleted_at IS NOT NULL;",
+            (nombre,),
+        ).fetchone()
+        if borrado is not None:
+            id_club = int(borrado["idClub"])
+            sync_id = str(borrado["sync_id"]) if borrado["sync_id"] is not None else nuevo_sync_id()
+            cursor.execute(
+                "UPDATE club SET sync_id = ?, updated_at = ?, deleted_at = NULL WHERE idClub = ?;",
+                (sync_id, ahora, id_club),
+            )
+            registrar_outbox(cursor, "club", sync_id, "UPSERT", creado_en=ahora)
+            return id_club
+
+        sync_id = nuevo_sync_id()
+        cursor.execute(
+            "INSERT INTO club (nombre, sync_id, updated_at) VALUES (?, ?, ?);",
+            (nombre, sync_id, ahora),
+        )
+        id_club_raw = cursor.lastrowid
+        if id_club_raw is None:
+            raise sqlite3.DatabaseError("SQLite no devolvio el id del club recien insertado")
+        registrar_outbox(cursor, "club", sync_id, "UPSERT", creado_en=ahora)
+        return id_club_raw
 
     def guardar(self, club: Club) -> Club | None:
         """Función para guardar un club en la base de datos.
@@ -133,13 +162,10 @@ class SqliteClubRepositorio(ClubRepositorio):
         Returns:
             Club | None: Entidad Club guardada en la base de datos o None si ocurre un error.
         """
-        cursor = self.conexion.cursor()
-
         try:
-            query = "INSERT INTO club (nombre) VALUES (?);"
-            cursor.execute(query, (club.nombre,))
-            self.conexion.commit()
-            id_club = cursor.lastrowid
+            with self.conexion:
+                cursor = self.conexion.cursor()
+                id_club = self._insertar_o_reactivar_club(cursor, club.nombre)
         except sqlite3.Error as e:
             logger.error(f"Error al guardar club: {e}", exc_info=True)
             return None
@@ -170,10 +196,7 @@ class SqliteClubRepositorio(ClubRepositorio):
         try:
             with self.conexion:
                 cursor = self.conexion.cursor()
-                cursor.execute("INSERT INTO club (nombre) VALUES (?);", (club.nombre,))
-                id_club = cursor.lastrowid
-                if id_club is None:
-                    raise sqlite3.DatabaseError("SQLite no devolvio el id del club recien insertado")
+                id_club = self._insertar_o_reactivar_club(cursor, club.nombre)
                 cursor.execute(
                     "INSERT INTO usuarioClub (idUsuario, idClub, rolEntrenador) VALUES (?, ?, ?);",
                     (id_usuario, id_club, rol),
@@ -206,7 +229,7 @@ class SqliteClubRepositorio(ClubRepositorio):
                 return None
 
             query = """
-            SELECT * FROM club WHERE idClub = ?;
+            SELECT * FROM club WHERE idClub = ? AND deleted_at IS NULL;
             """
             cursor.execute(query, (us_club.idClub,))
             row = cursor.fetchone()
@@ -233,7 +256,8 @@ class SqliteClubRepositorio(ClubRepositorio):
         filas = self.conexion.execute(
             """
             SELECT idClub, nombre FROM club c
-            WHERE NOT EXISTS (SELECT 1 FROM usuarioClub u WHERE u.idClub = c.idClub)
+            WHERE c.deleted_at IS NULL
+              AND NOT EXISTS (SELECT 1 FROM usuarioClub u WHERE u.idClub = c.idClub)
             ORDER BY nombre
             """
         ).fetchall()
@@ -247,19 +271,47 @@ class SqliteClubRepositorio(ClubRepositorio):
         """
         try:
             with self.conexion:
-                cursor = self.conexion.execute(
-                    "UPDATE club SET nombre = ? WHERE idClub = ?", (club.nombre, club.idClub)
+                cursor = self.conexion.cursor()
+                fila = cursor.execute(
+                    "SELECT sync_id FROM club WHERE idClub = ? AND deleted_at IS NULL;",
+                    (club.idClub,),
+                ).fetchone()
+                if fila is None:
+                    return None
+                sync_id = str(fila["sync_id"]) if fila["sync_id"] is not None else nuevo_sync_id()
+                ahora = ahora_utc()
+                cursor.execute(
+                    "UPDATE club SET nombre = ?, sync_id = ?, updated_at = ? WHERE idClub = ? AND deleted_at IS NULL;",
+                    (club.nombre, sync_id, ahora, club.idClub),
                 )
+                registrar_outbox(cursor, "club", sync_id, "UPSERT", creado_en=ahora)
         except sqlite3.Error as e:
             logger.error("No se pudo renombrar el club %s: %s", club.idClub, e, exc_info=True)
             return None
         return club if cursor.rowcount == 1 else None
 
     def eliminar(self, id_club: int) -> bool:
-        """Elimina el club; inscripciones, listas y vinculos caen en cascada (US-114)."""
+        """Marca el club como eliminado (tombstone) y limpia vinculos e inscripciones locales (US-114, US-231)."""
         try:
             with self.conexion:
-                cursor = self.conexion.execute("DELETE FROM club WHERE idClub = ?", (id_club,))
+                cursor = self.conexion.cursor()
+                fila = cursor.execute(
+                    "SELECT sync_id FROM club WHERE idClub = ? AND deleted_at IS NULL;",
+                    (id_club,),
+                ).fetchone()
+                if fila is None:
+                    return False
+                sync_id = str(fila["sync_id"]) if fila["sync_id"] is not None else nuevo_sync_id()
+                ahora = ahora_utc()
+                cursor.execute("DELETE FROM usuarioClub WHERE idClub = ?;", (id_club,))
+                cursor.execute("DELETE FROM jugadorClub WHERE idClub = ?;", (id_club,))
+                cursor.execute("DELETE FROM inscripcion WHERE idClub = ?;", (id_club,))
+                cursor.execute(
+                    "UPDATE club SET sync_id = ?, updated_at = ?, deleted_at = ? "
+                    "WHERE idClub = ? AND deleted_at IS NULL;",
+                    (sync_id, ahora, ahora, id_club),
+                )
+                registrar_outbox(cursor, "club", sync_id, "DELETE", creado_en=ahora)
         except sqlite3.Error as e:
             logger.error("No se pudo eliminar el club %s: %s", id_club, e, exc_info=True)
             return False
@@ -267,7 +319,9 @@ class SqliteClubRepositorio(ClubRepositorio):
 
     def tiene_partidos(self, id_club: int) -> bool:
         fila = self.conexion.execute(
-            "SELECT EXISTS (SELECT 1 FROM partido WHERE idClubLocal = ? OR idClubVisitante = ?)", (id_club, id_club)
+            "SELECT EXISTS (SELECT 1 FROM partido WHERE deleted_at IS NULL "
+            "AND (idClubLocal = ? OR idClubVisitante = ?))",
+            (id_club, id_club),
         ).fetchone()
         return bool(fila[0])
 

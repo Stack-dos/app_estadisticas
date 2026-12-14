@@ -3,6 +3,7 @@ import sqlite3
 from dominio.entidades.competencia import Categoria, Competencia, Inscripcion, JugadorListaBuenaFe, ListaBuenaFe
 from dominio.repositorios.competencia_repositorio import CompetenciaRepositorio
 from infraestructura.logger import get_logger
+from infraestructura.persistencia.sync_helpers import ahora_utc, nuevo_sync_id, registrar_outbox
 
 logger = get_logger(__name__)
 
@@ -80,13 +81,16 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             Competencia | None: Retorna la competencia guardada con su ID asignado en la BD o None si ocurre un error.
         """
         try:
-            cursor = self.conexion.cursor()
-            query = """
-            INSERT INTO competencia (nombre,anio,tipo) VALUES (?,?,?);
-            """
-            cursor.execute(query, (compe.nombre, compe.anio, compe.tipo))
-            self.conexion.commit()
-            idCompetencia = cursor.lastrowid
+            with self.conexion:
+                cursor = self.conexion.cursor()
+                sync_id = nuevo_sync_id()
+                ahora = ahora_utc()
+                cursor.execute(
+                    "INSERT INTO competencia (nombre, anio, tipo, sync_id, updated_at) VALUES (?, ?, ?, ?, ?);",
+                    (compe.nombre, compe.anio, compe.tipo, sync_id, ahora),
+                )
+                idCompetencia = cursor.lastrowid
+                registrar_outbox(cursor, "competencia", sync_id, "UPSERT", creado_en=ahora)
         except sqlite3.Error as e:
             logger.error(f"Error al guardar Competencia: {e}", exc_info=True)
             return None
@@ -115,8 +119,11 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
         try:
             with self.conexion:
                 cursor = self.conexion.cursor()
+                sync_id = nuevo_sync_id()
+                ahora = ahora_utc()
                 cursor.execute(
-                    "INSERT INTO competencia (nombre,anio,tipo) VALUES (?,?,?);", (compe.nombre, compe.anio, compe.tipo)
+                    "INSERT INTO competencia (nombre, anio, tipo, sync_id, updated_at) VALUES (?, ?, ?, ?, ?);",
+                    (compe.nombre, compe.anio, compe.tipo, sync_id, ahora),
                 )
                 idCompetencia = cursor.lastrowid
                 if idCompetencia is None:
@@ -126,6 +133,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
                     "INSERT INTO competenciaCategoria (idCompetencia, idCategoria) VALUES (?, ?);",
                     [(idCompetencia, idCategoria) for idCategoria in idCategorias],
                 )
+                registrar_outbox(cursor, "competencia", sync_id, "UPSERT", creado_en=ahora)
         except sqlite3.Error as e:
             logger.error(f"Error al guardar la competencia con sus categorias: {e}", exc_info=True)
             return None
@@ -143,7 +151,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
         """
         cursor = self.conexion.cursor()
         query = """
-        SELECT * FROM competencia WHERE idCompetencia = ?;
+        SELECT * FROM competencia WHERE idCompetencia = ? AND deleted_at IS NULL;
         """
         cursor.execute(query, (idCompetencia,))
         rows = cursor.fetchone()
@@ -159,7 +167,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
         """
 
         cursor = self.conexion.cursor()
-        query = "SELECT * FROM competencia;"
+        query = "SELECT * FROM competencia WHERE deleted_at IS NULL;"
         cursor.execute(query)
         rows = cursor.fetchall()
         if not rows:
@@ -180,13 +188,16 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             Categoria | None: Retorna la categoria guardada con su ID asignado en la BD o None si ocurre un error.
         """
         try:
-            cursor = self.conexion.cursor()
-            query = """
-            INSERT INTO categoria (nombre) VALUES (?);
-            """
-            cursor.execute(query, (cat.nombre,))
-            self.conexion.commit()
-            idCategoria = cursor.lastrowid
+            with self.conexion:
+                cursor = self.conexion.cursor()
+                sync_id = nuevo_sync_id()
+                ahora = ahora_utc()
+                cursor.execute(
+                    "INSERT INTO categoria (nombre, sync_id, updated_at) VALUES (?, ?, ?);",
+                    (cat.nombre, sync_id, ahora),
+                )
+                idCategoria = cursor.lastrowid
+                registrar_outbox(cursor, "categoria", sync_id, "UPSERT", creado_en=ahora)
         except sqlite3.Error as e:
             logger.error(f"Error al guardar Categoria: {e}", exc_info=True)
             return None
@@ -204,7 +215,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             list[Categoria]: Lista de categorias existentes en la base de datos.
         """
         cursor = self.conexion.cursor()
-        query = "SELECT * FROM categoria;"
+        query = "SELECT * FROM categoria WHERE deleted_at IS NULL;"
         cursor.execute(query)
         rows = cursor.fetchall()
         if not rows:
@@ -253,7 +264,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             SELECT c.idCategoria, c.nombre
             FROM categoria c
             JOIN competenciaCategoria cc ON cc.idCategoria = c.idCategoria
-            WHERE cc.idCompetencia = ?
+            WHERE cc.idCompetencia = ? AND c.deleted_at IS NULL
             ORDER BY c.nombre;
             """,
             (idCompetencia,),
@@ -588,15 +599,33 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
     def competencia_tiene_partidos(self, idCompetencia: int) -> bool:
         """Indica si una competencia tiene al menos un partido cargado."""
         cursor = self.conexion.cursor()
-        cursor.execute("SELECT EXISTS (SELECT 1 FROM partido WHERE idCompetencia = ?);", (idCompetencia,))
+        cursor.execute(
+            "SELECT EXISTS (SELECT 1 FROM partido WHERE idCompetencia = ? AND deleted_at IS NULL);",
+            (idCompetencia,),
+        )
         return bool(cursor.fetchone()[0])
 
     def eliminar_competencia(self, idCompetencia: int) -> bool:
-        """Elimina una competencia de la base de datos."""
-        cursor = self.conexion.cursor()
+        """Marca la competencia como eliminada (tombstone) y limpia sus categorias/inscripciones locales (US-231)."""
         try:
-            cursor.execute("DELETE FROM competencia WHERE idCompetencia = ?;", (idCompetencia,))
-            self.conexion.commit()
+            with self.conexion:
+                cursor = self.conexion.cursor()
+                fila = cursor.execute(
+                    "SELECT sync_id FROM competencia WHERE idCompetencia = ? AND deleted_at IS NULL;",
+                    (idCompetencia,),
+                ).fetchone()
+                if fila is None:
+                    return False
+                sync_id = str(fila["sync_id"]) if fila["sync_id"] is not None else nuevo_sync_id()
+                ahora = ahora_utc()
+                cursor.execute("DELETE FROM inscripcion WHERE idCompetencia = ?;", (idCompetencia,))
+                cursor.execute("DELETE FROM competenciaCategoria WHERE idCompetencia = ?;", (idCompetencia,))
+                cursor.execute(
+                    "UPDATE competencia SET sync_id = ?, updated_at = ?, deleted_at = ? "
+                    "WHERE idCompetencia = ? AND deleted_at IS NULL;",
+                    (sync_id, ahora, ahora, idCompetencia),
+                )
+                registrar_outbox(cursor, "competencia", sync_id, "DELETE", creado_en=ahora)
         except sqlite3.Error as e:
             logger.error(f"Error al eliminar competencia: {e}", exc_info=True)
             return False
@@ -615,11 +644,26 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
         return bool(cursor.fetchone()[0])
 
     def eliminar_categoria(self, idCategoria: int) -> bool:
-        """Elimina una categoria del catalogo."""
-        cursor = self.conexion.cursor()
+        """Marca la categoria como eliminada (tombstone) y limpia sus relaciones locales (US-231)."""
         try:
-            cursor.execute("DELETE FROM categoria WHERE idCategoria = ?;", (idCategoria,))
-            self.conexion.commit()
+            with self.conexion:
+                cursor = self.conexion.cursor()
+                fila = cursor.execute(
+                    "SELECT sync_id FROM categoria WHERE idCategoria = ? AND deleted_at IS NULL;",
+                    (idCategoria,),
+                ).fetchone()
+                if fila is None:
+                    return False
+                sync_id = str(fila["sync_id"]) if fila["sync_id"] is not None else nuevo_sync_id()
+                ahora = ahora_utc()
+                cursor.execute("DELETE FROM inscripcion WHERE idCategoria = ?;", (idCategoria,))
+                cursor.execute("DELETE FROM competenciaCategoria WHERE idCategoria = ?;", (idCategoria,))
+                cursor.execute(
+                    "UPDATE categoria SET sync_id = ?, updated_at = ?, deleted_at = ? "
+                    "WHERE idCategoria = ? AND deleted_at IS NULL;",
+                    (sync_id, ahora, ahora, idCategoria),
+                )
+                registrar_outbox(cursor, "categoria", sync_id, "DELETE", creado_en=ahora)
         except sqlite3.Error as e:
             logger.error(f"Error al eliminar categoria: {e}", exc_info=True)
             return False
@@ -635,6 +679,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
                 FROM inscripcion i
                 JOIN partido p ON p.idCompetencia = i.idCompetencia
                 WHERE i.idInscripcion = ?
+                  AND p.deleted_at IS NULL
                   AND (p.idClubLocal = i.idClub OR p.idClubVisitante = i.idClub)
             );
             """,

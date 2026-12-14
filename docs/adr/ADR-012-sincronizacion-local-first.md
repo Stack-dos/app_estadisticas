@@ -44,7 +44,10 @@ función futura en requisito de conexión para usar la aplicación.
 - Las bajas sincronizables se representan con tombstones (`deleted_at`) y se conservan hasta que el
   futuro protocolo pueda propagarlas. Las consultas ordinarias siguen ocultando esos registros.
 - Hito 2 no incorpora conexión de red, credenciales, SDK de Supabase ni hilo de sincronización.
-  La tabla y las entidades exactas del agregado inicial se confirman antes de implementar US-231.
+- **Alcance confirmado del primer agregado sincronizable (US-231):**
+  - **Núcleo de partidos (4 tablas):** `partido`, `partidoCuarto`, `jugadorPartido`, `estadisticaEquipoPartido`.
+  - **Maestros referenciados por FK obligatoria (4 tablas):** `club`, `jugador`, `competencia`, `categoria`.
+  - **Fuera de esta primera etapa (extensibles de forma aditiva antes del Hito 5):** las tablas administrativas/intermedias (`jugadorClub`, `competenciaCategoria`, `inscripcion`, `listaBuenaFe`, `jugadorListaBuenaFe`) y las tablas locales de cuenta y acceso (`usuario`, `usuarioClub`), cuya autenticación y permisos remotos se resuelven en el Hito 5.
 
 ### Sincronización en Hito 5
 

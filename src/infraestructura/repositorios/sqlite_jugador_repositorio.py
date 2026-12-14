@@ -5,6 +5,7 @@ from dominio.entidades.jugador import Jugador, JugadorClub, JugadorConClub
 from dominio.exceptions import VinculoActivoExistenteError
 from dominio.repositorios.jugador_repositorio import JugadorRepositorio
 from infraestructura.logger import get_logger
+from infraestructura.persistencia.sync_helpers import ahora_utc, nuevo_sync_id, registrar_outbox
 from utils import normalizar_texto
 
 logger = get_logger(__name__)
@@ -48,7 +49,7 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
         """
         cursor = self.conexion.cursor()
 
-        query = "SELECT * FROM jugador WHERE idJugador = ?"
+        query = "SELECT * FROM jugador WHERE idJugador = ? AND deleted_at IS NULL"
         cursor.execute(query, (id_jugador,))
         row = cursor.fetchone()
 
@@ -74,7 +75,7 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
         SELECT j.idJugador,j.nombre,j.apellido,j.anioNacimiento
         FROM jugadorClub jc
         JOIN jugador j ON j.idJugador = jc.idJugador
-        WHERE jc.idClub = ? AND jc.fechaHasta IS NULL;
+        WHERE jc.idClub = ? AND jc.fechaHasta IS NULL AND j.deleted_at IS NULL;
         """
         cursor.execute(query, (idClub,))
 
@@ -144,7 +145,10 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
             return []
 
         cursor = self.conexion.cursor()
-        cursor.execute("SELECT idJugador, nombre, apellido, anioNacimiento FROM jugador ORDER BY apellido, nombre;")
+        cursor.execute(
+            "SELECT idJugador, nombre, apellido, anioNacimiento FROM jugador "
+            "WHERE deleted_at IS NULL ORDER BY apellido, nombre;"
+        )
         coincidencias: list[Jugador] = []
         for row in cursor.fetchall():
             jugador = self._row_to_entity(row)
@@ -162,17 +166,18 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
         Returns:
             Jugador | None: Retorna el jugador guardado con su ID asignado en la BD o None si ocurre un error.
         """
-        cursor = self.conexion.cursor()
         try:
-            query = """
-            INSERT INTO jugador (nombre, apellido, anioNacimiento) VALUES (?, ?, ?);
-            """
-            cursor.execute(
-                query,
-                (jugador.nombre, jugador.apellido, jugador.anioNacimiento),
-            )
-            self.conexion.commit()
-            id_jugador = cursor.lastrowid
+            with self.conexion:
+                cursor = self.conexion.cursor()
+                sync_id = nuevo_sync_id()
+                ahora = ahora_utc()
+                cursor.execute(
+                    "INSERT INTO jugador (nombre, apellido, anioNacimiento, sync_id, updated_at) "
+                    "VALUES (?, ?, ?, ?, ?);",
+                    (jugador.nombre, jugador.apellido, jugador.anioNacimiento, sync_id, ahora),
+                )
+                id_jugador = cursor.lastrowid
+                registrar_outbox(cursor, "jugador", sync_id, "UPSERT", creado_en=ahora)
         except sqlite3.Error as e:
             logger.error(f"Error al guardar Jugador: {e}", exc_info=True)
             return None
@@ -200,13 +205,23 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
         """
         if jugador.idJugador is None:
             return None
-        cursor = self.conexion.cursor()
         try:
-            cursor.execute(
-                "UPDATE jugador SET nombre = ?, apellido = ?, anioNacimiento = ? WHERE idJugador = ?;",
-                (jugador.nombre, jugador.apellido, jugador.anioNacimiento, jugador.idJugador),
-            )
-            self.conexion.commit()
+            with self.conexion:
+                cursor = self.conexion.cursor()
+                fila = cursor.execute(
+                    "SELECT sync_id FROM jugador WHERE idJugador = ? AND deleted_at IS NULL;",
+                    (jugador.idJugador,),
+                ).fetchone()
+                if fila is None:
+                    return None
+                sync_id = str(fila["sync_id"]) if fila["sync_id"] is not None else nuevo_sync_id()
+                ahora = ahora_utc()
+                cursor.execute(
+                    "UPDATE jugador SET nombre = ?, apellido = ?, anioNacimiento = ?, sync_id = ?, updated_at = ? "
+                    "WHERE idJugador = ? AND deleted_at IS NULL;",
+                    (jugador.nombre, jugador.apellido, jugador.anioNacimiento, sync_id, ahora, jugador.idJugador),
+                )
+                registrar_outbox(cursor, "jugador", sync_id, "UPSERT", creado_en=ahora)
         except sqlite3.Error as e:
             logger.error(f"Error al actualizar Jugador: {e}", exc_info=True)
             return None
@@ -224,7 +239,7 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
         cursor = self.conexion.cursor()
         cursor.execute(
             """
-            SELECT EXISTS (SELECT 1 FROM jugadorPartido WHERE idJugador = ?)
+            SELECT EXISTS (SELECT 1 FROM jugadorPartido WHERE idJugador = ? AND deleted_at IS NULL)
                 OR EXISTS (SELECT 1 FROM jugadorListaBuenaFe WHERE idJugador = ?);
             """,
             (id_jugador, id_jugador),
@@ -232,11 +247,26 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
         return bool(cursor.fetchone()[0])
 
     def eliminar(self, id_jugador: int) -> bool:
-        """Elimina un jugador de la base de datos (y en cascada sus vinculos sin actividad)."""
-        cursor = self.conexion.cursor()
+        """Marca el jugador como eliminado (tombstone) y limpia vinculos locales (US-231)."""
         try:
-            cursor.execute("DELETE FROM jugador WHERE idJugador = ?;", (id_jugador,))
-            self.conexion.commit()
+            with self.conexion:
+                cursor = self.conexion.cursor()
+                fila = cursor.execute(
+                    "SELECT sync_id FROM jugador WHERE idJugador = ? AND deleted_at IS NULL;",
+                    (id_jugador,),
+                ).fetchone()
+                if fila is None:
+                    return False
+                sync_id = str(fila["sync_id"]) if fila["sync_id"] is not None else nuevo_sync_id()
+                ahora = ahora_utc()
+                cursor.execute("DELETE FROM jugadorClub WHERE idJugador = ?;", (id_jugador,))
+                cursor.execute("DELETE FROM jugadorListaBuenaFe WHERE idJugador = ?;", (id_jugador,))
+                cursor.execute(
+                    "UPDATE jugador SET sync_id = ?, updated_at = ?, deleted_at = ? "
+                    "WHERE idJugador = ? AND deleted_at IS NULL;",
+                    (sync_id, ahora, ahora, id_jugador),
+                )
+                registrar_outbox(cursor, "jugador", sync_id, "DELETE", creado_en=ahora)
         except sqlite3.Error as e:
             logger.error(f"Error al eliminar Jugador: {e}", exc_info=True)
             return False
@@ -293,7 +323,7 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
         query = """
         SELECT c.* FROM club c
         JOIN jugadorClub jc ON c.idClub = jc.idClub
-        WHERE jc.idJugador = ? AND jc.fechaHasta IS NULL;
+        WHERE jc.idJugador = ? AND jc.fechaHasta IS NULL AND c.deleted_at IS NULL;
         """
 
         cursor.execute(query, (id_jugador,))
@@ -392,7 +422,8 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
             SELECT j.idJugador, j.nombre, j.apellido, j.anioNacimiento, c.nombre AS nombre_club
             FROM jugador AS j
             LEFT JOIN jugadorClub AS jc ON jc.idJugador = j.idJugador AND jc.fechaHasta IS NULL
-            LEFT JOIN club AS c ON c.idClub = jc.idClub
+            LEFT JOIN club AS c ON c.idClub = jc.idClub AND c.deleted_at IS NULL
+            WHERE j.deleted_at IS NULL
             ORDER BY j.apellido, j.nombre;
             """
         )

@@ -441,9 +441,9 @@ def test_eliminar_borra_el_partido_con_sus_filas(db_conexion):
 
     assert repo.buscar_por_id(guardado.idPartido) is None
     for consulta in (
-        "SELECT COUNT(*) FROM jugadorPartido WHERE idPartido = ?",
-        "SELECT COUNT(*) FROM partidoCuarto WHERE idPartido = ?",
-        "SELECT COUNT(*) FROM estadisticaEquipoPartido WHERE idPartido = ?",
+        "SELECT COUNT(*) FROM jugadorPartido WHERE idPartido = ? AND deleted_at IS NULL",
+        "SELECT COUNT(*) FROM partidoCuarto WHERE idPartido = ? AND deleted_at IS NULL",
+        "SELECT COUNT(*) FROM estadisticaEquipoPartido WHERE idPartido = ? AND deleted_at IS NULL",
     ):
         assert _contar(db_conexion, consulta, guardado.idPartido) == 0
     assert not repo.eliminar(guardado.idPartido)  # ya no existe
