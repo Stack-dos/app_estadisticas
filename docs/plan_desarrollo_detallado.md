@@ -1951,7 +1951,8 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
 #### US-214 — Lectura de la Planilla de Partido en PDF
 
 - **Esfuerzo:** S (1-2 días) · **Prioridad:** Media · **Depende de:** US-201, US-210 (librería de
-  PDF) · **Toca la base:** no
+  PDF) · **Toca la base:** no · **Estado:** 🔧 Implementada en `feature/lectura-planilla-pdf` (PR
+  hacia la rama de la US-215)
 - **Objetivo:** aceptar también el PDF de la planilla, con el mismo resultado que el Excel.
 - **Criterios de Aceptación:**
   - **AC1 — Mismo resultado:** el Excel y el PDF del mismo partido producen el mismo
@@ -1961,9 +1962,20 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   lugar en el esquema y no se guardan. `VAL` se puede recalcular (US-202). El resto, si algún día
   hace falta, es una historia nueva con una **migración aditiva** (sección 3). `+/-` no se puede
   recalcular: necesita el minuto a minuto.
+- **Cómo quedó:**
+  - `leer_planilla` acepta `.pdf`. El Excel y el PDF del partido real dan el mismo DTO.
+  - Se lee línea por línea, como el listado (US-210). Cada línea se corta desde la derecha: los 20
+    valores son fijos y el nombre tiene una cantidad variable de palabras. Si falta un valor, se
+    rechaza.
+  - La fila de grupos (`TC 2P`…) no se exige: el PDF no la repite en el segundo equipo. Los
+    encabezados sí, completos y en orden.
+  - `armar_equipo` (en `planilla_partido.py`) junta las filas hasta `TOTALES` para los dos formatos,
+    y `pdf.py` (`lineas_de_pdf`) abre el `.pdf`; la US-210 también la usa.
 - **Testing Mínimo:** _unitaria_ que compara el DTO de los dos fixtures.
 - **Archivos:** `src/infraestructura/ingest/planilla_partido_pdf.py`,
+  `src/infraestructura/ingest/pdf.py`, `src/infraestructura/ingest/planilla_partido.py`,
   `src/infraestructura/ingest/lectores.py`, `tests/unit/test_planilla_partido_pdf.py`,
+  `tests/unit/ayudantes_pdf.py`,
   `tests/integration/fixtures/planilla_partido_anonima.pdf`.
 
 #### US-215 — Validación de la Planilla Contra la Fila TOTALES

@@ -12,6 +12,7 @@ from dominio.exceptions import FormatoArchivoInvalidoError
 from infraestructura.ingest.listado_jugadores_excel import leer_listado_excel
 from infraestructura.ingest.listado_jugadores_pdf import leer_listado_pdf
 from infraestructura.ingest.planilla_partido_excel import leer_planilla_excel
+from infraestructura.ingest.planilla_partido_pdf import leer_planilla_pdf
 
 # Extension (en minusculas) -> lector. La US-213 arma con estas claves el filtro del selector de archivos.
 LECTORES_LISTADO: dict[str, Callable[[Path], ListadoJugadoresDTO]] = {
@@ -19,9 +20,9 @@ LECTORES_LISTADO: dict[str, Callable[[Path], ListadoJugadoresDTO]] = {
     ".pdf": leer_listado_pdf,
 }
 
-# La US-214 suma el PDF.
 LECTORES_PLANILLA: dict[str, Callable[[Path], PlanillaPartidoDTO]] = {
     ".xlsx": leer_planilla_excel,
+    ".pdf": leer_planilla_pdf,
 }
 
 

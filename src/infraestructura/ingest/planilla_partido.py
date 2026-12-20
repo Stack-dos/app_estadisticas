@@ -4,7 +4,7 @@ En los dos formatos los valores vienen como texto; aca se convierten, asi dan ex
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import NamedTuple
 
 from aplicacion.dtos.ingest_dto import EquipoPlanillaDTO, FilaPlanillaDTO, PlanillaPartidoDTO
@@ -163,6 +163,26 @@ def armar_fila(celdas: Sequence[str]) -> FilaPlanillaDTO:
         )
     except FormatoArchivoInvalidoError as e:
         raise FormatoArchivoInvalidoError(f"Fila de '{nombre}': {e}") from e
+
+
+def armar_equipo(club: str, filas: Iterable[Sequence[str]]) -> EquipoPlanillaDTO:
+    """
+    Arma un equipo con las filas que siguen a sus encabezados. Deja de leer justo despues de la de `TOTALES`.
+
+    Args:
+        club (str): El nombre del club, tal cual esta en el archivo.
+        filas (Iterable[Sequence[str]]): Las celdas de cada fila, en el orden de `ENCABEZADOS`.
+
+    Raises:
+        FormatoArchivoInvalidoError: Si falta la fila `TOTALES` o si un valor no se puede convertir.
+    """
+    jugadores: list[FilaPlanillaDTO] = []
+    for celdas in filas:
+        datos = armar_fila(celdas)
+        if datos.nombre == NOMBRE_TOTALES:
+            return EquipoPlanillaDTO(club=club, jugadores=tuple(jugadores), totales=datos)
+        jugadores.append(datos)
+    raise FormatoArchivoInvalidoError(f"No se encontró la fila '{NOMBRE_TOTALES}' de '{club}'.")
 
 
 def armar_planilla(titulo: str, equipos: Sequence[EquipoPlanillaDTO]) -> PlanillaPartidoDTO:

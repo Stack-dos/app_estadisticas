@@ -84,6 +84,10 @@ contenido:
     `Jugadores` hasta el encabezado.
   - Cada jugador es una línea con las tres estadísticas al final (`25 21,2 3,6`), que se quitan
     con una regex.
+- **La planilla de partido en PDF también se lee con `extract_text()` (decidido en la US-214,
+  2026-12-20)**, no con `extract_tables()`: el título y el club están fuera de las tablas, así que el
+  texto hace falta igual. Cada línea se corta desde la derecha en sus 20 valores; si falta uno, una
+  palabra del nombre cae en `MIN` y la planilla se rechaza.
 - El PDF y el Excel del mismo listado dan el mismo título y los mismos nombres, pero **no
   siempre en el mismo orden**: en los archivos reales, Gesdeportiva desempata distinto a los
   jugadores con los mismos partidos. Cada lector conserva el orden de su archivo.

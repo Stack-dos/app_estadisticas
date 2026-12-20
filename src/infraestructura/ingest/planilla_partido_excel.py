@@ -8,7 +8,7 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
-from aplicacion.dtos.ingest_dto import EquipoPlanillaDTO, FilaPlanillaDTO, PlanillaPartidoDTO
+from aplicacion.dtos.ingest_dto import EquipoPlanillaDTO, PlanillaPartidoDTO
 from dominio.exceptions import FormatoArchivoInvalidoError
 from infraestructura.ingest.excel import filas_de_excel
 from infraestructura.ingest.listado_jugadores import limpiar
@@ -17,8 +17,7 @@ from infraestructura.ingest.planilla_partido import (
     ERROR_SIN_TITULO,
     GRUPOS,
     INICIO_TITULO,
-    NOMBRE_TOTALES,
-    armar_fila,
+    armar_equipo,
     armar_planilla,
 )
 
@@ -61,13 +60,7 @@ def leer_equipo(filas: Iterator[Fila]) -> EquipoPlanillaDTO:
     """
     club = _buscar_club(filas)
     inicio = _buscar_primera_columna(next(filas, []), club)
-    jugadores: list[FilaPlanillaDTO] = []
-    for fila in filas:
-        datos = armar_fila(fila[inicio : inicio + len(ENCABEZADOS)])
-        if datos.nombre == NOMBRE_TOTALES:
-            return EquipoPlanillaDTO(club=club, jugadores=tuple(jugadores), totales=datos)
-        jugadores.append(datos)
-    raise FormatoArchivoInvalidoError(f"No se encontró la fila '{NOMBRE_TOTALES}' de '{club}'.")
+    return armar_equipo(club, (fila[inicio : inicio + len(ENCABEZADOS)] for fila in filas))
 
 
 def _buscar_titulo(filas: Iterator[Fila]) -> str:

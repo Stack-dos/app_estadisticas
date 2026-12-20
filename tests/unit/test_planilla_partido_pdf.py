@@ -1,0 +1,117 @@
+"""Tests del lector de la planilla de partido en PDF (US-214), contra el fixture anonimizado y PDFs a mano."""
+
+import shutil
+from pathlib import Path
+
+import pytest
+from ayudantes_pdf import pdf_con_filas
+
+from dominio.exceptions import FormatoArchivoInvalidoError
+from infraestructura.ingest.lectores import leer_planilla
+from infraestructura.ingest.planilla_partido import ENCABEZADOS, GRUPOS
+from infraestructura.ingest.planilla_partido_pdf import leer_planilla_pdf
+
+FIXTURES = Path(__file__).parents[1] / "integration" / "fixtures"
+FIXTURE = FIXTURES / "planilla_partido_anonima.pdf"
+G = "\xad"  # el guion blando que usa Gesdeportiva en el PDF
+
+TITULO = [f"Estadísticas {G} CLUB A vs CLUB B {G} U13MX{G} CORDOBA {G}", f"ASOCIACIÓN {G} 2026 {G} CABB {G} 2026"]
+LINEA_GRUPOS = " ".join(GRUPOS)
+LINEA_ENCABEZADOS = " ".join(ENCABEZADOS[1:]).replace("-", G)
+VALORES = f"16:30 2 1/2 50 0/0 0 0/0 0 1 0 1 0 0 3 0 0 2 0 {G}2 {G}4"
+EQUIPO_A = [
+    "CLUB A",
+    "Entrenador:SOSA, EVA",
+    LINEA_GRUPOS,
+    LINEA_ENCABEZADOS,
+    f"4 PEREZ, JUAN {VALORES}",
+    f"TOTALES {VALORES}",
+]
+# Como en el PDF real: el segundo equipo no repite la fila de grupos
+EQUIPO_B = ["CLUB B", "Entrenador:LUNA, LEO", LINEA_ENCABEZADOS, f"5 GOMEZ, ANA {VALORES}", f"TOTALES {VALORES}"]
+
+
+def _guardar_pdf(tmp_path: Path, filas: list[str]) -> Path:
+    ruta = tmp_path / "planilla.pdf"
+    ruta.write_bytes(pdf_con_filas(filas))
+    return ruta
+
+
+def test_el_pdf_y_el_excel_del_mismo_partido_dan_la_misma_planilla():
+    assert leer_planilla_pdf(FIXTURE) == leer_planilla(FIXTURES / "planilla_partido_anonima.xlsx")
+
+
+@pytest.mark.parametrize(
+    ("en_el_pdf", "nombre"),
+    [
+        ("4 PEREZ, JUAN", "PEREZ, JUAN"),
+        ("10 *PEREZ, JUAN", "PEREZ, JUAN"),
+        ("14 *PEREZ, JUAN (CAP)", "PEREZ, JUAN"),
+        ("14 PEREZ, JUAN (CAP)", "PEREZ, JUAN"),
+        (f"7 PEREZ{G}GOMEZ, JUAN DE LOS SANTOS", "PEREZ-GOMEZ, JUAN DE LOS SANTOS"),
+    ],
+)
+def test_al_nombre_le_quita_el_dorsal_y_las_marcas(tmp_path, en_el_pdf, nombre):
+    equipo = [linea.replace("4 PEREZ, JUAN", en_el_pdf) for linea in EQUIPO_A]
+
+    planilla = leer_planilla_pdf(_guardar_pdf(tmp_path, [*TITULO, *equipo, *EQUIPO_B]))
+
+    assert [jugador.nombre for jugador in planilla.local.jugadores] == [nombre]
+
+
+def test_el_guion_del_nombre_de_un_club_no_corta_el_titulo(tmp_path):
+    filas = [linea.replace("CLUB A", f"UNION{G}SUR") for linea in [*TITULO, *EQUIPO_A, *EQUIPO_B]]
+
+    planilla = leer_planilla_pdf(_guardar_pdf(tmp_path, filas))
+
+    assert planilla.local.club == "UNION-SUR"
+    assert (planilla.categoria, planilla.ciudad, planilla.organizador) == ("U13MX", "CORDOBA", "CABB")
+
+
+def test_el_local_lo_dice_el_titulo_y_no_el_orden_de_los_bloques(tmp_path):
+    planilla = leer_planilla_pdf(_guardar_pdf(tmp_path, [*TITULO, *EQUIPO_B, *EQUIPO_A]))
+
+    assert (planilla.local.club, planilla.local.jugadores[0].nombre) == ("CLUB A", "PEREZ, JUAN")
+    assert (planilla.visitante.club, planilla.visitante.jugadores[0].nombre) == ("CLUB B", "GOMEZ, ANA")
+
+
+@pytest.mark.parametrize(
+    ("filas", "mensaje"),
+    [
+        ([*EQUIPO_A, *EQUIPO_B], "No se encontró el título"),
+        (TITULO, "encabezados de un equipo"),
+        ([*TITULO, *EQUIPO_A], "encabezados de un equipo"),
+        ([*TITULO, *EQUIPO_A, *EQUIPO_B[:-1]], "fila 'TOTALES' de 'CLUB B'"),
+        ([*TITULO, *EQUIPO_A, *EQUIPO_B[2:]], "no son los del título"),
+        ([*TITULO[:1], *EQUIPO_A, *EQUIPO_B], "título de la planilla no tiene el formato"),
+        ([TITULO[0], LINEA_ENCABEZADOS, *EQUIPO_A[4:], *EQUIPO_B], "título de la planilla no tiene el formato"),
+    ],
+)
+def test_dice_que_le_falta_a_la_planilla(tmp_path, filas, mensaje):
+    with pytest.raises(FormatoArchivoInvalidoError, match=mensaje):
+        leer_planilla_pdf(_guardar_pdf(tmp_path, filas))
+
+
+@pytest.mark.parametrize("posicion", range(20))
+def test_si_falta_un_valor_se_rechaza_en_vez_de_correr_las_columnas(tmp_path, posicion):
+    valores = VALORES.split()
+    del valores[posicion]
+    equipo = [*EQUIPO_A[:4], f"4 PEREZ, JUAN {' '.join(valores)}", EQUIPO_A[-1]]
+
+    with pytest.raises(FormatoArchivoInvalidoError, match="no tienen el formato"):
+        leer_planilla_pdf(_guardar_pdf(tmp_path, [*TITULO, *equipo, *EQUIPO_B]))
+
+
+def test_rechaza_un_archivo_que_no_es_pdf(tmp_path):
+    ruta = tmp_path / "planilla.pdf"
+    ruta.write_text("no soy un PDF")
+
+    with pytest.raises(FormatoArchivoInvalidoError, match=r"No se pudo abrir 'planilla\.pdf'"):
+        leer_planilla_pdf(ruta)
+
+
+@pytest.mark.parametrize("nombre", ["planilla.pdf", "PLANILLA.PDF"])
+def test_leer_planilla_acepta_pdf(tmp_path, nombre):
+    ruta = Path(shutil.copy(FIXTURE, tmp_path / nombre))
+
+    assert leer_planilla(ruta) == leer_planilla_pdf(FIXTURE)
