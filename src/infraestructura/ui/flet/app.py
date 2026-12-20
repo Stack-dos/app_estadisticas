@@ -498,13 +498,24 @@ def _main(page: ft.Page, deps: Dependencias, aviso_version: Callable[[ft.Page], 
         aviso_version(page)  # despues de dibujar: la consulta a GitHub nunca demora la primera pantalla
 
 
-def _mostrar_error_arranque(mensaje: str) -> None:
+def texto_error_migracion(err: MigracionError) -> str:
+    """El texto que ve el usuario cuando falla la migracion (F11).
+
+    No promete que los datos quedaron intactos: si ya se habia copiado la base, una migracion pudo haberse
+    aplicado antes de la que fallo. En ese caso dice donde esta la copia.
+    """
+    partes = [f"No se pudo iniciar StatsPro porque falló la actualización de la base de datos.\n\nDetalle: {err}"]
+    if err.copia is not None:
+        partes.append(
+            f"Antes de actualizar se guardó una copia de tus datos en:\n{err.copia}\n"
+            "Si la base quedó a medias, se puede volver a esa copia."
+        )
+    partes.append(f"Revisá el log en:\n{r.APP_LOG_FILE}")
+    return "\n\n".join(partes)
+
+
+def _mostrar_error_arranque(detalle: str) -> None:
     """Muestra un mensaje claro cuando falla el arranque (por ej., una migracion) sin abrir la app."""
-    detalle = (
-        f"No se pudo iniciar StatsPro porque fallo la actualizacion de la base de datos.\n\n"
-        f"Detalle: {mensaje}\n\n"
-        f"Tus datos anteriores no fueron modificados. Revisa el log en:\n{r.APP_LOG_FILE}"
-    )
     print(detalle, file=sys.stderr)
 
     def _pantalla_error(page: ft.Page) -> None:
@@ -542,7 +553,7 @@ def ejecutar() -> None:
                 db.inicializar_schema()
             except MigracionError as err:
                 logger.error("Arranque abortado por fallo de migracion", extra={"error": str(err)})
-                _mostrar_error_arranque(str(err))
+                _mostrar_error_arranque(texto_error_migracion(err))
                 return
             deps = construir_dependencias(conexion, Pbkdf2PasswordHasher(), JsonSesionAlmacen(Path(r.SESSION_FILE)))
         # assets_dir absoluta: relativa, Flet la buscaria desde donde se lanzo la app y no encontraria el logo
