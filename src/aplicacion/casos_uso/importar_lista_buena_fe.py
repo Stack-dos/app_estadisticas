@@ -9,7 +9,7 @@ Tiene dos pasos bien separados:
 """
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import date
 
@@ -26,6 +26,7 @@ from aplicacion.dtos.ingest_dto import (
     JugadorAmbiguoImportacionDTO,
     JugadorExistenteImportacionDTO,
     JugadorNuevoImportacionDTO,
+    JugadorRepetidoImportacionDTO,
     ListadoJugadoresDTO,
     PreviewImportacionListaDTO,
     ResultadoImportacionListaDTO,
@@ -168,6 +169,7 @@ class ImportarListaBuenaFeUseCase:
         resoluciones_ambiguos: Mapping[int, int | None] | None = None,
         id_club: int | None = None,
         fecha_presentacion: str | None = None,
+        repetidos_son_otros: Collection[int] = (),
     ) -> ResultadoImportacionListaDTO:
         """
         Ejecuta la importacion del listado en la lista de buena fe.
@@ -185,6 +187,8 @@ class ImportarListaBuenaFeUseCase:
                 vinculo con el usuario si no existe).
             fecha_presentacion (str | None): Fecha `AAAA-MM-DD` usada para la inscripcion y los vinculos nuevos.
                 Si es `None`, usa la fecha de hoy.
+            repetidos_son_otros (Collection[int]): Indices de `preview.repetidos` que son otro chico con el mismo
+                nombre: se dan de alta. Los demas repetidos se cargan una sola vez (F07).
 
         Raises:
             CompetenciaNoEncontradaError: Si la competencia no existe.
@@ -203,6 +207,9 @@ class ImportarListaBuenaFeUseCase:
         preview = analisis.preview
 
         elecciones = self._validar_resoluciones(preview.ambiguos, resoluciones_ambiguos)
+        repetidos_por_indice = {r.indice: r for r in preview.repetidos}
+        if desconocidos := set(repetidos_son_otros) - repetidos_por_indice.keys():
+            raise DatoInvalidoError(f"Las filas {sorted(desconocidos)} no son nombres repetidos en el archivo.")
 
         # Pre-validamos las revinculaciones antes de escribir nada, para no dejar cambios a medias.
         if preview.id_club is not None:
@@ -338,6 +345,9 @@ class ImportarListaBuenaFeUseCase:
                 else:
                     candidato = next(c for c in ambiguo.candidatos if c.jugador.id == eleccion)
                     _procesar_existente(candidato.jugador, requiere_revincular=not candidato.tiene_vinculo_vigente)
+            elif indice in repetidos_son_otros:
+                repetido = repetidos_por_indice[indice]
+                _dar_de_alta_y_agregar(repetido.nombre, repetido.apellido)
 
         ausentes = _ordenar_jugadores(
             [
@@ -419,8 +429,10 @@ class ImportarListaBuenaFeUseCase:
         nuevos: list[JugadorNuevoImportacionDTO] = []
         existentes: list[JugadorExistenteImportacionDTO] = []
         ambiguos: list[JugadorAmbiguoImportacionDTO] = []
-        claves_nuevos_vistas: set[str] = set()
-        ids_existentes_vistos: set[int] = set()
+        repetidos: list[JugadorRepetidoImportacionDTO] = []
+        # Primera aparicion de cada nombre nuevo y de cada jugador existente: las siguientes son "repetidos"
+        claves_nuevos_vistas: dict[str, int] = {}
+        ids_existentes_vistos: dict[int, int] = {}
         ids_posibles_en_archivo: set[int] = set()
 
         if id_club_existente is None:
@@ -429,8 +441,11 @@ class ImportarListaBuenaFeUseCase:
                 nombre, apellido = separar_nombre(nombre_original)
                 clave = clave_nombre(nombre, apellido)
                 if clave in claves_nuevos_vistas:
+                    repetidos.append(
+                        JugadorRepetidoImportacionDTO(indice, claves_nuevos_vistas[clave], nombre, apellido)
+                    )
                     continue
-                claves_nuevos_vistas.add(clave)
+                claves_nuevos_vistas[clave] = indice
                 nuevos.append(JugadorNuevoImportacionDTO(indice=indice, nombre=nombre, apellido=apellido))
         else:
             vigentes_ids = {
@@ -442,8 +457,13 @@ class ImportarListaBuenaFeUseCase:
                 if isinstance(ident, Nuevo):
                     clave = clave_nombre(ident.nombre, ident.apellido)
                     if clave in claves_nuevos_vistas:
+                        repetidos.append(
+                            JugadorRepetidoImportacionDTO(
+                                indice, claves_nuevos_vistas[clave], ident.nombre, ident.apellido
+                            )
+                        )
                         continue
-                    claves_nuevos_vistas.add(clave)
+                    claves_nuevos_vistas[clave] = indice
                     nuevos.append(
                         JugadorNuevoImportacionDTO(indice=indice, nombre=ident.nombre, apellido=ident.apellido)
                     )
@@ -451,8 +471,13 @@ class ImportarListaBuenaFeUseCase:
                     dto = _a_jugador_dto(ident.jugador)
                     ids_posibles_en_archivo.add(dto.id)
                     if dto.id in ids_existentes_vistos:
+                        repetidos.append(
+                            JugadorRepetidoImportacionDTO(
+                                indice, ids_existentes_vistos[dto.id], ident.jugador.nombre, ident.jugador.apellido
+                            )
+                        )
                         continue
-                    ids_existentes_vistos.add(dto.id)
+                    ids_existentes_vistos[dto.id] = indice
                     existentes.append(
                         JugadorExistenteImportacionDTO(
                             indice=indice,
@@ -502,6 +527,7 @@ class ImportarListaBuenaFeUseCase:
             existentes=tuple(existentes),
             ambiguos=tuple(ambiguos),
             ausentes_en_archivo=ausentes,
+            repetidos=tuple(repetidos),
         )
 
         return _AnalisisImportacion(

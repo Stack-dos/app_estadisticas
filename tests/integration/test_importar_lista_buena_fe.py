@@ -386,10 +386,42 @@ def test_nombres_repetidos_en_mismo_archivo_no_duplican_ni_fallan(env: SimpleNam
 
     vista = env.uc.preview(listado, env.id_comp, env.id_cat)
     assert len(vista.nuevos) == 2
+    # F07: el repetido ya no se descarta en silencio, la vista previa lo muestra
+    assert [(r.indice, r.indice_primero, r.nombre_completo) for r in vista.repetidos] == [(1, 0, "JUAN PÉREZ")]
 
     res = env.uc.confirmar(listado, env.id_comp, env.id_cat, fecha_presentacion="2026-04-01")
     assert len(res.jugadores_creados) == 2
     assert len(res.jugadores_agregados_a_lista) == 2
+
+
+def test_repetido_marcado_como_otro_jugador_se_da_de_alta(env: SimpleNamespace) -> None:
+    """F07: dos chicos distintos con el mismo nombre en el archivo; el entrenador marca el segundo como otro."""
+    listado = _listado(nombres=("INVENTADO, TOMAS", "GOMEZ, LUCAS", "INVENTADO, TOMAS"))
+
+    res = env.uc.confirmar(listado, env.id_comp, env.id_cat, fecha_presentacion="2026-04-01", repetidos_son_otros=[2])
+
+    assert [j.nombre_completo for j in res.jugadores_creados] == ["TOMAS INVENTADO", "LUCAS GOMEZ", "TOMAS INVENTADO"]
+    assert len({j.id for j in res.jugadores_agregados_a_lista}) == 3
+
+
+def test_repetido_de_un_jugador_existente_aparece_en_la_vista_previa(env: SimpleNamespace) -> None:
+    """F07: el archivo trae dos veces a un jugador que el club ya tiene."""
+    listado = _listado(nombres=("INVENTADO, TOMAS",))
+    env.uc.confirmar(listado, env.id_comp, env.id_cat, fecha_presentacion="2026-04-01")
+
+    vista = env.uc.preview(_listado(nombres=("INVENTADO, TOMAS", "INVENTADO, TOMAS")), env.id_comp, env.id_cat)
+
+    assert len(vista.existentes) == 1
+    assert [(r.indice, r.indice_primero) for r in vista.repetidos] == [(1, 0)]
+
+
+def test_repetidos_son_otros_con_una_fila_que_no_es_repetida_se_rechaza(env: SimpleNamespace) -> None:
+    listado = _listado(nombres=("INVENTADO, TOMAS", "GOMEZ, LUCAS"))
+    antes = _conteos_base(env.conn)
+
+    with pytest.raises(DatoInvalidoError, match="no son nombres repetidos"):
+        env.uc.confirmar(listado, env.id_comp, env.id_cat, fecha_presentacion="2026-04-01", repetidos_son_otros=[1])
+    assert _conteos_base(env.conn) == antes
 
 
 def test_errores_de_validacion(env: SimpleNamespace) -> None:

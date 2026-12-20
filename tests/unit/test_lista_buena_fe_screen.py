@@ -33,6 +33,7 @@ from aplicacion.dtos.ingest_dto import (
     JugadorAmbiguoImportacionDTO,
     JugadorExistenteImportacionDTO,
     JugadorNuevoImportacionDTO,
+    JugadorRepetidoImportacionDTO,
     PreviewImportacionListaDTO,
     ResultadoImportacionListaDTO,
 )
@@ -449,6 +450,37 @@ def test_confirmar_importacion_envia_resoluciones_de_ambiguos_y_refresca(armar, 
     assert por_clave(vista, PANEL_IMPORTACION).visible is False
     assert any("Importación completada para Atenas: 2 agregados a la lista, 1 nuevos." in t for t in textos(vista))
     assert mocks["listar_lista"].ejecutar.call_count == 2
+
+
+def test_repetido_en_el_archivo_se_muestra_y_se_puede_marcar_como_otro_jugador(armar, mocks):
+    """F07: un nombre repetido aparece en la vista previa con una casilla; marcada, viaja a confirmar()."""
+    mocks["selector"].pick_files = AsyncMock(return_value=_archivo_elegido(FIXTURE_EXCEL))
+    mocks["importar"].preview.return_value = PreviewImportacionListaDTO(
+        nombre_club="Atenas",
+        id_club=7,
+        id_competencia=10,
+        id_categoria=2,
+        creara_club=False,
+        habilitara_categoria=False,
+        creara_inscripcion=False,
+        nuevos=(JugadorNuevoImportacionDTO(indice=0, nombre="TOMAS", apellido="INVENTADO"),),
+        existentes=(),
+        ambiguos=(),
+        ausentes_en_archivo=(),
+        repetidos=(JugadorRepetidoImportacionDTO(indice=3, indice_primero=0, nombre="TOMAS", apellido="INVENTADO"),),
+    )
+    vista = armar()
+
+    asyncio.run(boton(vista, TEXTO_BOTON_IMPORTAR).on_click())
+
+    assert "Repetidos en el archivo (1)" in textos(vista)
+    casilla = por_clave(vista, "repetido_3")
+    assert isinstance(casilla, ft.Checkbox)
+    casilla.value = True
+
+    boton(vista, TEXTO_BOTON_CONFIRMAR_IMPORTACION).on_click()
+
+    assert mocks["importar"].confirmar.call_args.kwargs["repetidos_son_otros"] == [3]
 
 
 def test_cambiar_club_destino_recalcula_preview_con_id_club_activo(armar, mocks):

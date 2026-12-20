@@ -104,6 +104,24 @@ class JugadorExistenteImportacionDTO:
 
 
 @dataclass(frozen=True)
+class JugadorRepetidoImportacionDTO:
+    """Un nombre que el archivo trae mas de una vez (F07): puede ser el mismo chico o dos con el mismo nombre.
+
+    Si el usuario no dice nada, se carga una sola vez (la primera aparicion, `indice_primero`).
+    """
+
+    indice: int
+    indice_primero: int
+    nombre: str
+    apellido: str
+
+    @property
+    def nombre_completo(self) -> str:
+        """Nombre y apellido juntos, como se muestran en pantalla."""
+        return f"{self.nombre} {self.apellido}"
+
+
+@dataclass(frozen=True)
 class CandidatoAmbiguoDTO:
     """Un candidato del club para resolver un nombre ambiguo del listado (US-212)."""
 
@@ -138,6 +156,7 @@ class PreviewImportacionListaDTO:
     existentes: tuple[JugadorExistenteImportacionDTO, ...]
     ambiguos: tuple[JugadorAmbiguoImportacionDTO, ...]
     ausentes_en_archivo: tuple[JugadorDTO, ...]
+    repetidos: tuple[JugadorRepetidoImportacionDTO, ...] = ()
 
     @property
     def tiene_ambiguos(self) -> bool:

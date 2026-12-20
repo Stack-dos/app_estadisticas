@@ -186,6 +186,7 @@ def crear_lista_buena_fe_view(
     dd_imp_categoria = ft.Dropdown(label="Categoría destino", options=[], expand=True)
     dd_imp_club = ft.Dropdown(label="Club destino", options=[], expand=True)
     selectores_ambiguos: dict[int, ft.Dropdown] = {}
+    casillas_repetidos: dict[int, ft.Checkbox] = {}  # indice del repetido -> "es otro jugador" (F07)
     listado_pendiente: list[ListadoJugadoresDTO] = []
     nombre_archivo_pendiente: list[str] = []
 
@@ -334,6 +335,7 @@ def crear_lista_buena_fe_view(
         listado_pendiente.clear()
         nombre_archivo_pendiente.clear()
         selectores_ambiguos.clear()
+        casillas_repetidos.clear()
         error_confirmar_importacion.value = ""
         panel_importacion.content = None
         panel_importacion.visible = False
@@ -346,6 +348,7 @@ def crear_lista_buena_fe_view(
     def _dibujar_panel_importacion(vista_previa: PreviewImportacionListaDTO) -> None:
         """Renderiza la vista previa de importacion con los selectores de destino y ambiguos (AC2)."""
         selectores_ambiguos.clear()
+        casillas_repetidos.clear()
         error_confirmar_importacion.value = ""
         listado = listado_pendiente[0]
         archivo = nombre_archivo_pendiente[0]
@@ -408,6 +411,24 @@ def crear_lista_buena_fe_view(
                 selectores_ambiguos[amb.indice] = dd_amb
                 controles_ambiguos.append(dd_amb)
             controles_panel.append(ft.Column(controles_ambiguos, spacing=ESPACIO_CHICO))
+
+        if vista_previa.repetidos:
+            # Un nombre que aparece dos veces no se descarta en silencio: el entrenador decide si es otro chico (F07)
+            controles_repetidos: list[ft.Control] = [
+                ft.Text(f"Repetidos en el archivo ({len(vista_previa.repetidos)})", weight=ft.FontWeight.W_600),
+                ft.Text(
+                    "Si no marcás nada, cada nombre se carga una sola vez.",
+                    color=ft.Colors.ON_SURFACE_VARIANT,
+                ),
+            ]
+            for rep in vista_previa.repetidos:
+                casilla = ft.Checkbox(
+                    key=f"repetido_{rep.indice}",
+                    label=f"{rep.nombre_completo} (fila {rep.indice + 1}) es otro jugador con el mismo nombre",
+                )
+                casillas_repetidos[rep.indice] = casilla
+                controles_repetidos.append(casilla)
+            controles_panel.append(ft.Column(controles_repetidos, spacing=ESPACIO_CHICO))
 
         controles_panel.append(
             ft.Text(f"Nuevos ({len(vista_previa.nuevos)})", weight=ft.FontWeight.W_600),
@@ -566,6 +587,7 @@ def crear_lista_buena_fe_view(
                 int(dd_imp_categoria.value or 0),
                 resoluciones_ambiguos=resoluciones,
                 id_club=_id_club_destino(),
+                repetidos_son_otros=[indice for indice, casilla in casillas_repetidos.items() if casilla.value],
             )
             _limpiar_panel_importacion()
             resultado_importacion.value = _resumen_resultado_importacion(resultado)
