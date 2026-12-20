@@ -32,6 +32,30 @@ def crear_etiqueta_error() -> ft.Text:
     return ft.Text(value="", color=ft.Colors.ERROR)
 
 
+def registrar_error(error: Exception) -> str:
+    """
+    Deja `error` en el log sin datos personales y devuelve el mensaje que ve el usuario.
+
+    - `ErrorDeDominio`: al log va solo su tipo. El mensaje suele llevar lo que cargo el usuario
+      (el nombre de un jugador, menor de edad) y el log se adjunta en los reportes de bugs.
+    - Cualquier otra excepcion es un bug: va con su traceback, y el usuario ve un mensaje generico.
+
+    Se llama dentro de un `except`: `logger.exception` toma el traceback de la excepcion que se esta manejando.
+
+    Args:
+        error (Exception): La excepcion atrapada.
+
+    Returns:
+        str: El mensaje para mostrar en pantalla.
+    """
+    tipo = type(error).__name__
+    if isinstance(error, ErrorDeDominio):
+        logger.warning("Error de dominio en la GUI: %s", tipo, extra={"evento": "error_dominio", "tipo": tipo})
+        return str(error)
+    logger.exception("Error inesperado en la GUI", extra={"evento": "error_inesperado", "tipo": tipo})
+    return MENSAJE_ERROR_INESPERADO
+
+
 def ejecutar_mostrando_errores(accion: Callable[[], None], etiqueta: ft.Text, *, nombre: str) -> None:
     """
     Ejecuta una accion de la interfaz y muestra en `etiqueta` el error que lance, si lanza alguno.
@@ -55,16 +79,9 @@ def ejecutar_mostrando_errores(accion: Callable[[], None], etiqueta: ft.Text, *,
         resultado = "ok"
         try:
             accion()
-        except ErrorDeDominio as e:
-            resultado = "error_dominio"
-            logger.warning(
-                "Error de dominio en la GUI: %s", e, extra={"evento": "error_dominio", "tipo": type(e).__name__}
-            )
-            etiqueta.value = str(e)
-        except Exception:
-            resultado = "error"
-            logger.exception("Error inesperado en la GUI", extra={"evento": "error_inesperado"})
-            etiqueta.value = MENSAJE_ERROR_INESPERADO
+        except Exception as e:
+            resultado = "error_dominio" if isinstance(e, ErrorDeDominio) else "error"
+            etiqueta.value = registrar_error(e)
         logger.info(
             "Fin de %s: %s",
             nombre,
