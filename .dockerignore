@@ -7,5 +7,7 @@
 .venv/
 .git/
 logs/
+# Planillas reales con nombres de jugadores menores de edad: nunca entran a una imagen (PRD)
+data/
 reportes_cobertura/
 __pycache__/
