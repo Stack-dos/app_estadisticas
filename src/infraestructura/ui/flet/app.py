@@ -498,13 +498,8 @@ def _main(page: ft.Page, deps: Dependencias, aviso_version: Callable[[ft.Page], 
         aviso_version(page)  # despues de dibujar: la consulta a GitHub nunca demora la primera pantalla
 
 
-def _mostrar_error_arranque(mensaje: str) -> None:
-    """Muestra un mensaje claro cuando falla el arranque (por ej., una migracion) sin abrir la app."""
-    detalle = (
-        f"No se pudo iniciar StatsPro porque fallo la actualizacion de la base de datos.\n\n"
-        f"Detalle: {mensaje}\n\n"
-        f"Tus datos anteriores no fueron modificados. Revisa el log en:\n{r.APP_LOG_FILE}"
-    )
+def _mostrar_error_arranque(titulo: str, detalle: str) -> None:
+    """Muestra por que no arranco la app (por ej., una migracion) en una ventana chica, sin abrir la app."""
     print(detalle, file=sys.stderr)
 
     def _pantalla_error(page: ft.Page) -> None:
@@ -515,7 +510,7 @@ def _mostrar_error_arranque(mensaje: str) -> None:
         page.add(
             ft.Column(
                 controls=[
-                    ft.Text("Error al actualizar la base de datos", size=20, weight=ft.FontWeight.BOLD),
+                    ft.Text(titulo, size=20, weight=ft.FontWeight.BOLD),
                     ft.Text(detalle, selectable=True),
                 ],
                 spacing=12,
@@ -528,28 +523,45 @@ def _mostrar_error_arranque(mensaje: str) -> None:
 def ejecutar() -> None:
     """
     Abre la base, arma las dependencias y la ventana; bloquea hasta que se cierra la ventana.
+
+    Si algo falla antes de abrir la ventana, el motivo queda en el log y se muestra una ventana de error.
     """
     logger.info("Iniciando la interfaz grafica")
-    # SQLite crea el archivo de la base, pero no su carpeta (la primera vez, ~/.statspro/ puede no existir)
-    os.makedirs(r.DATOS_DIR, exist_ok=True)
-    db = SQLiteManager(r.DB_FILE, r.MIGRATIONS_DIR, r.VISTA_SQL)
-    conexion = db.connect()
+    db: SQLiteManager | None = None
     try:
         # El esquema y la sesion recordada son la accion "arranque" (US-110). ft.run queda afuera: si no,
         # las tareas de Flet heredarian este contexto y todos los clics saldrian con el mismo correlation_id.
         with nueva_accion("arranque"):
             try:
+                # SQLite crea el archivo de la base, pero no su carpeta (la primera vez, ~/.statspro/ puede no existir)
+                os.makedirs(r.DATOS_DIR, exist_ok=True)
+                db = SQLiteManager(r.DB_FILE, r.MIGRATIONS_DIR, r.VISTA_SQL)
+                conexion = db.connect()
                 db.inicializar_schema()
+                deps = construir_dependencias(conexion, Pbkdf2PasswordHasher(), JsonSesionAlmacen(Path(r.SESSION_FILE)))
             except MigracionError as err:
                 logger.error("Arranque abortado por fallo de migracion", extra={"error": str(err)})
-                _mostrar_error_arranque(str(err))
+                _mostrar_error_arranque(
+                    "Error al actualizar la base de datos",
+                    f"No se pudo iniciar StatsPro porque fallo la actualizacion de la base de datos.\n\n"
+                    f"Detalle: {err}\n\n"
+                    f"Tus datos anteriores no fueron modificados. Revisa el log en:\n{r.APP_LOG_FILE}",
+                )
                 return
-            deps = construir_dependencias(conexion, Pbkdf2PasswordHasher(), JsonSesionAlmacen(Path(r.SESSION_FILE)))
+            except Exception:
+                # Red de seguridad: en el .exe no hay consola, lo que no quede en el log no se ve en ningun lado
+                logger.exception("Arranque abortado por un error inesperado", extra={"evento": "error_arranque"})
+                _mostrar_error_arranque(
+                    "No se pudo iniciar StatsPro",
+                    f"Ocurrió un error inesperado al iniciar. El detalle quedó en el log:\n{r.APP_LOG_FILE}",
+                )
+                return
         # assets_dir absoluta: relativa, Flet la buscaria desde donde se lanzo la app y no encontraria el logo
         aviso_version = armar_aviso_version(Path(r.AVISO_VERSION_FILE))
         ft.run(lambda page: _main(page, deps, aviso_version), assets_dir=r.ASSETS_DIR)
     finally:
-        db.close_connection()
+        if db is not None:
+            db.close_connection()
         logger.info("Interfaz grafica cerrada")
 
 

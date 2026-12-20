@@ -13,13 +13,15 @@ from collections.abc import Callable
 
 import flet as ft
 
+import config.rutas as r
 from dominio.exceptions import ErrorDeDominio
 from infraestructura.logger import get_logger
 from infraestructura.observabilidad import nueva_accion
 
 logger = get_logger(__name__)
 
-MENSAJE_ERROR_INESPERADO = "Ocurrió un error inesperado. El detalle quedó en logs/app.log."
+# La ruta sale de config.rutas: escrita a mano quedo desactualizada cuando el log se mudo a ~/.statspro (US-109)
+MENSAJE_ERROR_INESPERADO = f"Ocurrió un error inesperado. El detalle quedó en {r.APP_LOG_FILE}."
 
 
 def crear_etiqueta_error() -> ft.Text:
