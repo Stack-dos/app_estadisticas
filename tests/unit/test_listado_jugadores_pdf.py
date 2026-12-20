@@ -56,6 +56,14 @@ def test_quita_las_estadisticas_y_conserva_los_nombres_sin_ellas(tmp_path):
     assert nombres == ("PÉREZ, ANA", "GÓMEZ, LUIS", "SOSA, EVA")
 
 
+def test_el_guion_blando_de_un_apellido_compuesto_queda_como_guion(tmp_path):
+    filas = [*TITULO, ENCABEZADO, (f"GARCIA{G}LOPEZ, ANA", "1", "10,0", "2,0")]
+
+    nombres = leer_listado_pdf(_guardar_pdf(tmp_path, filas)).nombres
+
+    assert nombres == ("GARCIA-LOPEZ, ANA",)
+
+
 def test_un_pdf_sin_titulo_lanza_error(tmp_path):
     ruta = _guardar_pdf(tmp_path, [ENCABEZADO, ("PÉREZ, ANA", "25", "21,2", "3,6")])
 

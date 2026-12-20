@@ -3,6 +3,7 @@ from dataclasses import fields
 from datetime import date
 
 from aplicacion.dtos.partido_dto import BoxscoreDTO, CuartoDTO, EstadisticaInputDTO, PartidoDTO, TotalesEquipoDTO
+from aplicacion.servicios.identificador_jugadores import clave_nombre
 from dominio.entidades.club import Club
 from dominio.entidades.competencia import Inscripcion
 from dominio.entidades.jugador import Jugador
@@ -27,16 +28,11 @@ from dominio.exceptions import (
 from dominio.repositorios.competencia_repositorio import CompetenciaRepositorio
 from dominio.repositorios.jugador_repositorio import JugadorRepositorio
 from dominio.repositorios.partido_repositorio import PartidoRepositorio
-from utils import id_persistido, normalizar_texto
+from utils import id_persistido
 
 # Campos numericos de EstadisticaInputDTO que pasan tal cual a JugadorPartido (todo menos la identidad).
 _CAMPOS_IDENTIDAD = {"idJugador", "nombre", "apellido"}
 _CAMPOS_ESTADISTICA = tuple(f.name for f in fields(EstadisticaInputDTO) if f.name not in _CAMPOS_IDENTIDAD)
-
-
-def _clave_nombre(nombre: str, apellido: str) -> str:
-    """Clave para reconocer a un jugador por nombre y apellido, sin tildes ni mayusculas."""
-    return f"{normalizar_texto(nombre)}|{normalizar_texto(apellido)}"
 
 
 # logging de la biblioteca estandar: el correlation_id lo agrega el handler (US-110).
@@ -294,7 +290,7 @@ class CargarPartidoUseCase:
 
         plantel = self.repo_jugador.buscar_por_club(id_club) or []
         ids_plantel = {id_persistido(j.idJugador, "Jugador") for j in plantel}
-        por_nombre = {_clave_nombre(j.nombre, j.apellido): id_persistido(j.idJugador, "Jugador") for j in plantel}
+        por_nombre = {clave_nombre(j.nombre, j.apellido): id_persistido(j.idJugador, "Jugador") for j in plantel}
 
         filas: list[JugadorPartido] = []
         habilitar: list[int] = []
@@ -305,7 +301,7 @@ class CargarPartidoUseCase:
             id_jugador = est.idJugador
             if id_jugador is None:
                 jugador = Jugador(nombre=est.nombre.strip(), apellido=est.apellido.strip())  # valida nombre y apellido
-                clave = _clave_nombre(jugador.nombre, jugador.apellido)
+                clave = clave_nombre(jugador.nombre, jugador.apellido)
                 if clave in vistos_nombre:
                     raise DatoInvalidoError(f"{jugador.nombre_completo} aparece dos veces en el boxscore del rival.")
                 vistos_nombre.add(clave)

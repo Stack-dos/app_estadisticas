@@ -63,9 +63,37 @@ def separar_nombre(nombre_completo: str) -> tuple[str, str]:
     return nombre, apellido
 
 
-def _clave(nombre: str, apellido: str) -> str:
-    """Clave para comparar nombres sin tildes, mayusculas ni espacios de mas."""
-    return f"{' '.join(normalizar_texto(apellido).split())}|{' '.join(normalizar_texto(nombre).split())}"
+# Gesdeportiva escribe los guiones de sus PDF con el guion blando (U+00AD): se ve como "-" pero es otro caracter
+_GUION_BLANDO = "\xad"
+
+
+def clave_texto(texto: str) -> str:
+    """
+    Forma comun de un texto para compararlo: sin tildes ni mayusculas, espacios colapsados y el guion blando como "-".
+
+    Args:
+        texto (str): Un nombre, un apellido o el nombre de un club, como vino.
+
+    Returns:
+        str: La clave, p. ej. `"  GARCÍA\xadLÓPEZ "` -> `"garcia-lopez"`.
+    """
+    return " ".join(normalizar_texto(texto.replace(_GUION_BLANDO, "-")).split())
+
+
+def clave_nombre(nombre: str, apellido: str) -> str:
+    """
+    La unica regla de "es el mismo nombre" de la app: dos jugadores con la misma clave se llaman igual.
+
+    La usan la identificacion de listados (US-211), la importacion de listas (US-212) y la carga de partido.
+
+    Args:
+        nombre (str): Nombres.
+        apellido (str): Apellidos.
+
+    Returns:
+        str: `apellido|nombre`, cada parte pasada por `clave_texto`.
+    """
+    return f"{clave_texto(apellido)}|{clave_texto(nombre)}"
 
 
 class IdentificadorJugadores:
@@ -93,12 +121,12 @@ class IdentificadorJugadores:
         """
         por_clave: dict[str, list[Jugador]] = defaultdict(list)
         for jugador in self.repo_jugador.listar_conocidos_del_club(id_club):
-            por_clave[_clave(jugador.nombre, jugador.apellido)].append(jugador)
+            por_clave[clave_nombre(jugador.nombre, jugador.apellido)].append(jugador)
 
         resultado: list[Identificacion] = []
         for nombre_completo in nombres:
             nombre, apellido = separar_nombre(nombre_completo)
-            candidatos = por_clave.get(_clave(nombre, apellido), [])
+            candidatos = por_clave.get(clave_nombre(nombre, apellido), [])
             if not candidatos:
                 resultado.append(Nuevo(nombre, apellido))
             elif len(candidatos) == 1:

@@ -44,7 +44,8 @@ def leer_listado_pdf(ruta: Path) -> ListadoJugadoresDTO:
     # Igual que en el Excel: un solo iterador, primero el titulo, despues el encabezado y el resto son jugadores
     lineas = lineas_de_pdf(ruta)
     titulo = _leer_titulo(lineas)
-    nombres = (ESTADISTICAS.sub("", linea) for linea in lineas)
+    # Los apellidos compuestos traen el guion blando: se guardan con "-", como en la planilla de partido (US-214)
+    nombres = (ESTADISTICAS.sub("", linea).replace(GUION_BLANDO, "-") for linea in lineas)
     return armar_listado(titulo, nombres)
 
 

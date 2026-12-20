@@ -9,6 +9,7 @@ from aplicacion.servicios.identificador_jugadores import (
     Existente,
     IdentificadorJugadores,
     Nuevo,
+    clave_nombre,
 )
 from dominio.entidades.jugador import Jugador
 from dominio.exceptions import DatoInvalidoError
@@ -74,3 +75,36 @@ def test_no_confunde_nombre_con_apellido():
 def test_un_nombre_sin_el_formato_de_la_cab_lanza_error(nombre_completo):
     with pytest.raises(DatoInvalidoError, match="APELLIDOS, NOMBRES"):
         _identificador().identificar([nombre_completo], id_club=1)
+
+
+# ----------------------------------------------------------------------------- clave_nombre (F05)
+
+
+@pytest.mark.parametrize(
+    ("nombre", "apellido"),
+    [
+        ("JUAN  CRUZ", "PEREZ"),  # doble espacio
+        ("  Juan Cruz ", "Pérez"),  # bordes, mayusculas y tildes
+        ("JUAN CRUZ", "PEREZ"),
+    ],
+)
+def test_clave_nombre_ignora_espacios_de_mas_tildes_y_mayusculas(nombre, apellido):
+    assert clave_nombre(nombre, apellido) == clave_nombre("Juan Cruz", "Perez")
+
+
+def test_clave_nombre_trata_el_guion_blando_como_un_guion():
+    assert clave_nombre("ANA", "GARCIA\xadLOPEZ") == clave_nombre("ANA", "GARCIA-LOPEZ")
+
+
+def test_clave_nombre_no_confunde_un_apellido_compuesto_con_uno_pegado():
+    assert clave_nombre("ANA", "GARCIA-LOPEZ") != clave_nombre("ANA", "GARCIALOPEZ")
+
+
+def test_un_jugador_guardado_con_guion_blando_se_reconoce_desde_el_excel():
+    repo = MagicMock(spec=JugadorRepositorio)
+    guardado = Jugador(idJugador=3, nombre="ANA", apellido="GARCIA\xadLOPEZ")
+    repo.listar_conocidos_del_club.return_value = [guardado]
+
+    resultado = IdentificadorJugadores(repo).identificar(["GARCIA-LOPEZ, ANA"], id_club=1)
+
+    assert resultado == [Existente(guardado)]
