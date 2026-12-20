@@ -471,11 +471,10 @@ def crear_carga_partido_view(
 
     def _guardar(guardado: _Guardado) -> None:
         def accion() -> None:
-            resultado = cargar_partido_uc.ejecutar(
+            # Si la base falla, lanza PersistenciaError y ejecutar_mostrando_errores la muestra (F09).
+            cargar_partido_uc.ejecutar(
                 guardado.partido, guardado.boxscore_propio, guardado.rival, guardado.nombre_rival_nuevo
             )
-            if resultado is None:
-                raise RuntimeError("No se pudo guardar el partido en la base de datos")
             page.navigate("/partidos")
 
         ejecutar_mostrando_errores(accion, error, nombre="carga_partido.guardar")

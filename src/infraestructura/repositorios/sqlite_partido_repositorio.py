@@ -15,6 +15,7 @@ from dominio.entidades.partido import (
     TotalesEquipoFila,
 )
 from dominio.repositorios.partido_repositorio import PartidoRepositorio
+from dominio.repositorios.persistencia_error import PersistenciaError
 from infraestructura.logger import get_logger
 from infraestructura.persistencia.sync_helpers import ahora_utc, nuevo_sync_id, registrar_outbox
 
@@ -98,7 +99,8 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
             partido (Partido): Entidad Partido a guardar.
 
         Returns:
-            Partido | None: Retorna el partido guardado con su ID asignado en la BD o None si ocurre un error.
+            Partido | None: Retorna el partido guardado con su ID asignado en la BD.
+                Si falla la base, lanza `PersistenciaError`.
         """
         try:
             with self.conexion:
@@ -162,8 +164,7 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
                 id_partido = cursor.lastrowid
                 registrar_outbox(cursor, "partido", sync_id, "UPSERT", creado_en=ahora)
         except sqlite3.Error as e:
-            logger.error(f"Error al guardar partido: {e}", exc_info=True)
-            return None
+            raise PersistenciaError("No se pudo guardar el partido.") from e
 
         try:
             return Partido(
@@ -187,7 +188,8 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
             boxscore (JugadorPartido): Entidad JugadorPartido a guardar.
 
         Returns:
-            JugadorPartido | None: Retorna el boxscore guardado con su ID asignado en la BD o None si ocurre un error.
+            JugadorPartido | None: Retorna el boxscore guardado con su ID asignado en la BD.
+                Si falla la base, lanza `PersistenciaError`.
         """
         try:
             with self.conexion:
@@ -224,8 +226,7 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
                     permitir_actualizar_activa=False,
                 )
         except sqlite3.Error as e:
-            logger.error(f"Error al guardar boxscore: {e}", exc_info=True)
-            return None
+            raise PersistenciaError("No se pudo guardar la fila del boxscore.") from e
 
         try:
             return JugadorPartido(
@@ -289,7 +290,7 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
 
         Returns:
             tuple[Partido, list[JugadorPartido]] | None: Partido y boxscore guardados (los jugadores nuevos
-            ya con su id real), o None si ocurre un error.
+            ya con su id real). Si falla la base, lanza `PersistenciaError`.
         """
         try:
             with self.conexion:
@@ -469,20 +470,16 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
             return (partido_guardado, filas_guardadas)
 
         except sqlite3.Error as e:
+            # Contexto sin nombres para el log; el traceback lo registra quien muestra el error.
             logger.error(
-                "Error en save_with_boxscore (transacción revertida): %s | "
-                "partido(fecha=%s, competencia=%s, local=%s, visitante=%s) | "
-                "filas_boxscore=%s",
-                e,
+                "save_with_boxscore revertido: partido(fecha=%s, competencia=%s, local=%s, visitante=%s) filas=%s",
                 partido.fecha,
                 partido.idCompetencia,
                 partido.idClubLocal,
                 partido.idClubVisitante,
                 len(boxscore),
-                exc_info=True,
             )
-
-            return None
+            raise PersistenciaError("No se pudo guardar el partido.") from e
 
     @staticmethod
     def _insertar_o_reactivar_club(cursor: sqlite3.Cursor, nombre: str, ahora: str) -> int:
@@ -817,7 +814,7 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
             id_partido (int): El partido a eliminar.
 
         Returns:
-            bool: True si se elimino; False si no existia o fallo la base.
+            bool: True si se elimino; False si no existia.
         """
         try:
             with self.conexion:
@@ -839,8 +836,7 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
                 registrar_outbox(cursor, "partido", sync_id, "DELETE", creado_en=ahora)
                 return cursor.rowcount == 1
         except sqlite3.Error as e:
-            logger.error("No se pudo eliminar el partido %s: %s", id_partido, e, exc_info=True)
-            return False
+            raise PersistenciaError("No se pudo eliminar el partido.") from e
 
     def cuartos_por_partido(self, id_partido: int) -> list[PartidoCuarto]:
         """Puntos por cuarto del partido, ordenados por club y periodo (US-114)."""

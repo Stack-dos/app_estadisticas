@@ -1,4 +1,7 @@
+import pytest
+
 from dominio.entidades.club import Club, UsuarioClub
+from dominio.repositorios.persistencia_error import PersistenciaError
 from infraestructura.repositorios.sqlite_club_repositorio import (
     SqliteClubRepositorio,
 )
@@ -70,7 +73,8 @@ def test_guardar_con_entrenador_inexistente_no_deja_el_club_huerfano(db_conexion
     """Si falla el vinculo (la clave foranea rechaza el usuario 302), el ROLLBACK deshace tambien el club."""
     club_rep = SqliteClubRepositorio(db_conexion)
 
-    assert club_rep.guardar_con_entrenador(Club(nombre="Juniors"), id_usuario=302, rol="principal") is None
+    with pytest.raises(PersistenciaError):
+        club_rep.guardar_con_entrenador(Club(nombre="Juniors"), id_usuario=302, rol="principal")
 
     assert club_rep.buscar_por_nombre("Juniors") is None
 

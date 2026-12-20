@@ -46,6 +46,7 @@ from dominio.exceptions import (
 from dominio.repositorios.competencia_repositorio import CompetenciaRepositorio
 from dominio.repositorios.jugador_repositorio import JugadorRepositorio
 from dominio.repositorios.partido_repositorio import PartidoRepositorio
+from dominio.repositorios.persistencia_error import PersistenciaError
 
 
 @pytest.fixture
@@ -271,10 +272,11 @@ def test_el_club_propio_puede_jugar_de_visitante(uc, repo_partido):
     assert (kwargs["partido"].idClubLocal, kwargs["partido"].idClubVisitante) == (2, 1)
 
 
-def test_cargar_partido_devuelve_none_si_repositorio_revierte(uc, repo_partido):
+def test_cargar_partido_lanza_persistencia_error_si_el_repositorio_no_guardo(uc, repo_partido):
     repo_partido.save_with_boxscore.return_value = None
 
-    assert uc.ejecutar(_partido(), _box_propio(), _totales_rival()) is None
+    with pytest.raises(PersistenciaError, match="No se pudo guardar el partido"):
+        uc.ejecutar(_partido(), _box_propio(), _totales_rival())
 
 
 @pytest.mark.parametrize(

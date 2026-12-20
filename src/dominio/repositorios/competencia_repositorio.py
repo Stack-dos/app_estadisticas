@@ -44,7 +44,7 @@ class CompetenciaRepositorio(ABC):
 
     @abstractmethod
     def habilitar_categoria(self, idCompetencia: int, idCategoria: int) -> bool:
-        "Habilita una categoria en una competencia. Devuelve False si ya estaba habilitada o si fallo"
+        "Habilita una categoria en una competencia. Si la base lo rechaza, lanza PersistenciaError"
         pass
 
     @abstractmethod
@@ -54,7 +54,7 @@ class CompetenciaRepositorio(ABC):
 
     @abstractmethod
     def quitar_categoria(self, idCompetencia: int, idCategoria: int) -> bool:
-        "Quita una categoria de una competencia. Devuelve False si no estaba habilitada o si fallo"
+        "Quita una categoria de una competencia. Devuelve False si no estaba habilitada"
         pass
 
     @abstractmethod
@@ -106,7 +106,7 @@ class CompetenciaRepositorio(ABC):
 
     @abstractmethod
     def quitar_jugador_lista(self, idJugador: int, idListaBuenaFe: int) -> bool:
-        "Quita a un jugador de una lista de buena fe. Devuelve True si lo quito, False si no estaba o si fallo"
+        "Quita a un jugador de una lista de buena fe. Devuelve True si lo quito, False si no estaba"
         pass
 
     @abstractmethod
@@ -121,7 +121,7 @@ class CompetenciaRepositorio(ABC):
 
     @abstractmethod
     def eliminar_competencia(self, idCompetencia: int) -> bool:
-        "Elimina una competencia existente. Devuelve True si se elimino, False si no existia o fallo"
+        "Elimina una competencia existente. Devuelve True si se elimino, False si no existia"
         pass
 
     @abstractmethod
@@ -131,7 +131,7 @@ class CompetenciaRepositorio(ABC):
 
     @abstractmethod
     def eliminar_categoria(self, idCategoria: int) -> bool:
-        "Elimina una categoria del catalogo. Devuelve True si se elimino, False si no existia o fallo"
+        "Elimina una categoria del catalogo. Devuelve True si se elimino, False si no existia"
         pass
 
     @abstractmethod
