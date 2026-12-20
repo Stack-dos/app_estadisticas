@@ -1,10 +1,12 @@
 """Tests de la navegacion de la GUI (US-105 a US-107): ruta protegida, guard de club activo y router."""
 
+import logging
+import sqlite3
 from unittest.mock import MagicMock
 
 import flet as ft
 import pytest
-from ayudantes_flet import controles, textos
+from ayudantes_flet import boton, controles, textos
 
 from aplicacion.casos_uso.agregar_jugador_lista import AgregarJugadorAListaBuenaFeUseCase
 from aplicacion.casos_uso.agregar_jugadores_lista import AgregarJugadoresAListaBuenaFeUseCase
@@ -64,6 +66,7 @@ from infraestructura.ui.flet.app import (
     resolver_ruta,
     separar_ruta,
 )
+from infraestructura.ui.flet.errores import MENSAJE_ERROR_INESPERADO
 
 
 @pytest.mark.parametrize("ruta", ["/login", "/registro"])
@@ -379,3 +382,54 @@ def test_la_busqueda_de_version_nueva_arranca_despues_de_dibujar_la_primera_pant
     _main(page, deps, aviso_version=lambda p: orden.append("aviso"))
 
     assert orden == ["dibujar", "aviso"]
+
+
+# ----------------------------------------------------------------------------- vista de error (F04)
+
+
+@pytest.fixture
+def con_club(deps):
+    deps.sesion.iniciar_sesion(UsuarioDTO(idUsuario=1, nombre="Profesor", email="profe@test.com"))
+    deps.sesion.set_active_club(ClubDTO(idClub=7, nombre="Atenas"))
+    return deps
+
+
+def test_si_una_pantalla_falla_al_armarse_se_muestra_la_vista_de_error(page, con_club, caplog):
+    con_club.listar_partidos_uc.ejecutar.side_effect = sqlite3.OperationalError("database is locked")
+    _main(page, con_club)
+
+    page.route = "/partidos/ver/5"
+    with caplog.at_level(logging.ERROR):
+        page.on_route_change()
+
+    vista = page.views[0]
+    assert vista.route == "/partidos/ver/5"
+    assert "No se pudo abrir esta pantalla" in textos(vista)
+    assert MENSAJE_ERROR_INESPERADO in textos(vista)
+    assert any(rec.exc_info is not None for rec in caplog.records if rec.levelno == logging.ERROR)
+
+
+def test_volver_a_inicio_desde_la_vista_de_error_navega_a_inicio(page, con_club):
+    con_club.listar_partidos_uc.ejecutar.side_effect = sqlite3.OperationalError("database is locked")
+    _main(page, con_club)
+    page.route = "/partidos/ver/5"
+    page.on_route_change()
+    page.navigate.reset_mock()
+
+    boton(page.views[0], "Volver a Inicio").on_click()
+
+    page.navigate.assert_called_once_with("/inicio")
+
+
+def test_si_falla_inicio_volver_a_inicio_la_vuelve_a_dibujar(page, con_club):
+    # Navegar a la ruta en la que ya se esta puede no disparar on_route_change: se redibuja a mano
+    con_club.listar_partidos_uc.ejecutar.side_effect = [sqlite3.OperationalError("database is locked"), []]
+    _main(page, con_club)
+    page.route = "/inicio"
+    page.on_route_change()
+    page.navigate.reset_mock()
+
+    boton(page.views[0], "Volver a Inicio").on_click()
+
+    page.navigate.assert_not_called()
+    assert "No se pudo abrir esta pantalla" not in textos(page.views[0])
