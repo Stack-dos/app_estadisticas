@@ -1,8 +1,8 @@
 """Pantalla de inscripciones del club activo (US-107): inscribir, filtrar y dar de baja inscripciones.
 
-US-114: al inscribir, "Agregar todo el plantel a la lista" (marcado de entrada) pasa todos los jugadores del
-club a la lista de buena fe nueva, para no tener que ir despues a "Listas" a sumarlos de a uno. La tabla
-muestra cuantos jugadores tiene cada lista en vez del numero interno de la lista.
+US-114: al inscribir, la casilla opcional "Agregar todo el plantel a la lista" (desmarcada por defecto, para
+que cada inscripcion nueva arranque con 0 jugadores) permite pasar todos los jugadores del club a la lista de
+buena fe nueva de una sola vez. La tabla muestra cuantos jugadores tiene cada lista en vez del numero interno.
 """
 
 from datetime import date
@@ -111,7 +111,7 @@ def crear_inscripciones_view(
     dd_competencia = ft.Dropdown(label="Competencia", options=[])
     dd_categoria = ft.Dropdown(label="Categoría", options=[])
     fecha_presentacion = ft.TextField(label="Fecha de presentación", value=date.today().isoformat())
-    agregar_plantel = ft.Checkbox(label="Agregar todo el plantel a la lista", value=True, key=CLAVE_AGREGAR_PLANTEL)
+    agregar_plantel = ft.Checkbox(label="Agregar todo el plantel a la lista", value=False, key=CLAVE_AGREGAR_PLANTEL)
     error = crear_etiqueta_error()
     resultado = ft.Text("", key=CLAVE_RESULTADO_INSCRIPCION, color=ft.Colors.ON_SURFACE_VARIANT)
 

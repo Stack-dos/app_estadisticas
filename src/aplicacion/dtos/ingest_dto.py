@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from aplicacion.dtos.jugador_dto import JugadorDTO
+
 
 @dataclass(frozen=True)
 class ListadoJugadoresDTO:
@@ -75,3 +77,87 @@ class PlanillaPartidoDTO:
     temporada: str
     organizador: str
     anio: str
+
+
+@dataclass(frozen=True)
+class JugadorNuevoImportacionDTO:
+    """Un jugador del listado que no existe en el club y se dara de alta al confirmar (US-212)."""
+
+    indice: int
+    nombre: str
+    apellido: str
+
+    @property
+    def nombre_completo(self) -> str:
+        """Nombre y apellido juntos, como se muestran en pantalla."""
+        return f"{self.nombre} {self.apellido}"
+
+
+@dataclass(frozen=True)
+class JugadorExistenteImportacionDTO:
+    """Un jugador del listado reconocido dentro del club (US-212)."""
+
+    indice: int
+    jugador: JugadorDTO
+    ya_en_lista: bool
+    requiere_revincular: bool
+
+
+@dataclass(frozen=True)
+class CandidatoAmbiguoDTO:
+    """Un candidato del club para resolver un nombre ambiguo del listado (US-212)."""
+
+    jugador: JugadorDTO
+    ya_en_lista: bool
+    tiene_vinculo_vigente: bool
+
+
+@dataclass(frozen=True)
+class JugadorAmbiguoImportacionDTO:
+    """Un nombre del listado que coincide con mas de un jugador del club (US-212)."""
+
+    indice: int
+    nombre_original: str
+    nombre: str
+    apellido: str
+    candidatos: tuple[CandidatoAmbiguoDTO, ...]
+
+
+@dataclass(frozen=True)
+class PreviewImportacionListaDTO:
+    """Resultado de `ImportarListaBuenaFeUseCase.preview()`, sin efectos en la base (US-212 AC1)."""
+
+    nombre_club: str
+    id_club: int | None
+    id_competencia: int
+    id_categoria: int
+    creara_club: bool
+    habilitara_categoria: bool
+    creara_inscripcion: bool
+    nuevos: tuple[JugadorNuevoImportacionDTO, ...]
+    existentes: tuple[JugadorExistenteImportacionDTO, ...]
+    ambiguos: tuple[JugadorAmbiguoImportacionDTO, ...]
+    ausentes_en_archivo: tuple[JugadorDTO, ...]
+
+    @property
+    def tiene_ambiguos(self) -> bool:
+        """Indica si el usuario tiene que resolver al menos un nombre ambiguo antes de confirmar."""
+        return bool(self.ambiguos)
+
+
+@dataclass(frozen=True)
+class ResultadoImportacionListaDTO:
+    """Resumen de lo que persistio `ImportarListaBuenaFeUseCase.confirmar()` (US-212)."""
+
+    id_club: int
+    nombre_club: str
+    id_inscripcion: int
+    id_lista_buena_fe: int
+    club_creado: bool
+    categoria_habilitada: bool
+    inscripcion_creada: bool
+    jugadores_creados: tuple[JugadorDTO, ...]
+    jugadores_revinculados: tuple[JugadorDTO, ...]
+    jugadores_agregados_a_lista: tuple[JugadorDTO, ...]
+    jugadores_ya_en_lista: tuple[JugadorDTO, ...]
+    ausentes_en_archivo: tuple[JugadorDTO, ...]
