@@ -1969,16 +1969,22 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
 #### US-215 — Validación de la Planilla Contra la Fila TOTALES
 
 - **Esfuerzo:** XS (menos de 1 día) · **Prioridad:** Alta · **Depende de:** US-201 · **Toca la
-  base:** no
+  base:** no · **Estado:** 🔧 Implementada en `feature/validacion-totales` (PR hacia la rama de la
+  US-201)
 - **Objetivo:** detectar una planilla mal exportada antes de importarla.
 - **Entrega:** la función pura `validar_totales(planilla) -> list[Diferencia]`. La usa la US-216.
 - **Criterios de Aceptación:**
   - **AC1:** para cada equipo, la suma de las filas de jugadores se compara con la fila `TOTALES`
     en cada columna, y cada diferencia dice equipo, columna, suma y total.
   - **AC2:** los puntos de `TOTALES` son el resultado final del partido.
-- **A tener en cuenta (visto en la US-201):** en la planilla real los minutos de los jugadores suman
-  199:55 y `TOTALES` dice 200:00, en los dos equipos. Los minutos necesitan una tolerancia que
-  admita al menos esos 5 segundos; los tiros coinciden exactos.
+- **Cómo quedó:**
+  - `validar_totales` compara todas las columnas de `FilaPlanillaDTO`. `Diferencia` tiene `equipo`,
+    `columna` (el nombre del campo, p. ej. `t2c`), `suma` y `total`.
+  - Los minutos toleran **1 segundo por jugador**; el resto tiene que coincidir exacto. En la
+    planilla real los minutos suman 199:55 y `TOTALES` dice 200:00, en los dos equipos. A confirmar
+    con más planillas.
+  - El resultado final (AC2) se lee de `planilla.local.totales.puntos` y
+    `planilla.visitante.totales.puntos`.
 - **Testing Mínimo:** _unitarias_: planilla que coincide, una con una columna distinta en un
   equipo, y otra con diferencias en los dos.
 - **Archivos:** `src/aplicacion/servicios/validar_totales.py`, `tests/unit/test_validar_totales.py`.
