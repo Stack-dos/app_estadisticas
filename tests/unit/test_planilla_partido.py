@@ -3,7 +3,9 @@
 import pytest
 
 from dominio.exceptions import FormatoArchivoInvalidoError
-from infraestructura.ingest.planilla_partido import convertir_minutos, convertir_tiros
+from infraestructura.ingest.planilla_partido import convertir_minutos, convertir_tiros, separar_titulo
+
+TITULO = "Estadísticas - CLUB A vs CLUB B - U13MX - CORDOBA - ASOCIACIÓN - 2026 - CABB - 2025"
 
 
 @pytest.mark.parametrize(
@@ -35,3 +37,36 @@ def test_convierte_tiros(texto, esperado):
 def test_rechaza_tiros_con_otro_formato(texto):
     with pytest.raises(FormatoArchivoInvalidoError, match="convertidos/lanzados"):
         convertir_tiros(texto)
+
+
+def test_separa_el_titulo():
+    titulo = separar_titulo(TITULO)
+
+    assert (titulo.local, titulo.visitante) == ("CLUB A", "CLUB B")
+    assert (titulo.categoria, titulo.ciudad, titulo.competencia) == ("U13MX", "CORDOBA", "ASOCIACIÓN")
+    assert (titulo.temporada, titulo.organizador, titulo.anio) == ("2026", "CABB", "2025")
+
+
+def test_limpia_los_espacios_de_mas_del_titulo():
+    assert separar_titulo("  " + TITULO.replace(" vs ", "  vs   ").replace("U13MX", " U13MX ")) == separar_titulo(
+        TITULO
+    )
+
+
+@pytest.mark.parametrize(
+    "titulo",
+    [
+        "",
+        TITULO.replace("Estadísticas", "Jugadores"),
+        TITULO.removesuffix(" - 2025"),
+        TITULO + " - OTRO",
+        TITULO.replace("U13MX", " "),
+        TITULO.replace(" vs ", " "),
+        TITULO.replace("CLUB A vs", "vs"),
+        TITULO.replace("vs CLUB B", "vs"),
+        TITULO.replace("CLUB B", "CLUB B vs CLUB C"),
+    ],
+)
+def test_rechaza_un_titulo_con_otro_formato(titulo):
+    with pytest.raises(FormatoArchivoInvalidoError, match="título de la planilla"):
+        separar_titulo(titulo)
