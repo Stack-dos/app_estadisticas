@@ -119,13 +119,25 @@ class IdentificadorJugadores:
         Raises:
             DatoInvalidoError: Si algun nombre no tiene el formato `APELLIDOS, NOMBRES`.
         """
+        return self.identificar_personas((separar_nombre(n) for n in nombres), id_club)
+
+    def identificar_personas(self, personas: Iterable[tuple[str, str]], id_club: int) -> list[Identificacion]:
+        """
+        Igual que `identificar`, con el nombre y el apellido ya separados (como los trae la carga de partido).
+
+        Args:
+            personas (Iterable[tuple[str, str]]): Pares `(nombre, apellido)`.
+            id_club (int): Club en el que se busca.
+
+        Returns:
+            list[Identificacion]: Uno por persona, en el mismo orden.
+        """
         por_clave: dict[str, list[Jugador]] = defaultdict(list)
         for jugador in self.repo_jugador.listar_conocidos_del_club(id_club):
             por_clave[clave_nombre(jugador.nombre, jugador.apellido)].append(jugador)
 
         resultado: list[Identificacion] = []
-        for nombre_completo in nombres:
-            nombre, apellido = separar_nombre(nombre_completo)
+        for nombre, apellido in personas:
             candidatos = por_clave.get(clave_nombre(nombre, apellido), [])
             if not candidatos:
                 resultado.append(Nuevo(nombre, apellido))

@@ -39,6 +39,7 @@ from dominio.exceptions import (
     CuartosInconsistentesError,
     DatoInvalidoError,
     InscripcionNoEncontradaError,
+    JugadorAmbiguoError,
     JugadorNoEstaEnListaError,
     JugadorNoPerteneceAlClubError,
 )
@@ -188,6 +189,10 @@ def repo_jugador():
     """Plantel vigente: club 2 tiene a Lucas Gomez (6) y a José Pérez (7, todavia no en su lista); club 3 a nadie."""
     repo = MagicMock(spec=JugadorRepositorio)
     repo.buscar_por_club.side_effect = lambda id_club: {
+        2: [Jugador("Lucas", "Gomez", idJugador=6), Jugador("José", "Pérez", idJugador=7)],
+    }.get(id_club, [])
+    # Los que el club conoce (vinculo vigente o cerrado, o en alguna lista): con nombre se reconocen entre estos
+    repo.listar_conocidos_del_club.side_effect = lambda id_club: {
         2: [Jugador("Lucas", "Gomez", idJugador=6), Jugador("José", "Pérez", idJugador=7)],
     }.get(id_club, [])
     return repo
@@ -378,6 +383,31 @@ def test_rival_con_jugador_de_otro_club_por_id_se_rechaza(uc, repo_partido):
     with pytest.raises(JugadorNoPerteneceAlClubError, match="idJugador=1"):
         uc.ejecutar(_partido(), _box_propio(), rival)
     repo_partido.save_with_boxscore.assert_not_called()
+
+
+def test_rival_con_dos_homonimos_en_su_club_se_rechaza_sin_guardar(uc, repo_partido, repo_jugador):
+    # Dos chicos del rival se llaman igual: antes las estadisticas iban al ultimo, sin aviso (F06)
+    repo_jugador.listar_conocidos_del_club.side_effect = lambda id_club: [
+        Jugador("Tomás", "Inventado", idJugador=21),
+        Jugador("TOMAS", "INVENTADO", idJugador=22),
+    ]
+    fila = EstadisticaInputDTO(idJugador=None, nombre="Tomas", apellido="Inventado", puntos=2, t2c=1, t2l=1)
+
+    with pytest.raises(JugadorAmbiguoError, match="Hay 2 jugadores llamados Tomas Inventado"):
+        uc.ejecutar(_partido(), _box_propio(), BoxscoreDTO(idClub=2, estadisticas=[fila]))
+    repo_partido.save_with_boxscore.assert_not_called()
+
+
+def test_rival_reconoce_por_nombre_a_un_ex_jugador_del_club(uc, repo_partido, repo_jugador):
+    # Ya no tiene vinculo vigente (no esta en buscar_por_club), pero el club lo conoce: no se crea otro igual
+    repo_jugador.listar_conocidos_del_club.side_effect = lambda id_club: [Jugador("Eva", "Antigua", idJugador=30)]
+    fila = EstadisticaInputDTO(idJugador=None, nombre="Eva", apellido="Antigua", puntos=2, t2c=1, t2l=1)
+
+    uc.ejecutar(_partido(), _box_propio(), BoxscoreDTO(idClub=2, estadisticas=[fila]))
+
+    _, kwargs = repo_partido.save_with_boxscore.call_args
+    assert kwargs["alta_rival"].nuevos == []
+    assert kwargs["alta_rival"].habilitar == [30]
 
 
 def test_rival_con_el_mismo_jugador_nuevo_dos_veces_se_rechaza(uc):
