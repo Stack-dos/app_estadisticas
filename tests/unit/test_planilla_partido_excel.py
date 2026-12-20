@@ -3,12 +3,12 @@
 from pathlib import Path
 
 import pytest
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
 
 from aplicacion.dtos.ingest_dto import FilaPlanillaDTO
 from dominio.exceptions import FormatoArchivoInvalidoError
 from infraestructura.ingest.planilla_partido import ENCABEZADOS, GRUPOS
-from infraestructura.ingest.planilla_partido_excel import filas_con_texto, leer_equipo
+from infraestructura.ingest.planilla_partido_excel import filas_con_texto, leer_equipo, leer_planilla_excel
 
 FIXTURE = Path(__file__).parents[1] / "integration" / "fixtures" / "planilla_partido_anonima.xlsx"
 
@@ -41,8 +41,8 @@ def _fila(nombre: str) -> tuple:
     return ("4", nombre, *VALORES)
 
 
-def _bloque(*filas: tuple) -> list[tuple]:
-    return [("CLUB A",), GRUPOS, ENCABEZADOS, *filas]
+def _bloque(*filas: tuple, club: str = "CLUB A") -> list[tuple]:
+    return [(club,), GRUPOS, ENCABEZADOS, *filas]
 
 
 def test_lee_los_dos_equipos_del_fixture():
@@ -107,3 +107,64 @@ def test_encuentra_el_bloque_corrido_de_fila_y_columna():
 def test_dice_que_le_falta_al_bloque(filas, mensaje):
     with pytest.raises(FormatoArchivoInvalidoError, match=mensaje):
         leer_equipo(filas_con_texto(filas))
+
+
+TITULO = ("Estadísticas - CLUB A vs CLUB B - U13MX - CORDOBA - ASOCIACIÓN - 2026 - CABB - 2026",)
+EQUIPO_A = _bloque(_fila("PEREZ, JUAN"), _fila("TOTALES"))
+EQUIPO_B = _bloque(_fila("GOMEZ, ANA"), _fila("TOTALES"), club="CLUB B")
+
+
+def _guardar_hoja(ruta: Path, filas: list[tuple]) -> Path:
+    libro = Workbook()
+    for fila in filas:
+        libro.active.append(fila)
+    libro.save(ruta)
+    return ruta
+
+
+def test_lee_la_planilla_completa_del_fixture():
+    planilla = leer_planilla_excel(FIXTURE)
+
+    assert (planilla.local.club, planilla.visitante.club) == ("CLUB LOS AROMOS", "DEPORTIVO LA RIBERA")
+    assert (planilla.categoria, planilla.ciudad, planilla.competencia) == ("U13MX", "CORDOBA", "ASOCIACIÓN")
+    assert (planilla.temporada, planilla.organizador, planilla.anio) == ("2026", "CABB", "2026")
+    assert sum(jugador.puntos for jugador in planilla.local.jugadores) == planilla.local.totales.puntos == 35
+    assert sum(jugador.puntos for jugador in planilla.visitante.jugadores) == planilla.visitante.totales.puntos == 58
+
+
+def test_el_local_lo_dice_el_titulo_y_no_el_orden_de_los_bloques(tmp_path):
+    planilla = leer_planilla_excel(_guardar_hoja(tmp_path / "invertida.xlsx", [TITULO, *EQUIPO_B, (None,), *EQUIPO_A]))
+
+    assert (planilla.local.club, planilla.local.jugadores[0].nombre) == ("CLUB A", "PEREZ, JUAN")
+    assert (planilla.visitante.club, planilla.visitante.jugadores[0].nombre) == ("CLUB B", "GOMEZ, ANA")
+
+
+@pytest.mark.parametrize(
+    ("filas", "mensaje"),
+    [
+        ([*EQUIPO_A, *EQUIPO_B], "No se encontró el título"),
+        ([TITULO, *EQUIPO_A], "fila de grupos"),
+        ([TITULO, *EQUIPO_A, *_bloque(_fila("TOTALES"), club="CLUB C")], "'CLUB A' y 'CLUB C'.*no son los del título"),
+        ([(TITULO[0].replace("CLUB B", "CLUB A"),), *EQUIPO_A, *EQUIPO_A], "no son los del título"),
+    ],
+)
+def test_rechaza_una_planilla_incompleta_o_que_no_coincide_con_su_titulo(tmp_path, filas, mensaje):
+    with pytest.raises(FormatoArchivoInvalidoError, match=mensaje):
+        leer_planilla_excel(_guardar_hoja(tmp_path / "mala.xlsx", filas))
+
+
+def test_rechaza_un_archivo_que_no_es_excel(tmp_path):
+    ruta = tmp_path / "planilla.xlsx"
+    ruta.write_text("no soy un Excel")
+
+    with pytest.raises(FormatoArchivoInvalidoError, match="No se pudo abrir"):
+        leer_planilla_excel(ruta)
+
+
+def test_cierra_el_archivo_aunque_falle(tmp_path):
+    ruta = _guardar_hoja(tmp_path / "mala.xlsx", [TITULO])
+
+    with pytest.raises(FormatoArchivoInvalidoError):
+        leer_planilla_excel(ruta)
+
+    ruta.unlink()  # en Windows falla si quedo abierto

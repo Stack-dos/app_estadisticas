@@ -7,13 +7,14 @@ import re
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from aplicacion.dtos.ingest_dto import FilaPlanillaDTO
+from aplicacion.dtos.ingest_dto import EquipoPlanillaDTO, FilaPlanillaDTO, PlanillaPartidoDTO
 from dominio.exceptions import FormatoArchivoInvalidoError
 from infraestructura.ingest.listado_jugadores import PARTES_TITULO, SEPARADOR_TITULO, limpiar
 
 INICIO_TITULO = "Estadísticas"
 SEPARADOR_CLUBES = " vs "
 FORMATO_TITULO = "Estadísticas - LOCAL vs VISITANTE - CATEGORÍA - CIUDAD - COMPETENCIA - TEMPORADA - ORGANIZADOR - AÑO"
+ERROR_SIN_TITULO = f"No se encontró el título de la planilla (debe empezar con '{INICIO_TITULO}')."
 
 # Las dos filas que encabezan el bloque de cada equipo. Se exigen completas y en orden porque `A/I` se repite
 # (2P, 3P y TL) y `TC` es tiro de campo en los grupos y tapon convertido en los encabezados.
@@ -162,3 +163,30 @@ def armar_fila(celdas: Sequence[str]) -> FilaPlanillaDTO:
         )
     except FormatoArchivoInvalidoError as e:
         raise FormatoArchivoInvalidoError(f"Fila de '{nombre}': {e}") from e
+
+
+def armar_planilla(titulo: str, equipos: Sequence[EquipoPlanillaDTO]) -> PlanillaPartidoDTO:
+    """
+    Junta el titulo con los dos equipos. El titulo dice cual es el local: no importa el orden de los bloques.
+
+    Raises:
+        FormatoArchivoInvalidoError: Si el titulo no tiene el formato o si los equipos no son los que nombra.
+    """
+    datos = separar_titulo(titulo)
+    por_club = {equipo.club: equipo for equipo in equipos}
+    # El largo descarta un club contra si mismo: los dos bloques quedarian en la misma clave
+    if len(por_club) != 2 or set(por_club) != {datos.local, datos.visitante}:
+        leidos = "' y '".join(equipo.club for equipo in equipos)
+        raise FormatoArchivoInvalidoError(
+            f"Los equipos de la planilla ('{leidos}') no son los del título ('{datos.local}' y '{datos.visitante}')."
+        )
+    return PlanillaPartidoDTO(
+        local=por_club[datos.local],
+        visitante=por_club[datos.visitante],
+        categoria=datos.categoria,
+        ciudad=datos.ciudad,
+        competencia=datos.competencia,
+        temporada=datos.temporada,
+        organizador=datos.organizador,
+        anio=datos.anio,
+    )

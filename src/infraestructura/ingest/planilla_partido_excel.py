@@ -5,14 +5,39 @@ significa cada celda lo resuelve `armar_fila`, que se comparte con el lector del
 """
 
 from collections.abc import Iterable, Iterator
+from pathlib import Path
 from typing import Any
 
-from aplicacion.dtos.ingest_dto import EquipoPlanillaDTO, FilaPlanillaDTO
+from aplicacion.dtos.ingest_dto import EquipoPlanillaDTO, FilaPlanillaDTO, PlanillaPartidoDTO
 from dominio.exceptions import FormatoArchivoInvalidoError
+from infraestructura.ingest.excel import filas_de_excel
 from infraestructura.ingest.listado_jugadores import limpiar
-from infraestructura.ingest.planilla_partido import ENCABEZADOS, GRUPOS, NOMBRE_TOTALES, armar_fila
+from infraestructura.ingest.planilla_partido import (
+    ENCABEZADOS,
+    ERROR_SIN_TITULO,
+    GRUPOS,
+    INICIO_TITULO,
+    NOMBRE_TOTALES,
+    armar_fila,
+    armar_planilla,
+)
 
 Fila = list[str]
+
+
+def leer_planilla_excel(ruta: Path) -> PlanillaPartidoDTO:
+    """
+    Lee la planilla de un partido de un .xlsx de Gesdeportiva.
+
+    Raises:
+        FormatoArchivoInvalidoError: Si el archivo no se puede abrir como Excel, si le falta el titulo o el
+            bloque de un equipo, o si un valor no tiene el formato esperado. El mensaje dice que fallo.
+    """
+    with filas_de_excel(ruta) as hoja:
+        # Un solo iterador que se va consumiendo: el titulo, el primer equipo y el segundo
+        filas = filas_con_texto(hoja)
+        titulo = _buscar_titulo(filas)
+        return armar_planilla(titulo, [leer_equipo(filas), leer_equipo(filas)])
 
 
 def filas_con_texto(filas: Iterable[tuple[Any, ...]]) -> Iterator[Fila]:
@@ -43,6 +68,15 @@ def leer_equipo(filas: Iterator[Fila]) -> EquipoPlanillaDTO:
             return EquipoPlanillaDTO(club=club, jugadores=tuple(jugadores), totales=datos)
         jugadores.append(datos)
     raise FormatoArchivoInvalidoError(f"No se encontró la fila '{NOMBRE_TOTALES}' de '{club}'.")
+
+
+def _buscar_titulo(filas: Iterator[Fila]) -> str:
+    """Avanza hasta la primera celda que empieza con `Estadísticas` y devuelve su texto."""
+    for fila in filas:
+        for texto in fila:
+            if texto.startswith(INICIO_TITULO):
+                return texto
+    raise FormatoArchivoInvalidoError(ERROR_SIN_TITULO)
 
 
 def _buscar_club(filas: Iterator[Fila]) -> str:

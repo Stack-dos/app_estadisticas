@@ -5,15 +5,13 @@ A6 y el encabezado en la fila 10, pero nada garantiza que siempre sea asi. Lo qu
 nombres lo resuelve `armar_listado`, que comparte con el lector del PDF (US-210).
 """
 
-import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from openpyxl import load_workbook  # type: ignore[import-untyped]
-
 from aplicacion.dtos.ingest_dto import ListadoJugadoresDTO
 from dominio.exceptions import FormatoArchivoInvalidoError
+from infraestructura.ingest.excel import filas_de_excel
 from infraestructura.ingest.listado_jugadores import (
     ENCABEZADO_NOMBRES,
     ERROR_SIN_ENCABEZADO,
@@ -39,22 +37,13 @@ def leer_listado_excel(ruta: Path) -> ListadoJugadoresDTO:
         FormatoArchivoInvalidoError: Si el archivo no se puede abrir como Excel o le falta el titulo o el
             encabezado `Apellidos y Nombre`.
     """
-    try:
-        libro = load_workbook(ruta, read_only=True, data_only=True)
-    except (zipfile.BadZipFile, KeyError) as e:
-        # BadZipFile: no es un zip. KeyError: es un zip, pero no tiene las partes de un .xlsx.
-        raise FormatoArchivoInvalidoError(f"No se pudo abrir '{ruta.name}' como un archivo de Excel.") from e
-    try:
+    with filas_de_excel(ruta) as filas:
         # Un solo iterador que se va consumiendo: primero el titulo, despues el encabezado, y lo que queda son
         # los jugadores. Asi el encabezado solo cuenta si esta debajo del titulo.
-        filas: Iterator[Fila] = libro.active.iter_rows(values_only=True)
         titulo = _buscar_titulo(filas)
         columna = _buscar_columna_nombres(filas)
         nombres = (fila[columna] for fila in filas if isinstance(fila[columna], str))
         return armar_listado(titulo, nombres)
-    finally:
-        # En modo read_only openpyxl deja el archivo abierto hasta cerrarlo (en Windows queda bloqueado)
-        libro.close()
 
 
 def _buscar_titulo(filas: Iterator[Fila]) -> str:
