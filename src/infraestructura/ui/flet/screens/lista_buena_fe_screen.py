@@ -108,16 +108,6 @@ def _resumen_resultado_importacion(resultado: ResultadoImportacionListaDTO) -> s
     return f"Importación completada para {resultado.nombre_club}: {', '.join(detalles)}."
 
 
-def _registrar_selector_archivo(page: ft.Page, selector: ft.FilePicker) -> None:
-    """Registra el `FilePicker` en `page.services`, reemplazando el anterior de esta vista si existe."""
-    servicios = getattr(page, "services", None)
-    if isinstance(servicios, list):
-        servicios[:] = [s for s in servicios if getattr(s, "key", None) != SELECTOR_ARCHIVO_CLAVE]
-        servicios.append(selector)
-    elif servicios is not None:
-        servicios.append(selector)
-
-
 def fila_jugador_lista(jugador: JugadorDTO) -> tuple[str, str]:
     """Convierte un jugador de la lista de buena fe en las columnas de texto de la tabla."""
     anio = str(jugador.anioNacimiento) if jugador.anioNacimiento is not None else "—"
@@ -166,7 +156,6 @@ def crear_lista_buena_fe_view(
         raise RuntimeError("La pantalla de listas de buena fe requiere un club activo")
 
     file_picker = selector_archivo if selector_archivo is not None else ft.FilePicker(key=SELECTOR_ARCHIVO_CLAVE)
-    _registrar_selector_archivo(page, file_picker)
 
     dd_inscripcion = ft.Dropdown(label="Inscripción", options=[])
     casillas_plantel = ft.Column(key=CASILLAS_PLANTEL, spacing=0)
@@ -671,4 +660,9 @@ def crear_lista_buena_fe_view(
         subtitulo=f"Club activo: {club.nombre}",
         lateral=lateral,
     )
-    return crear_vista_interna(page, sesion, "/listas", contenido)
+    vista = crear_vista_interna(page, sesion, "/listas", contenido)
+    # En Flet 1.1.3 FilePicker se auto-registra en el ServiceRegistry de la pagina al instanciarse;
+    # adjuntarlo a `vista.services` (y no a `page.services`) evita tocar `page.views[0]` durante el render
+    # y mantiene su referencia fuerte atada al ciclo de vida de esta vista.
+    vista.services.append(file_picker)
+    return vista

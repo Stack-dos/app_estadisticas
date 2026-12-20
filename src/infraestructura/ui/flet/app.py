@@ -486,9 +486,10 @@ def _main(page: ft.Page, deps: Dependencias, aviso_version: Callable[[ft.Page], 
             # La pantalla siempre coincide con page.route: se cambia la ruta y Flet vuelve a llamar a este handler.
             page.navigate(destino)
             return
-        page.views.clear()
         base, id_ruta = separar_ruta(destino)
-        page.views.append(rutas_con_id[base](id_ruta) if id_ruta is not None else rutas[destino]())
+        nueva_vista = rutas_con_id[base](id_ruta) if id_ruta is not None else rutas[destino]()
+        page.views.clear()
+        page.views.append(nueva_vista)
         page.update()
 
     page.on_route_change = al_cambiar_ruta

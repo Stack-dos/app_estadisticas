@@ -284,6 +284,30 @@ def _archivo_elegido(ruta: Path) -> list[ft.FilePickerFile]:
     return [ft.FilePickerFile(id=1, name=ruta.name, size=100, path=str(ruta))]
 
 
+def test_construir_vista_no_accede_a_page_services_con_views_vacio(mocks, sesion):
+    """Regresion Flet 1.1.3: `page.services` lanza `views list is empty.` si se lee antes de agregar la vista."""
+    page_realista = MagicMock(spec=ft.Page)
+    type(page_realista).services = property(lambda _self: (_ for _ in ()).throw(RuntimeError("views list is empty.")))
+
+    vista = crear_lista_buena_fe_view(
+        page_realista,
+        mocks["listar_ins"],
+        mocks["listar_comp"],
+        mocks["listar_cat"],
+        mocks["listar_lista"],
+        mocks["listar_jugadores"],
+        mocks["agregar"],
+        mocks["quitar"],
+        mocks["vaciar"],
+        mocks["eliminar_ins"],
+        mocks["importar"],
+        sesion,
+        selector_archivo=mocks["selector"],
+    )
+
+    assert mocks["selector"] in vista.services
+
+
 def test_boton_importar_usa_extensiones_dinamicas_de_leer_listado(armar, mocks, monkeypatch):
     """AC1: el FilePicker arma su filtro desde LECTORES_LISTADO sin hardcodear extensiones."""
     monkeypatch.setitem(lectores.LECTORES_LISTADO, ".csv", lambda _r: None)
