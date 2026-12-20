@@ -77,6 +77,7 @@ from infraestructura.repositorios.sqlite_partido_repositorio import SqlitePartid
 from infraestructura.repositorios.sqlite_usuario_repositorio import SqliteUsuarioRepositorio
 from infraestructura.security.password_hasher import Pbkdf2PasswordHasher
 from infraestructura.ui.flet.components.aviso_version import buscar_version_en_segundo_plano
+from infraestructura.ui.flet.errores import registrar_error
 from infraestructura.ui.flet.estilo import aplicar_tema
 from infraestructura.ui.flet.screens.carga_partido_screen import crear_carga_partido_view
 from infraestructura.ui.flet.screens.categorias_screen import crear_categorias_view
@@ -332,6 +333,34 @@ def armar_aviso_version(ruta_estado: Path) -> Callable[[ft.Page], None] | None:
     return lambda page: buscar_version_en_segundo_plano(page, buscar_uc, omitir_uc)
 
 
+def crear_vista_error(ruta: str, mensaje: str, al_volver: Callable[[], None]) -> ft.View:
+    """
+    Pantalla que reemplaza a la que no se pudo armar: el mensaje y un boton para volver a Inicio.
+
+    Args:
+        ruta (str): Ruta que fallo; la vista la conserva para que la pantalla coincida con `page.route`.
+        mensaje (str): Lo que ve el usuario (el de `registrar_error`).
+        al_volver (Callable[[], None]): Lo que hace el boton "Volver a Inicio".
+
+    Returns:
+        ft.View: La vista de error.
+    """
+    return ft.View(
+        route=ruta,
+        padding=24,
+        controls=[
+            ft.Column(
+                controls=[
+                    ft.Text("No se pudo abrir esta pantalla", size=20, weight=ft.FontWeight.BOLD),
+                    ft.Text(mensaje, selectable=True),
+                    ft.FilledButton("Volver a Inicio", icon=ft.Icons.HOME, on_click=lambda: al_volver()),
+                ],
+                spacing=12,
+            )
+        ],
+    )
+
+
 def _main(page: ft.Page, deps: Dependencias, aviso_version: Callable[[ft.Page], None] | None = None) -> None:
     """
     Arma la ventana. No se llama a mano: la llama Flet una vez, cuando la ventana está lista.
@@ -487,10 +516,22 @@ def _main(page: ft.Page, deps: Dependencias, aviso_version: Callable[[ft.Page], 
             page.navigate(destino)
             return
         base, id_ruta = separar_ruta(destino)
-        nueva_vista = rutas_con_id[base](id_ruta) if id_ruta is not None else rutas[destino]()
+        try:
+            nueva_vista = rutas_con_id[base](id_ruta) if id_ruta is not None else rutas[destino]()
+        except Exception as e:
+            # Frontera de errores de la navegacion: las pantallas llaman a casos de uso mientras se arman,
+            # fuera de `ejecutar_mostrando_errores`. Sin esto Flet muestra el traceback y cierra la sesion.
+            nueva_vista = crear_vista_error(destino, registrar_error(e), _volver_a_inicio)
         page.views.clear()
         page.views.append(nueva_vista)
         page.update()
+
+    def _volver_a_inicio() -> None:
+        # Si fallo el propio Inicio, navegar a la misma ruta puede no disparar on_route_change: se redibuja a mano
+        if page.route == RUTA_INICIO:
+            al_cambiar_ruta()
+        else:
+            page.navigate(RUTA_INICIO)
 
     page.on_route_change = al_cambiar_ruta
     al_cambiar_ruta()  # dibuja la primera pantalla (al arrancar, page.route es "/")
