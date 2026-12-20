@@ -511,7 +511,7 @@ Centraliza las reglas obligatorias del dominio para que desarrollo y testing sea
 - **Editar y eliminar (US-114):** editar un partido lo reemplaza entero conservando su id (mismos
   datos, boxscore, cuartos y totales, todo en una transacción). Eliminarlo borra sus filas; lo que se
   dio de alta del rival (inscripción, lista, jugadores) se conserva.
-- **Clubes rivales (US-114):** un club sin usuario se puede renombrar; se puede eliminar solo si no
+- **Clubes rivales (US-114):** en «Mis clubes» van en un desplegable que arranca cerrado. Un club sin usuario se puede renombrar; se puede eliminar solo si no
   tiene partidos. Los clubes propios no se tocan desde ahí.
 - **Totales de un equipo (US-113):** convertidos ≤ lanzados y todo ≥ 0. Si se cargan tiros, los
   puntos tienen que dar `2×T2C + 3×T3C + T1C`; si no se carga ningún tiro, alcanza con los puntos
