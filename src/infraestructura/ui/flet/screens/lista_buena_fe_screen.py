@@ -41,7 +41,7 @@ from infraestructura.ui.flet.components.pagina import crear_pagina, crear_vista_
 from infraestructura.ui.flet.components.subnav_torneos import crear_subnav_torneos
 from infraestructura.ui.flet.components.tabla_datos import crear_tabla_datos
 from infraestructura.ui.flet.errores import crear_etiqueta_error, ejecutar_mostrando_errores
-from infraestructura.ui.flet.estilo import ESPACIO, ESPACIO_CHICO, RADIO
+from infraestructura.ui.flet.estilo import ANCHO_FORMULARIO, ESPACIO, ESPACIO_CHICO, RADIO
 
 TABLA_LISTA_BUENA_FE = "tabla_lista_buena_fe"
 CASILLAS_PLANTEL = "casillas_plantel_disponible"
@@ -157,7 +157,7 @@ def crear_lista_buena_fe_view(
 
     file_picker = selector_archivo if selector_archivo is not None else ft.FilePicker(key=SELECTOR_ARCHIVO_CLAVE)
 
-    dd_inscripcion = ft.Dropdown(label="Inscripción", options=[])
+    dd_inscripcion = ft.Dropdown(label="Inscripción", options=[], width=ANCHO_FORMULARIO)
     casillas_plantel = ft.Column(key=CASILLAS_PLANTEL, spacing=0)
     casilla_todos = ft.Checkbox(label="Seleccionar todos")
     boton_agregar = ft.FilledButton("Agregar seleccionados", icon=ft.Icons.PLAYLIST_ADD)
@@ -182,9 +182,9 @@ def crear_lista_buena_fe_view(
         padding=ESPACIO,
         visible=False,
     )
-    dd_imp_competencia = ft.Dropdown(label="Competencia destino", options=[])
-    dd_imp_categoria = ft.Dropdown(label="Categoría destino", options=[])
-    dd_imp_club = ft.Dropdown(label="Club destino", options=[])
+    dd_imp_competencia = ft.Dropdown(label="Competencia destino", options=[], expand=True)
+    dd_imp_categoria = ft.Dropdown(label="Categoría destino", options=[], expand=True)
+    dd_imp_club = ft.Dropdown(label="Club destino", options=[], expand=True)
     selectores_ambiguos: dict[int, ft.Dropdown] = {}
     listado_pendiente: list[ListadoJugadoresDTO] = []
     nombre_archivo_pendiente: list[str] = []
@@ -403,6 +403,7 @@ def crear_lista_buena_fe_view(
                     key=f"ambiguo_{amb.indice}",
                     label=f"Resolver: {amb.nombre_original}",
                     options=opciones,
+                    expand=True,
                 )
                 selectores_ambiguos[amb.indice] = dd_amb
                 controles_ambiguos.append(dd_amb)
@@ -645,7 +646,8 @@ def crear_lista_buena_fe_view(
             crear_subnav_torneos(page, "/listas"),
             ft.Row(
                 [dd_inscripcion, boton_importar],
-                spacing=ESPACIO_CHICO,
+                spacing=ESPACIO,
+                run_spacing=ESPACIO_CHICO,
                 wrap=True,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
