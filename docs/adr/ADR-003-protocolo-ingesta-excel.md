@@ -40,7 +40,7 @@ contenido:
    - **Todas las celdas son texto**, incluso los números. Los minutos vienen como `mm:ss`, los
      tiros como `convertidos/lanzados` en una celda (`1/8`), y los promedios del listado con coma
      decimal (`21,2`).
-   - Hay nombres con espacios al final (`JUNCOS, FRANCISCO JOAQUÍN `).
+   - Hay nombres con espacios al final (`NAVARRO, AGUSTÍN `).
    - Los dos archivos nombran distinto la misma categoría (`U13MX` en la planilla, `INFANTILES
      MIXTO` en el listado) y al organizador (`CABB` y `FEDERACION DE BASQUETBOL DE LA PROVINCIA
      DE CORDOBA`).
