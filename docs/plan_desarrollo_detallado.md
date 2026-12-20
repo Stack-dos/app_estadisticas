@@ -1895,7 +1895,8 @@ los que usa.
 #### US-201 — Lectura de la Planilla de Partido en Excel
 
 - **Esfuerzo:** M (3-5 días) · **Prioridad:** Alta · **Depende de:** US-206
-  (`FormatoArchivoInvalidoError` y el patrón de lector por extensión) · **Toca la base:** no
+  (`FormatoArchivoInvalidoError` y el patrón de lector por extensión) · **Toca la base:** no ·
+  **Estado:** 🔧 Implementada en `feature/lectura-planilla-excel`, falta mergear el PR (#120)
 - **Objetivo:** convertir la planilla de estadísticas de partido que exporta Gesdeportiva en Excel
   en un `PlanillaPartidoDTO` con el título y las filas de los dos equipos ya tipadas.
 - **Entrega:** `PlanillaPartidoDTO` y `leer_planilla(ruta)`. Los usan la US-214, la US-215, la
@@ -1907,11 +1908,26 @@ los que usa.
     con su club, sus jugadores y su fila `TOTALES`.
   - **AC3 — Valores:** `mm:ss` → minutos con decimales, `A/I` → convertidos y lanzados, según el
     mapeo de arriba. Las columnas `%`, `Tot.`, `Num.`, `VAL` y `+/-` se ignoran.
+- **Cómo quedó:**
+  - Los DTOs son inmutables: `PlanillaPartidoDTO` tiene los datos del título y dos
+    `EquipoPlanillaDTO` (`local` y `visitante`), cada uno con su club, sus `jugadores` y sus
+    `totales`. Un jugador y `TOTALES` usan el mismo `FilaPlanillaDTO`.
+  - `planilla_partido.py` tiene lo común a los dos formatos, para que la US-214 lo reuse:
+    `separar_titulo`, `armar_fila`, `armar_planilla` y los conversores. `planilla_partido_excel.py`
+    solo sabe dónde está cada cosa en la hoja.
+  - Un bloque empieza en la fila de grupos (`TC 2P`, `TC 3P`…); el club es la fila anterior. Los
+    encabezados se exigen completos y en orden, porque `A/I` y `TC` se repiten.
+  - El local lo decide el título, no el orden de los bloques. Si los clubes no son los del título,
+    se rechaza.
+  - Los minutos van sin redondear. Un valor ilegible da error y dice de qué jugador es.
+  - `excel.py` (`filas_de_excel`) abre y cierra el `.xlsx`; la US-206 también la usa.
 - **Testing Mínimo:** _unitarias_ contra el fixture: `mm:ss`, `A/I`, espacios de más, bloques en
   filas distintas, encabezado faltante.
 - **Archivos:** `src/infraestructura/ingest/planilla_partido_excel.py`,
   `src/infraestructura/ingest/lectores.py` (+ `leer_planilla`), `src/aplicacion/dtos/ingest_dto.py`
-  (+ `PlanillaPartidoDTO`), `tests/unit/test_planilla_partido_excel.py`,
+  (+ `PlanillaPartidoDTO`), `src/infraestructura/ingest/planilla_partido.py`,
+  `src/infraestructura/ingest/excel.py`, `tests/unit/test_planilla_partido.py`,
+  `tests/unit/test_planilla_partido_excel.py`,
   `tests/integration/fixtures/planilla_partido_anonima.xlsx`.
 
 #### US-214 — Lectura de la Planilla de Partido en PDF
@@ -1942,6 +1958,9 @@ los que usa.
   - **AC1:** para cada equipo, la suma de las filas de jugadores se compara con la fila `TOTALES`
     en cada columna, y cada diferencia dice equipo, columna, suma y total.
   - **AC2:** los puntos de `TOTALES` son el resultado final del partido.
+- **A tener en cuenta (visto en la US-201):** en la planilla real los minutos de los jugadores suman
+  199:55 y `TOTALES` dice 200:00, en los dos equipos. Los minutos necesitan una tolerancia que
+  admita al menos esos 5 segundos; los tiros coinciden exactos.
 - **Testing Mínimo:** _unitarias_: planilla que coincide, una con una columna distinta en un
   equipo, y otra con diferencias en los dos.
 - **Archivos:** `src/aplicacion/servicios/validar_totales.py`, `tests/unit/test_validar_totales.py`.
