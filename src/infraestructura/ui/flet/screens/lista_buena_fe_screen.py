@@ -5,8 +5,8 @@ una casilla por jugador y "Seleccionar todos"; "Agregar seleccionados" agrega lo
 no entraron y por que (no es todo o nada).
 
 US-213: boton "Importar desde archivo" con `FilePicker` (acepta las extensiones de `LECTORES_LISTADO`),
-vista previa integrada sin efectos (nuevos, existentes, ambiguos y ausentes), resolucion de ambiguos y
-confirmacion o descarte.
+vista previa sin efectos, resolucion de ambiguos y confirmacion o descarte. Mientras se importa, la vista previa
+(`components/vista_previa_lista.py`) ocupa toda la pantalla en lugar de las listas.
 """
 
 from pathlib import Path
@@ -26,7 +26,6 @@ from aplicacion.casos_uso.vaciar_lista_buena_fe import VaciarListaBuenaFeUseCase
 from aplicacion.dtos.categoria_dto import CategoriaDTO
 from aplicacion.dtos.competencia_dto import CompetenciaDTO, InscripcionDTO
 from aplicacion.dtos.ingest_dto import (
-    CandidatoAmbiguoDTO,
     ListadoJugadoresDTO,
     PreviewImportacionListaDTO,
     ResultadoImportacionListaDTO,
@@ -40,17 +39,19 @@ from infraestructura.ui.flet.components.confirmacion import pedir_confirmacion
 from infraestructura.ui.flet.components.pagina import crear_pagina, crear_vista_interna
 from infraestructura.ui.flet.components.subnav_torneos import crear_subnav_torneos
 from infraestructura.ui.flet.components.tabla_datos import crear_tabla_datos
+from infraestructura.ui.flet.components.vista_previa_lista import (
+    crear_vista_previa_lista,
+    diferencias_destino,
+    etiqueta_jugador,
+)
 from infraestructura.ui.flet.errores import crear_etiqueta_error, ejecutar_mostrando_errores
-from infraestructura.ui.flet.estilo import ANCHO_FORMULARIO, ESPACIO, ESPACIO_CHICO, RADIO
+from infraestructura.ui.flet.estilo import ANCHO_FORMULARIO, ESPACIO, ESPACIO_CHICO
 
 TABLA_LISTA_BUENA_FE = "tabla_lista_buena_fe"
 CASILLAS_PLANTEL = "casillas_plantel_disponible"
 PANEL_IMPORTACION = "panel_importacion_lista"
 SELECTOR_ARCHIVO_CLAVE = "file_picker_lista_buena_fe"
 TEXTO_BOTON_IMPORTAR = "Importar desde archivo"
-TEXTO_BOTON_CONFIRMAR_IMPORTACION = "Confirmar importación"
-TEXTO_BOTON_DESCARTAR_IMPORTACION = "Descartar"
-OPCION_OTRO_JUGADOR = "__otro__"
 OPCION_CLUB_ARCHIVO = "__archivo__"
 COLUMNAS_LISTA = ("Jugador", "Año nac.", "Acción")
 SIN_INSCRIPCIONES = "El club activo todavía no tiene inscripciones. Inscribilo primero en Inscripciones."
@@ -75,21 +76,6 @@ def etiqueta_inscripcion(
     nombre_comp = f"{comp.nombre} ({comp.anio})" if comp is not None else f"Competencia #{inscripcion.idCompetencia}"
     nombre_cat = cat.nombre if cat is not None else f"Categoría #{inscripcion.idCategoria}"
     return f"{nombre_comp} — {nombre_cat}"
-
-
-def _etiqueta_jugador(jugador: JugadorDTO) -> str:
-    if jugador.anioNacimiento is None:
-        return jugador.nombre_completo
-    return f"{jugador.nombre_completo} ({jugador.anioNacimiento})"
-
-
-def _etiqueta_candidato(candidato: CandidatoAmbiguoDTO) -> str:
-    """Describe un candidato ambiguo con los datos necesarios para distinguirlo de sus homonimos."""
-    partes = [_etiqueta_jugador(candidato.jugador)]
-    partes.append("plantel actual" if candidato.tiene_vinculo_vigente else "desvinculado")
-    if candidato.ya_en_lista:
-        partes.append("ya en lista")
-    return " · ".join(partes)
 
 
 def _resumen_resultado_importacion(resultado: ResultadoImportacionListaDTO) -> str:
@@ -175,18 +161,10 @@ def crear_lista_buena_fe_view(
     error_importacion = crear_etiqueta_error()
     error_confirmar_importacion = crear_etiqueta_error()
     resultado_importacion = ft.Text(value="", color=ft.Colors.PRIMARY, visible=False)
-    panel_importacion = ft.Container(
-        key=PANEL_IMPORTACION,
-        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-        border_radius=RADIO,
-        padding=ESPACIO,
-        visible=False,
-    )
+    panel_importacion = ft.Container(key=PANEL_IMPORTACION, visible=False)
     dd_imp_competencia = ft.Dropdown(label="Competencia destino", options=[], expand=True)
     dd_imp_categoria = ft.Dropdown(label="Categoría destino", options=[], expand=True)
     dd_imp_club = ft.Dropdown(label="Club destino", options=[], expand=True)
-    selectores_ambiguos: dict[int, ft.Dropdown] = {}
-    casillas_repetidos: dict[int, ft.Checkbox] = {}  # indice del repetido -> "es otro jugador" (F07)
     listado_pendiente: list[ListadoJugadoresDTO] = []
     nombre_archivo_pendiente: list[str] = []
 
@@ -271,7 +249,7 @@ def crear_lista_buena_fe_view(
         boton_agregar.disabled = not disponibles
         if disponibles:
             casillas_plantel.controls = [
-                ft.Checkbox(label=_etiqueta_jugador(j), data=j.id, on_change=lambda: _actualizar_boton())
+                ft.Checkbox(label=etiqueta_jugador(j), data=j.id, on_change=lambda: _actualizar_boton())
                 for j in disponibles
             ]
         else:
@@ -334,11 +312,10 @@ def crear_lista_buena_fe_view(
     def _limpiar_panel_importacion() -> None:
         listado_pendiente.clear()
         nombre_archivo_pendiente.clear()
-        selectores_ambiguos.clear()
-        casillas_repetidos.clear()
         error_confirmar_importacion.value = ""
         panel_importacion.content = None
         panel_importacion.visible = False
+        pagina_listas.visible = True
 
     def _id_club_destino() -> int | None:
         if dd_imp_club.value is None or dd_imp_club.value == OPCION_CLUB_ARCHIVO:
@@ -346,149 +323,30 @@ def crear_lista_buena_fe_view(
         return int(dd_imp_club.value)
 
     def _dibujar_panel_importacion(vista_previa: PreviewImportacionListaDTO) -> None:
-        """Renderiza la vista previa de importacion con los selectores de destino y ambiguos (AC2)."""
-        selectores_ambiguos.clear()
-        casillas_repetidos.clear()
-        error_confirmar_importacion.value = ""
+        """Muestra la vista previa en lugar de las listas (AC2)."""
         listado = listado_pendiente[0]
-        archivo = nombre_archivo_pendiente[0]
-
-        controles_panel: list[ft.Control] = [
-            ft.Text(f"Vista previa de importación · {archivo}", weight=ft.FontWeight.W_600),
-            ft.Text(
-                f"Archivo CAB: {listado.club} · {listado.categoria} · {listado.competencia} ({listado.anio})",
-                color=ft.Colors.ON_SURFACE_VARIANT,
-            ),
-            ft.ResponsiveRow(
-                spacing=ESPACIO_CHICO,
-                run_spacing=ESPACIO_CHICO,
-                controls=[
-                    ft.Container(dd_imp_competencia, col={"sm": 12, "md": 4}),
-                    ft.Container(dd_imp_categoria, col={"sm": 12, "md": 4}),
-                    ft.Container(dd_imp_club, col={"sm": 12, "md": 4}),
-                ],
-            ),
-        ]
-
-        avisos: list[str] = []
-        if vista_previa.creara_club:
-            avisos.append(f"• Se creará el club '{vista_previa.nombre_club}' (sin vínculo con tu usuario).")
-        if vista_previa.habilitara_categoria:
-            avisos.append("• Se habilitará esta categoría en la competencia seleccionada.")
-        if vista_previa.creara_inscripcion:
-            avisos.append("• Se creará la inscripción del club y su lista de buena fe.")
-        if avisos:
-            controles_panel.append(
-                ft.Column(
-                    [ft.Text(a, color=ft.Colors.PRIMARY) for a in avisos],
-                    spacing=0,
-                )
-            )
-
-        if vista_previa.ambiguos:
-            controles_ambiguos: list[ft.Control] = [
-                ft.Text(
-                    f"Ambiguos a resolver ({len(vista_previa.ambiguos)})",
-                    weight=ft.FontWeight.W_600,
-                )
-            ]
-            for amb in vista_previa.ambiguos:
-                opciones = [
-                    ft.dropdown.Option(key=str(c.jugador.id), text=_etiqueta_candidato(c)) for c in amb.candidatos
-                ]
-                opciones.append(
-                    ft.dropdown.Option(
-                        key=OPCION_OTRO_JUGADOR,
-                        text=f"Es otro jugador (dar de alta a {amb.nombre} {amb.apellido})",
-                    )
-                )
-                dd_amb = ft.Dropdown(
-                    key=f"ambiguo_{amb.indice}",
-                    label=f"Resolver: {amb.nombre_original}",
-                    options=opciones,
-                    expand=True,
-                )
-                selectores_ambiguos[amb.indice] = dd_amb
-                controles_ambiguos.append(dd_amb)
-            controles_panel.append(ft.Column(controles_ambiguos, spacing=ESPACIO_CHICO))
-
-        if vista_previa.repetidos:
-            # Un nombre que aparece dos veces no se descarta en silencio: el entrenador decide si es otro chico (F07)
-            controles_repetidos: list[ft.Control] = [
-                ft.Text(f"Repetidos en el archivo ({len(vista_previa.repetidos)})", weight=ft.FontWeight.W_600),
-                ft.Text(
-                    "Si no marcás nada, cada nombre se carga una sola vez.",
-                    color=ft.Colors.ON_SURFACE_VARIANT,
-                ),
-            ]
-            for rep in vista_previa.repetidos:
-                casilla = ft.Checkbox(
-                    key=f"repetido_{rep.indice}",
-                    label=f"{rep.nombre_completo} (fila {rep.indice + 1}) es otro jugador con el mismo nombre",
-                )
-                casillas_repetidos[rep.indice] = casilla
-                controles_repetidos.append(casilla)
-            controles_panel.append(ft.Column(controles_repetidos, spacing=ESPACIO_CHICO))
-
-        controles_panel.append(
-            ft.Text(f"Nuevos ({len(vista_previa.nuevos)})", weight=ft.FontWeight.W_600),
-        )
-        if vista_previa.nuevos:
-            controles_panel.append(
-                ft.Column([ft.Text(f"• {n.nombre_completo}") for n in vista_previa.nuevos], spacing=0)
-            )
-        else:
-            controles_panel.append(ft.Text("No hay jugadores nuevos.", color=ft.Colors.ON_SURFACE_VARIANT))
-
-        controles_panel.append(
-            ft.Text(f"Existentes ({len(vista_previa.existentes)})", weight=ft.FontWeight.W_600),
-        )
-        if vista_previa.existentes:
-            filas_existentes: list[ft.Control] = []
-            for ex in vista_previa.existentes:
-                estado = "ya en lista" if ex.ya_en_lista else "se agregará a la lista"
-                if ex.requiere_revincular:
-                    estado = f"se revinculará · {estado}"
-                filas_existentes.append(ft.Text(f"• {_etiqueta_jugador(ex.jugador)} ({estado})"))
-            controles_panel.append(ft.Column(filas_existentes, spacing=0))
-        else:
-            controles_panel.append(ft.Text("No hay jugadores existentes.", color=ft.Colors.ON_SURFACE_VARIANT))
-
-        if vista_previa.ausentes_en_archivo:
-            controles_panel.append(
-                ft.Text(
-                    f"En la lista actual pero ausentes en el archivo ({len(vista_previa.ausentes_en_archivo)}) "
-                    "— no se quitarán",
-                    weight=ft.FontWeight.W_600,
-                )
-            )
-            controles_panel.append(
-                ft.Column(
-                    [
-                        ft.Text(f"• {_etiqueta_jugador(j)}", color=ft.Colors.ON_SURFACE_VARIANT)
-                        for j in vista_previa.ausentes_en_archivo
+        competencia = next(c for c in competencias_actuales if c.idCompetencia == vista_previa.id_competencia)
+        categoria = next(c for c in categorias_actuales if c.idCategoria == vista_previa.id_categoria)
+        panel_importacion.content = crear_pagina(
+            "Importar lista de buena fe",
+            [
+                crear_vista_previa_lista(
+                    vista_previa,
+                    origen=f"{listado.club} · {listado.categoria} · {listado.competencia} ({listado.anio})",
+                    selectores_destino=[
+                        ft.Row([selector]) for selector in (dd_imp_competencia, dd_imp_categoria, dd_imp_club)
                     ],
-                    spacing=0,
+                    diferencias=diferencias_destino(listado, competencia, categoria, vista_previa.nombre_club),
+                    error=error_confirmar_importacion,
+                    al_confirmar=confirmar_importacion,
+                    al_descartar=descartar_importacion,
+                    actualizar=page.update,
                 )
-            )
-
-        controles_panel.append(error_confirmar_importacion)
-        controles_panel.append(
-            ft.Row(
-                [
-                    ft.FilledButton(
-                        TEXTO_BOTON_CONFIRMAR_IMPORTACION,
-                        icon=ft.Icons.CHECK,
-                        on_click=confirmar_importacion,
-                    ),
-                    ft.TextButton(TEXTO_BOTON_DESCARTAR_IMPORTACION, on_click=descartar_importacion),
-                ],
-                spacing=ESPACIO_CHICO,
-            )
+            ],
+            subtitulo=f"Vista previa de {nombre_archivo_pendiente[0]}: todavía no se guardó nada",
         )
-
-        panel_importacion.content = ft.Column(controles_panel, spacing=ESPACIO_CHICO)
         panel_importacion.visible = True
+        pagina_listas.visible = False
 
     def _recalcular_preview() -> None:
         if not listado_pendiente or not dd_imp_competencia.value or not dd_imp_categoria.value:
@@ -503,7 +361,7 @@ def crear_lista_buena_fe_view(
             )
             _dibujar_panel_importacion(vista_previa)
 
-        ejecutar_mostrando_errores(accion, error_importacion, nombre="lista_buena_fe.preview_importacion")
+        ejecutar_mostrando_errores(accion, error_confirmar_importacion, nombre="lista_buena_fe.preview_importacion")
         page.update()
 
     dd_imp_competencia.on_select = _recalcular_preview
@@ -569,25 +427,19 @@ def crear_lista_buena_fe_view(
             return
         cargar_archivo(Path(archivos[0].path))
 
-    def confirmar_importacion() -> None:
+    def confirmar_importacion(resoluciones: dict[int, int | None], repetidos_son_otros: list[int]) -> None:
         """Confirma la importacion con las resoluciones de ambiguos elegidas y refresca la pantalla (AC2)."""
         if not listado_pendiente or not dd_imp_competencia.value or not dd_imp_categoria.value:
             return
 
         def accion() -> None:
-            resoluciones: dict[int, int | None] = {}
-            for indice, dd_amb in selectores_ambiguos.items():
-                if dd_amb.value is None:
-                    continue
-                resoluciones[indice] = None if dd_amb.value == OPCION_OTRO_JUGADOR else int(dd_amb.value)
-
             resultado = importar_lista_uc.confirmar(
                 listado_pendiente[0],
                 int(dd_imp_competencia.value or 0),
                 int(dd_imp_categoria.value or 0),
                 resoluciones_ambiguos=resoluciones,
                 id_club=_id_club_destino(),
-                repetidos_son_otros=[indice for indice, casilla in casillas_repetidos.items() if casilla.value],
+                repetidos_son_otros=repetidos_son_otros,
             )
             _limpiar_panel_importacion()
             resultado_importacion.value = _resumen_resultado_importacion(resultado)
@@ -647,8 +499,6 @@ def crear_lista_buena_fe_view(
         ejecutar_mostrando_errores(accion, error_tabla, nombre="lista_buena_fe.quitar")
         page.update()
 
-    cargar_inicial()
-
     lateral = ft.Column(
         [
             ft.Text("Habilitar jugadores del plantel", weight=ft.FontWeight.W_600),
@@ -662,7 +512,7 @@ def crear_lista_buena_fe_view(
         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
     )
 
-    contenido = crear_pagina(
+    pagina_listas = crear_pagina(
         "Torneos · Listas de buena fe",
         [
             crear_subnav_torneos(page, "/listas"),
@@ -675,7 +525,6 @@ def crear_lista_buena_fe_view(
             ),
             error_importacion,
             resultado_importacion,
-            panel_importacion,
             ft.Text("Jugadores habilitados", weight=ft.FontWeight.W_600),
             contenedor_tabla,
             acciones_lista,
@@ -683,6 +532,10 @@ def crear_lista_buena_fe_view(
         ],
         subtitulo=f"Club activo: {club.nombre}",
         lateral=lateral,
+    )
+    cargar_inicial()
+    contenido = ft.Column(
+        [pagina_listas, panel_importacion], spacing=0, horizontal_alignment=ft.CrossAxisAlignment.STRETCH
     )
     vista = crear_vista_interna(page, sesion, "/listas", contenido)
     # En Flet 1.1.3 FilePicker se auto-registra en el ServiceRegistry de la pagina al instanciarse;
