@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 
 import flet as ft
 import pytest
-from ayudantes_flet import boton, botones_icono, campo, etiqueta_error, por_clave, textos
+from ayudantes_flet import boton, botones_icono, campo, controles, etiqueta_error, por_clave, textos
 
 from aplicacion.casos_uso.cambiar_club_activo import CambiarClubActivoUseCase
 from aplicacion.casos_uso.crear_club import CrearClubUseCase
@@ -270,6 +270,22 @@ def _dialogo(page: MagicMock) -> ft.AlertDialog:
 
 def test_sin_rivales_explica_de_donde_salen(armar):
     assert SIN_RIVALES in textos(por_clave(armar(), LISTA_RIVALES))
+
+
+def test_los_rivales_arrancan_cerrados_y_la_cantidad_se_actualiza(armar, rivales, page):
+    listar, _renombrar, eliminar, *_ = rivales
+    listar.ejecutar.side_effect = [[PEZCA], []]
+    eliminar.ejecutar.return_value = True
+    vista = armar()
+
+    desplegable = next(c for c in controles(vista) if isinstance(c, ft.ExpansionTile))
+    assert not desplegable.expanded
+    assert desplegable.title.value == "Clubes rivales (1)"
+    assert por_clave(desplegable, LISTA_RIVALES)
+
+    botones_icono(desplegable, "Eliminar")[0].on_click()
+    _dialogo(page).actions[1].on_click()
+    assert desplegable.title.value == "Clubes rivales (0)"
 
 
 def test_renombrar_un_rival_abre_el_dialogo_y_rehace_la_lista(armar, rivales, page):

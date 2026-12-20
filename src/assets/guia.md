@@ -77,7 +77,7 @@ ver los partidos, los jugadores y las listas de buena fe.
 ## 5. Preguntas frecuentes
 
 **Me equivoqué al escribir el nombre de un rival.**
-En **Mis clubes → Clubes rivales** podés renombrarlo. Si todavía no tiene partidos, también podés borrarlo.
+En **Mis clubes**, abrí **Clubes rivales** (arranca cerrado) y ahí podés renombrarlo. Si todavía no tiene partidos, también podés borrarlo.
 
 **Un jugador no aparece en la planilla.**
 Tiene que estar en la lista de buena fe del torneo (**Torneos → Listas**) y marcado como convocado.
