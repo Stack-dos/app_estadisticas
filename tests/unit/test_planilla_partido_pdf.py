@@ -115,3 +115,42 @@ def test_leer_planilla_acepta_pdf(tmp_path, nombre):
     ruta = Path(shutil.copy(FIXTURE, tmp_path / nombre))
 
     assert leer_planilla(ruta) == leer_planilla_pdf(FIXTURE)
+
+
+# --- Planillas de mas de una pagina (F13) ---
+
+
+@pytest.mark.parametrize(
+    ("antes_de_la_pagina_2", "pie"),
+    [
+        pytest.param([], False, id="sin-repetir-nada"),
+        pytest.param(TITULO, False, id="repite-el-titulo"),
+        pytest.param(TITULO, True, id="con-pie-de-pagina"),
+    ],
+)
+def test_una_planilla_con_un_equipo_por_pagina(tmp_path, antes_de_la_pagina_2, pie):
+    pie_1, pie_2 = (["Página 1 de 2"], ["Página 2 de 2"]) if pie else ([], [])
+    ruta = tmp_path / "planilla.pdf"
+    ruta.write_bytes(pdf_con_filas([*TITULO, *EQUIPO_A, *pie_1], [*antes_de_la_pagina_2, *EQUIPO_B, *pie_2]))
+
+    planilla = leer_planilla_pdf(ruta)
+
+    assert (planilla.local.club, planilla.local.jugadores[0].nombre) == ("CLUB A", "PEREZ, JUAN")
+    assert (planilla.visitante.club, planilla.visitante.jugadores[0].nombre) == ("CLUB B", "GOMEZ, ANA")
+
+
+@pytest.mark.xfail(strict=True, reason="#158: el lector toma lo repetido de la pagina 2 como datos")
+def test_un_equipo_cortado_entre_dos_paginas_repitiendo_los_encabezados(tmp_path):
+    jugador_2 = f"8 SUPUESTO, BETO {VALORES}"
+    *equipo_hasta_el_primer_jugador, totales = EQUIPO_A
+    ruta = tmp_path / "planilla.pdf"
+    ruta.write_bytes(
+        pdf_con_filas(
+            [*TITULO, *equipo_hasta_el_primer_jugador, "Página 1 de 2"],
+            [*TITULO, LINEA_ENCABEZADOS, jugador_2, totales, *EQUIPO_B, "Página 2 de 2"],
+        )
+    )
+
+    planilla = leer_planilla_pdf(ruta)
+
+    assert [jugador.nombre for jugador in planilla.local.jugadores] == ["PEREZ, JUAN", "SUPUESTO, BETO"]

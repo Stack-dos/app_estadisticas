@@ -86,3 +86,34 @@ def test_leer_listado_acepta_pdf(tmp_path, nombre):
     ruta = Path(shutil.copy(FIXTURE, tmp_path / nombre))
 
     assert leer_listado(ruta) == leer_listado_pdf(FIXTURE)
+
+
+# --- Listados de mas de una pagina (F13) ---
+
+PAGINA_1 = [("FICTICIO, ANA", "25", "21,2", "3,6"), ("SUPUESTO, BETO", "3", "4,0", "1,0")]
+PAGINA_2 = [("INVENTADO, ZOILO", "1", "2,5", "0"), "IMAGINARIA, EVA"]
+BUG_158 = pytest.mark.xfail(strict=True, reason="#158: el lector toma lo repetido de la pagina 2 como datos")
+
+
+@pytest.mark.parametrize(
+    ("antes_de_la_pagina_2", "pie"),
+    [
+        pytest.param([ENCABEZADO], False, id="repite-encabezado", marks=BUG_158),
+        pytest.param([*TITULO, ENCABEZADO], False, id="repite-titulo-y-encabezado", marks=BUG_158),
+        pytest.param([*TITULO, ENCABEZADO], True, id="con-pie-de-pagina", marks=BUG_158),
+    ],
+)
+def test_un_listado_de_dos_paginas_junta_los_jugadores_de_las_dos(tmp_path, antes_de_la_pagina_2, pie):
+    pie_1, pie_2 = (["Página 1 de 2"], ["Página 2 de 2"]) if pie else ([], [])
+    ruta = tmp_path / "listado.pdf"
+    ruta.write_bytes(
+        pdf_con_filas(
+            [*TITULO, ENCABEZADO, *PAGINA_1, *pie_1],
+            [*antes_de_la_pagina_2, *PAGINA_2, *pie_2],
+        )
+    )
+
+    listado = leer_listado_pdf(ruta)
+
+    assert listado.nombres == ("FICTICIO, ANA", "SUPUESTO, BETO", "INVENTADO, ZOILO", "IMAGINARIA, EVA")
+    assert (listado.club, listado.categoria) == ("CLUB A", "U13")

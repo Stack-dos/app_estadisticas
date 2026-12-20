@@ -3,9 +3,12 @@
 COLUMNAS_X = (20, 311, 400, 490)  # donde empieza cada columna, como en el PDF real del listado
 
 
-def pdf_con_filas(filas: list[str | tuple[str, ...]]) -> bytes:
+def pdf_con_filas(*paginas: list[str | tuple[str, ...]]) -> bytes:
     """
-    Arma un PDF A4 de una pagina, con una fila de texto por renglon (Helvetica, WinAnsi).
+    Arma un PDF A4 con una pagina por argumento y una fila de texto por renglon (Helvetica, WinAnsi).
+
+    Cada pagina trae sus propias filas: para un listado de varias paginas, el test repite el encabezado (y el pie
+    `Página 1 de 2`, si lo quiere) en cada una, como lo haria el PDF real (F13).
 
     Un str va desde el margen; una tupla pone cada celda en su columna (`COLUMNAS_X`). El byte 173 se declara como
     guion blando, asi pdfplumber lo devuelve como U+00AD, igual que en el PDF real. Con esta funcion se generaron
@@ -19,20 +22,28 @@ def pdf_con_filas(filas: list[str | tuple[str, ...]]) -> bytes:
     def texto_pdf(texto: str) -> bytes:
         return texto.encode("cp1252").replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
 
-    flujo = bytearray()
-    for renglon, fila in enumerate(filas):
-        celdas = zip(COLUMNAS_X, (fila,) if isinstance(fila, str) else fila, strict=False)
-        for x, celda in celdas:
-            flujo += b"BT /F1 9 Tf %d %d Td (%s) Tj ET\n" % (x, 800 - 15 * renglon, texto_pdf(celda))
+    def contenido(filas: list[str | tuple[str, ...]]) -> bytes:
+        flujo = bytearray()
+        for renglon, fila in enumerate(filas):
+            celdas = zip(COLUMNAS_X, (fila,) if isinstance(fila, str) else fila, strict=False)
+            for x, celda in celdas:
+                flujo += b"BT /F1 9 Tf %d %d Td (%s) Tj ET\n" % (x, 800 - 15 * renglon, texto_pdf(celda))
+        return b"<< /Length %d >>\nstream\n%s\nendstream" % (len(flujo), flujo)
+
+    # Objetos 1 a 3: catalogo, arbol de paginas y fuente. Despues, por cada pagina, la pagina y su contenido.
+    numeros_pagina = [4 + 2 * i for i in range(len(paginas))]
     objetos = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
-        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R"
-        b" /Resources << /Font << /F1 5 0 R >> >> >>",
-        b"<< /Length %d >>\nstream\n%s\nendstream" % (len(flujo), flujo),
+        b"<< /Type /Pages /Kids [%s] /Count %d >>" % (b" ".join(b"%d 0 R" % n for n in numeros_pagina), len(paginas)),
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica"
         b" /Encoding << /BaseEncoding /WinAnsiEncoding /Differences [173 /sfthyphen] >> >>",
     ]
+    for numero, filas in zip(numeros_pagina, paginas, strict=True):
+        objetos.append(
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents %d 0 R"
+            b" /Resources << /Font << /F1 3 0 R >> >> >>" % (numero + 1)
+        )
+        objetos.append(contenido(filas))
     pdf = bytearray(b"%PDF-1.4\n")
     posiciones = []
     for numero, objeto in enumerate(objetos, 1):
