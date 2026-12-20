@@ -7,28 +7,13 @@
 - **Clasificación:** interno
 - **Stack principal:** SQLite · Python/Pandas · Flet (UI, ver ADR-002)
 
-> **Qué es este documento:** transcripción completa y fusionada del PRD del proyecto, todas las historias de usuario, épicas e hitos, con sus criterios de aceptación, archivos a crear y funciones/métodos involucrados.
->
 > Al final del documento hay una sección **"Estado real del código vs. plan"** con los hallazgos
 > e inconsistencias encontrados al hacer esta transcripción — ver sección 20.
->
-> **Cambio de rumbo (2026-10-31): la CLI se retira y la interfaz pasa a ser la GUI Flet desde el
-> Hito 1.** La CLI fue la interfaz de las US-103 y US-104; la US-105 la reemplaza por una app de
-> escritorio. Las historias del Hito 1 se renumeraron:
->
-> | Historia                                       | Número anterior | Número nuevo |
-> | ---------------------------------------------- | --------------- | ------------ |
-> | Interfaz gráfica base y retiro de la CLI       | — (nueva)       | US-105       |
-> | Sesión persistente y club activo               | US-105          | US-106       |
-> | Pantallas de gestión (antes "CLI con Command") | US-107          | US-107       |
-> | Carga atómica de partido                       | US-106          | US-108       |
-> | Entorno de desarrollo y CI/CD                  | US-109          | US-109       |
-> | Monitoreo y trazabilidad                       | US-108          | US-110       |
 >
 > Los documentos de `docs/context_ia/` son registros de sesiones pasadas y conservan la
 > numeración y la CLI de su fecha.
 >
-> **Cambio de forma de trabajo (2026-11-27), al cerrar el Hito 1:** desaparece `develop`; cada
+> **Cambio de forma de trabajo, al cerrar el Hito 1:** desaparece `develop`; cada
 > historia se toma como un ticket y va en una PR chica a `main` (secciones 5 y 15). Las versiones se
 > atan a hitos y épicas (Hito 1 → v1.0.0, cada épica sube el MINOR y la última de cada hito, el
 > MAJOR). Las historias de los Hitos 2 a 4 se dividieron en historias chicas sin pistas A/B. Desde
@@ -1579,19 +1564,7 @@ confiables, exponerlas en pantallas de la GUI y asegurar la evolución del esque
 >   plan, pero ninguna pantalla lo mostraba.
 
 **Decisiones previas:** ADR-003 (protocolo de ingesta) quedó aprobado en las US-206 (openpyxl) y
-US-210 (pdfplumber). ADR-004 (versionado de la
-base) elige **yoyo-migrations** (sección 8); la US-204 lo implementa.
-
-### Mapa de dependencias del Hito 2
-
-Se puede tomar cualquier historia cuyas dependencias estén todas mergeadas en `main`. Las que no
-dependen de nada se pueden tomar desde el primer día.
-
-**Puntos donde dos historias en paralelo pueden chocar** (se resuelven con una línea cada una):
-`pyproject.toml`/`uv.lock` (US-204, US-206, US-210 suman dependencias; si chocan, `uv lock`), el
-composition root y el menú lateral (cada pantalla nueva suma su línea), y
-`pandas_analytics_service.py`, donde las US-220 a US-223 completan métodos distintos de la misma
-clase (la US-203 deja la interfaz entera definida para que ninguna cambie la de otra).
+US-210 (pdfplumber). ADR-004 (versionado de la base) elige **yoyo-migrations** (sección 8); la US-204 lo implementa.
 
 ### Formatos reales de los archivos de la CAB (referencia para las US-206 a US-214)
 
@@ -1760,7 +1733,7 @@ los que usa.
   temporada de un jugador está cargado (ver "Muestra chica" en la sección 6).
 - **Cómo quedó:**
   - Tres piezas en `src/infraestructura/ingest/`. `listado_jugadores.py` tiene `armar_listado(titulo,
-    nombres)`, lo común a los dos formatos: valida el título (8 partes separadas por `" - "`, la
+nombres)`, lo común a los dos formatos: valida el título (8 partes separadas por `" - "`, la
     primera `Jugadores`, ninguna vacía), limpia los nombres (`" ".join(s.split())`) y descarta los
     vacíos. `listado_jugadores_excel.py` solo sabe dónde está cada cosa en la hoja. `lectores.py`
     tiene `leer_listado` y `LECTORES_LISTADO` (extensión → lector); la US-210 suma `.pdf` ahí y la
@@ -1940,7 +1913,8 @@ los que usa.
 #### US-201 — Lectura de la Planilla de Partido en Excel
 
 - **Esfuerzo:** M (3-5 días) · **Prioridad:** Alta · **Depende de:** US-206
-  (`FormatoArchivoInvalidoError` y el patrón de lector por extensión) · **Toca la base:** no
+  (`FormatoArchivoInvalidoError` y el patrón de lector por extensión) · **Toca la base:** no ·
+  **Estado:** 🔧 Implementada en `feature/lectura-planilla-excel`, falta mergear el PR (#120)
 - **Objetivo:** convertir la planilla de estadísticas de partido que exporta Gesdeportiva en Excel
   en un `PlanillaPartidoDTO` con el título y las filas de los dos equipos ya tipadas.
 - **Entrega:** `PlanillaPartidoDTO` y `leer_planilla(ruta)`. Los usan la US-214, la US-215, la
@@ -1952,11 +1926,26 @@ los que usa.
     con su club, sus jugadores y su fila `TOTALES`.
   - **AC3 — Valores:** `mm:ss` → minutos con decimales, `A/I` → convertidos y lanzados, según el
     mapeo de arriba. Las columnas `%`, `Tot.`, `Num.`, `VAL` y `+/-` se ignoran.
+- **Cómo quedó:**
+  - Los DTOs son inmutables: `PlanillaPartidoDTO` tiene los datos del título y dos
+    `EquipoPlanillaDTO` (`local` y `visitante`), cada uno con su club, sus `jugadores` y sus
+    `totales`. Un jugador y `TOTALES` usan el mismo `FilaPlanillaDTO`.
+  - `planilla_partido.py` tiene lo común a los dos formatos, para que la US-214 lo reuse:
+    `separar_titulo`, `armar_fila`, `armar_planilla` y los conversores. `planilla_partido_excel.py`
+    solo sabe dónde está cada cosa en la hoja.
+  - Un bloque empieza en la fila de grupos (`TC 2P`, `TC 3P`…); el club es la fila anterior. Los
+    encabezados se exigen completos y en orden, porque `A/I` y `TC` se repiten.
+  - El local lo decide el título, no el orden de los bloques. Si los clubes no son los del título,
+    se rechaza.
+  - Los minutos van sin redondear. Un valor ilegible da error y dice de qué jugador es.
+  - `excel.py` (`filas_de_excel`) abre y cierra el `.xlsx`; la US-206 también la usa.
 - **Testing Mínimo:** _unitarias_ contra el fixture: `mm:ss`, `A/I`, espacios de más, bloques en
   filas distintas, encabezado faltante.
 - **Archivos:** `src/infraestructura/ingest/planilla_partido_excel.py`,
   `src/infraestructura/ingest/lectores.py` (+ `leer_planilla`), `src/aplicacion/dtos/ingest_dto.py`
-  (+ `PlanillaPartidoDTO`), `tests/unit/test_planilla_partido_excel.py`,
+  (+ `PlanillaPartidoDTO`), `src/infraestructura/ingest/planilla_partido.py`,
+  `src/infraestructura/ingest/excel.py`, `tests/unit/test_planilla_partido.py`,
+  `tests/unit/test_planilla_partido_excel.py`,
   `tests/integration/fixtures/planilla_partido_anonima.xlsx`.
 
 #### US-214 — Lectura de la Planilla de Partido en PDF
@@ -1987,6 +1976,9 @@ los que usa.
   - **AC1:** para cada equipo, la suma de las filas de jugadores se compara con la fila `TOTALES`
     en cada columna, y cada diferencia dice equipo, columna, suma y total.
   - **AC2:** los puntos de `TOTALES` son el resultado final del partido.
+- **A tener en cuenta (visto en la US-201):** en la planilla real los minutos de los jugadores suman
+  199:55 y `TOTALES` dice 200:00, en los dos equipos. Los minutos necesitan una tolerancia que
+  admita al menos esos 5 segundos; los tiros coinciden exactos.
 - **Testing Mínimo:** _unitarias_: planilla que coincide, una con una columna distinta en un
   equipo, y otra con diferencias en los dos.
 - **Archivos:** `src/aplicacion/servicios/validar_totales.py`, `tests/unit/test_validar_totales.py`.

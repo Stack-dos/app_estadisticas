@@ -20,7 +20,7 @@ ERROR_SIN_TITULO = f"No se encontró el título del listado (debe empezar con '{
 ERROR_SIN_ENCABEZADO = f"No se encontró el encabezado '{ENCABEZADO_NOMBRES}' debajo del título."
 
 
-def _limpiar(texto: str) -> str:
+def limpiar(texto: str) -> str:
     """Quita los espacios de los bordes y deja uno solo entre palabras."""
     return " ".join(texto.split())
 
@@ -40,10 +40,10 @@ def armar_listado(titulo: str, nombres: Iterable[str]) -> ListadoJugadoresDTO:
         FormatoArchivoInvalidoError: Si el titulo no tiene las 8 partes, no empieza con `Jugadores` o le falta
             un dato.
     """
-    partes = [_limpiar(parte) for parte in titulo.split(SEPARADOR_TITULO)]
+    partes = [limpiar(parte) for parte in titulo.split(SEPARADOR_TITULO)]
     if len(partes) != PARTES_TITULO or partes[0] != INICIO_TITULO or "" in partes:
         raise FormatoArchivoInvalidoError(
-            f"El título del listado no tiene el formato esperado ({FORMATO_TITULO}). Se leyó: '{_limpiar(titulo)}'."
+            f"El título del listado no tiene el formato esperado ({FORMATO_TITULO}). Se leyó: '{limpiar(titulo)}'."
         )
     _, club, categoria, ciudad, competencia, temporada, organizador, anio = partes
     return ListadoJugadoresDTO(
@@ -54,5 +54,5 @@ def armar_listado(titulo: str, nombres: Iterable[str]) -> ListadoJugadoresDTO:
         temporada=temporada,
         organizador=organizador,
         anio=anio,
-        nombres=tuple(nombre for nombre in map(_limpiar, nombres) if nombre),
+        nombres=tuple(nombre for nombre in map(limpiar, nombres) if nombre),
     )

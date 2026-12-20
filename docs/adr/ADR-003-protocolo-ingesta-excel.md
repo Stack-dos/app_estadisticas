@@ -40,7 +40,7 @@ contenido:
    - **Todas las celdas son texto**, incluso los números. Los minutos vienen como `mm:ss`, los
      tiros como `convertidos/lanzados` en una celda (`1/8`), y los promedios del listado con coma
      decimal (`21,2`).
-   - Hay nombres con espacios al final (`JUNCOS, FRANCISCO JOAQUÍN `).
+   - Hay nombres con espacios al final (`NAVARRO, AGUSTÍN `).
    - Los dos archivos nombran distinto la misma categoría (`U13MX` en la planilla, `INFANTILES
      MIXTO` en el listado) y al organizador (`CABB` y `FEDERACION DE BASQUETBOL DE LA PROVINCIA
      DE CORDOBA`).
@@ -69,6 +69,10 @@ contenido:
 ## Decisión Tomada
 
 - Mapeo fijo en código, buscando los encabezados por texto.
+- **En la planilla de partido se exige la secuencia exacta de encabezados (decidido en la US-201,
+  2026-12-19)**, en vez de tomar cada columna por su título: `A/I` se repite tres veces y `TC` tiene
+  dos significados. El bloque puede estar en cualquier fila o columna, pero si Gesdeportiva agrega,
+  saca o mueve una columna, la planilla se rechaza con un error claro.
 - **`pdfplumber` para el PDF (decidido en la US-210, 2026-12-12)**, fijado en `pdfplumber==0.11.11`.
   La US-214 lo reusa para la planilla de partido, que es una tabla. Se descartó `pypdf` (solo texto
   plano) y `PyMuPDF` (licencia AGPL y binario pesado). Para el listado alcanza con

@@ -1,0 +1,192 @@
+"""Lo comun a los lectores de la planilla de partido de Gesdeportiva: el Excel (US-201) y el PDF (US-214).
+
+En los dos formatos los valores vienen como texto; aca se convierten, asi dan exactamente el mismo resultado.
+"""
+
+import re
+from collections.abc import Sequence
+from typing import NamedTuple
+
+from aplicacion.dtos.ingest_dto import EquipoPlanillaDTO, FilaPlanillaDTO, PlanillaPartidoDTO
+from dominio.exceptions import FormatoArchivoInvalidoError
+from infraestructura.ingest.listado_jugadores import PARTES_TITULO, SEPARADOR_TITULO, limpiar
+
+INICIO_TITULO = "Estadísticas"
+SEPARADOR_CLUBES = " vs "
+FORMATO_TITULO = "Estadísticas - LOCAL vs VISITANTE - CATEGORÍA - CIUDAD - COMPETENCIA - TEMPORADA - ORGANIZADOR - AÑO"
+ERROR_SIN_TITULO = f"No se encontró el título de la planilla (debe empezar con '{INICIO_TITULO}')."
+
+# Las dos filas que encabezan el bloque de cada equipo. Se exigen completas y en orden porque `A/I` se repite
+# (2P, 3P y TL) y `TC` es tiro de campo en los grupos y tapon convertido en los encabezados.
+GRUPOS = ("TC 2P", "TC 3P", "TL", "Rebotes", "TAP", "FAL")
+ENCABEZADOS = (
+    "Num.",
+    "Nombre",
+    "MIN",
+    "PTS",
+    "A/I",
+    "%",
+    "A/I",
+    "%",
+    "A/I",
+    "%",
+    "DEF",
+    "OF",
+    "Tot.",
+    "AST",
+    "REC",
+    "PER",
+    "TC",
+    "TR",
+    "FC",
+    "FR",
+    "VAL",
+    "+/-",
+)
+NOMBRE_TOTALES = "TOTALES"
+
+# En las dos: \d es un digito, + es "uno o mas", y cada par de parentesis guarda un numero (partes[1], partes[2]).
+# `mm:ss`: minutos de cualquier largo (TOTALES trae 200:00), dos puntos y segundos de 00 a 59
+# ([0-5] es la decena y \d la unidad, asi 16:60 no pasa).
+FORMATO_MINUTOS = re.compile(r"(\d+):([0-5]\d)")
+# `convertidos/lanzados`: dos numeros separados por una barra; \s* acepta espacios alrededor de ella.
+FORMATO_TIROS = re.compile(r"(\d+)\s*/\s*(\d+)")
+
+
+class TituloPlanilla(NamedTuple):
+    """Los 8 datos del titulo de la planilla, tal cual el archivo los nombra."""
+
+    local: str
+    visitante: str
+    categoria: str
+    ciudad: str
+    competencia: str
+    temporada: str
+    organizador: str
+    anio: str
+
+
+def separar_titulo(titulo: str) -> TituloPlanilla:
+    """
+    Separa el titulo de la planilla en sus datos.
+
+    Raises:
+        FormatoArchivoInvalidoError: Si el titulo no tiene las 8 partes, no empieza con `Estadísticas`, le falta
+            un dato o no nombra a dos clubes separados por ` vs `.
+    """
+    partes = [limpiar(parte) for parte in titulo.split(SEPARADOR_TITULO)]
+    if len(partes) == PARTES_TITULO and partes[0] == INICIO_TITULO and "" not in partes:
+        clubes = partes[1].split(SEPARADOR_CLUBES)
+        if len(clubes) == 2:
+            return TituloPlanilla(*clubes, *partes[2:])
+    raise FormatoArchivoInvalidoError(
+        f"El título de la planilla no tiene el formato esperado ({FORMATO_TITULO}). Se leyó: '{limpiar(titulo)}'."
+    )
+
+
+def convertir_minutos(texto: str) -> float:
+    """
+    Convierte `mm:ss` en minutos con decimales, sin redondear: `16:30` -> 16.5.
+
+    Raises:
+        FormatoArchivoInvalidoError: Si el texto no tiene el formato `mm:ss`.
+    """
+    partes = FORMATO_MINUTOS.fullmatch(texto.strip())
+    if partes is None:
+        raise FormatoArchivoInvalidoError(f"Los minutos '{texto}' no tienen el formato mm:ss.")
+    return int(partes[1]) + int(partes[2]) / 60
+
+
+def convertir_tiros(texto: str) -> tuple[int, int]:
+    """
+    Convierte una celda `A/I` en (convertidos, lanzados): `1/8` -> (1, 8).
+
+    Raises:
+        FormatoArchivoInvalidoError: Si el texto no tiene el formato `convertidos/lanzados`.
+    """
+    partes = FORMATO_TIROS.fullmatch(texto.strip())
+    if partes is None:
+        raise FormatoArchivoInvalidoError(f"Los tiros '{texto}' no tienen el formato convertidos/lanzados.")
+    return int(partes[1]), int(partes[2])
+
+
+def convertir_entero(texto: str) -> int:
+    """
+    Convierte una celda con un numero entero: `12` -> 12.
+
+    Raises:
+        FormatoArchivoInvalidoError: Si el texto no son solo digitos.
+    """
+    if not texto.strip().isdecimal():
+        raise FormatoArchivoInvalidoError(f"Se esperaba un número entero y se leyó '{texto}'.")
+    return int(texto)
+
+
+def armar_fila(celdas: Sequence[str]) -> FilaPlanillaDTO:
+    """
+    Arma la fila de un jugador, o la de `TOTALES`, con sus celdas en el orden de `ENCABEZADOS`.
+
+    Los `%`, `Num.`, `Tot.`, `VAL` y `+/-` se ignoran.
+
+    Raises:
+        FormatoArchivoInvalidoError: Si faltan o sobran celdas, o si un valor no se puede convertir. El mensaje
+            dice de quien es la fila.
+    """
+    if len(celdas) != len(ENCABEZADOS):
+        raise FormatoArchivoInvalidoError(f"Una fila tiene {len(celdas)} columnas y se esperaban {len(ENCABEZADOS)}.")
+    _, nombre, minutos, pts, tiros2, _, tiros3, _, tiros1, _, def_, of, _, *resto = celdas
+    ast, rec, per, tap_c, tap_r, fal_c, fal_r, _, _ = resto
+    nombre = limpiar(nombre)
+    try:
+        t2c, t2l = convertir_tiros(tiros2)
+        t3c, t3l = convertir_tiros(tiros3)
+        t1c, t1l = convertir_tiros(tiros1)
+        return FilaPlanillaDTO(
+            nombre=nombre,
+            minutos=convertir_minutos(minutos),
+            puntos=convertir_entero(pts),
+            t2c=t2c,
+            t2l=t2l,
+            t3c=t3c,
+            t3l=t3l,
+            t1c=t1c,
+            t1l=t1l,
+            rebotesDef=convertir_entero(def_),
+            rebotesOf=convertir_entero(of),
+            asistencias=convertir_entero(ast),
+            recuperos=convertir_entero(rec),
+            perdidas=convertir_entero(per),
+            taponesRealizados=convertir_entero(tap_c),
+            taponesRecibidos=convertir_entero(tap_r),
+            faltasCometidas=convertir_entero(fal_c),
+            faltasRecibidas=convertir_entero(fal_r),
+        )
+    except FormatoArchivoInvalidoError as e:
+        raise FormatoArchivoInvalidoError(f"Fila de '{nombre}': {e}") from e
+
+
+def armar_planilla(titulo: str, equipos: Sequence[EquipoPlanillaDTO]) -> PlanillaPartidoDTO:
+    """
+    Junta el titulo con los dos equipos. El titulo dice cual es el local: no importa el orden de los bloques.
+
+    Raises:
+        FormatoArchivoInvalidoError: Si el titulo no tiene el formato o si los equipos no son los que nombra.
+    """
+    datos = separar_titulo(titulo)
+    por_club = {equipo.club: equipo for equipo in equipos}
+    # El largo descarta un club contra si mismo: los dos bloques quedarian en la misma clave
+    if len(por_club) != 2 or set(por_club) != {datos.local, datos.visitante}:
+        leidos = "' y '".join(equipo.club for equipo in equipos)
+        raise FormatoArchivoInvalidoError(
+            f"Los equipos de la planilla ('{leidos}') no son los del título ('{datos.local}' y '{datos.visitante}')."
+        )
+    return PlanillaPartidoDTO(
+        local=por_club[datos.local],
+        visitante=por_club[datos.visitante],
+        categoria=datos.categoria,
+        ciudad=datos.ciudad,
+        competencia=datos.competencia,
+        temporada=datos.temporada,
+        organizador=datos.organizador,
+        anio=datos.anio,
+    )
