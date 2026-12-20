@@ -1,12 +1,15 @@
 """Tests del manejador comun de errores de la GUI (US-105). Usan un ft.Text suelto, sin ventana."""
 
 import logging
+import sqlite3
 
 import pytest
 
 from dominio.exceptions import CredencialesInvalidasError, EmailYaRegistradoError, JugadorNoEncontradoError
+from dominio.repositorios.persistencia_error import PersistenciaError
 from infraestructura.ui.flet.errores import (
     MENSAJE_ERROR_INESPERADO,
+    MENSAJE_REINTENTAR,
     crear_etiqueta_error,
     ejecutar_mostrando_errores,
 )
@@ -98,3 +101,28 @@ def test_la_contrasenia_de_la_accion_no_llega_al_log(etiqueta, caplog):
         ejecutar_mostrando_errores(accion, etiqueta, nombre="prueba.accion")
 
     assert password not in caplog.text
+
+
+def _error_de_base() -> PersistenciaError:
+    try:
+        raise sqlite3.OperationalError("database is locked")
+    except sqlite3.OperationalError as e:
+        try:
+            raise PersistenciaError("No se pudo guardar el jugador.") from e
+        except PersistenciaError as error:
+            return error
+
+
+def test_error_de_persistencia_dice_que_fallo_y_que_no_hubo_cambios(etiqueta):
+    ejecutar_mostrando_errores(_lanzar(_error_de_base()), etiqueta, nombre="prueba.accion")
+
+    assert etiqueta.value == f"No se pudo guardar el jugador. {MENSAJE_REINTENTAR}"
+    assert "locked" not in etiqueta.value
+
+
+def test_error_de_persistencia_deja_la_causa_de_sqlite_en_el_log(etiqueta, caplog):
+    with caplog.at_level(logging.ERROR):
+        ejecutar_mostrando_errores(_lanzar(_error_de_base()), etiqueta, nombre="prueba.accion")
+
+    (registro,) = [r for r in caplog.records if getattr(r, "evento", None) == "error_persistencia"]
+    assert isinstance(registro.exc_info[1].__cause__, sqlite3.OperationalError)

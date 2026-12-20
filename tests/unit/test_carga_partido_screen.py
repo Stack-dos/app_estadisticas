@@ -42,6 +42,7 @@ from aplicacion.servicios.sesion_almacen import SesionAlmacen
 from aplicacion.servicios.session_manager import SessionManager
 from dominio.entidades.partido import ID_CLUB_NUEVO, MAX_JUGADORES_PARTIDO
 from dominio.exceptions import DatoInvalidoError
+from dominio.repositorios.persistencia_error import PersistenciaError
 from infraestructura.ui.flet.components.planilla_boxscore import FilaTotalesEquipo, PlanillaBoxscore, clave_celda
 from infraestructura.ui.flet.components.puntos_por_cuarto import (
     BloquePuntosPorCuarto,
@@ -502,7 +503,7 @@ def test_lista_propia_vacia_avisa_y_lleva_a_listas(armar, mocks, page):
 
 
 def test_si_falla_el_guardado_conserva_los_datos_cargados_AC4(armar, mocks, page):
-    mocks["cargar"].ejecutar.return_value = None
+    mocks["cargar"].ejecutar.side_effect = PersistenciaError("No se pudo guardar el partido.")
     vista = armar()
     _elegir_rival(vista, 8)
     _escribir(vista, "Pepe Argento", {"T2C": "6", "T2L": "10"})
@@ -510,7 +511,7 @@ def test_si_falla_el_guardado_conserva_los_datos_cargados_AC4(armar, mocks, page
 
     _guardar(vista, page)
 
-    assert _error(vista)
+    assert _error(vista).startswith("No se pudo guardar el partido.")
     page.navigate.assert_not_called()
     assert por_clave(vista, clave_celda("Pepe Argento", "T2C")).value == "6"
     assert por_clave(vista, clave_celda("Totales", "PTS")).value == "60"

@@ -2,6 +2,7 @@ import sqlite3
 
 from dominio.entidades.competencia import Categoria, Competencia, Inscripcion, JugadorListaBuenaFe, ListaBuenaFe
 from dominio.repositorios.competencia_repositorio import CompetenciaRepositorio
+from dominio.repositorios.persistencia_error import PersistenciaError
 from infraestructura.logger import get_logger
 from infraestructura.persistencia.sync_helpers import ahora_utc, nuevo_sync_id, registrar_outbox
 
@@ -78,7 +79,8 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             compe (Competencia): Entidad Competencia a guardar.
 
         Returns:
-            Competencia | None: Retorna la competencia guardada con su ID asignado en la BD o None si ocurre un error.
+            Competencia | None: Retorna la competencia guardada con su ID asignado en la BD.
+                Si falla la base, lanza `PersistenciaError`.
         """
         try:
             with self.conexion:
@@ -92,8 +94,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
                 idCompetencia = cursor.lastrowid
                 registrar_outbox(cursor, "competencia", sync_id, "UPSERT", creado_en=ahora)
         except sqlite3.Error as e:
-            logger.error(f"Error al guardar Competencia: {e}", exc_info=True)
-            return None
+            raise PersistenciaError("No se pudo guardar la competencia.") from e
 
         try:
             return Competencia(nombre=compe.nombre, anio=compe.anio, tipo=compe.tipo, idCompetencia=idCompetencia)
@@ -114,7 +115,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             idCategorias (list[int]): IDs de las categorias que juega. Puede venir vacia.
 
         Returns:
-            Competencia | None: La competencia guardada con su ID, o None si ocurre un error.
+            Competencia | None: La competencia guardada con su ID (si falla la base, lanza `PersistenciaError`).
         """
         try:
             with self.conexion:
@@ -135,8 +136,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
                 )
                 registrar_outbox(cursor, "competencia", sync_id, "UPSERT", creado_en=ahora)
         except sqlite3.Error as e:
-            logger.error(f"Error al guardar la competencia con sus categorias: {e}", exc_info=True)
-            return None
+            raise PersistenciaError("No se pudo guardar la competencia.") from e
 
         return Competencia(nombre=compe.nombre, anio=compe.anio, tipo=compe.tipo, idCompetencia=idCompetencia)
 
@@ -185,7 +185,8 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             cat (Categoria): Entidad Categoria a guardar.
 
         Returns:
-            Categoria | None: Retorna la categoria guardada con su ID asignado en la BD o None si ocurre un error.
+            Categoria | None: Retorna la categoria guardada con su ID asignado en la BD.
+                Si falla la base, lanza `PersistenciaError`.
         """
         try:
             with self.conexion:
@@ -199,8 +200,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
                 idCategoria = cursor.lastrowid
                 registrar_outbox(cursor, "categoria", sync_id, "UPSERT", creado_en=ahora)
         except sqlite3.Error as e:
-            logger.error(f"Error al guardar Categoria: {e}", exc_info=True)
-            return None
+            raise PersistenciaError("No se pudo guardar la categoría.") from e
         try:
             return Categoria(nombre=cat.nombre, idCategoria=idCategoria)
         except TypeError as e:
@@ -234,8 +234,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             idCategoria (int): ID de la categoria a habilitar.
 
         Returns:
-            bool: True si se habilito. False si ya estaba habilitada, si alguna de las dos no existe
-            o si ocurre un error.
+            bool: True si se habilito. Si la base lo rechaza, lanza `PersistenciaError`.
         """
         cursor = self.conexion.cursor()
         try:
@@ -245,8 +244,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             )
             self.conexion.commit()
         except sqlite3.Error as e:
-            logger.error(f"Error al habilitar la categoria en la competencia: {e}", exc_info=True)
-            return False
+            raise PersistenciaError("No se pudo habilitar la categoría en la competencia.") from e
         return True
 
     def obtener_categorias_de_competencia(self, idCompetencia: int) -> list[Categoria]:
@@ -279,7 +277,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             idCategoria (int): ID de la categoria a quitar.
 
         Returns:
-            bool: True si estaba habilitada y se quito. False si no estaba habilitada o si ocurre un error
+            bool: True si estaba habilitada y se quito. False si no estaba habilitada
             (por ejemplo, la FK compuesta de inscripcion lo impide si hay clubes inscriptos).
         """
         cursor = self.conexion.cursor()
@@ -290,8 +288,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             )
             self.conexion.commit()
         except sqlite3.Error as e:
-            logger.error(f"Error al quitar la categoria de la competencia: {e}", exc_info=True)
-            return False
+            raise PersistenciaError("No se pudo quitar la categoría de la competencia.") from e
         return cursor.rowcount > 0
 
     def tiene_inscripciones(self, idCompetencia: int, idCategoria: int) -> bool:
@@ -317,7 +314,8 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             inscripcion (Inscripcion): Entidad Inscripcion a guardar.
 
         Returns:
-            Inscripcion | None: Retorna la inscripcion guardada con su ID asignado en la BD o None si ocurre un error.
+            Inscripcion | None: Retorna la inscripcion guardada con su ID asignado en la BD.
+                Si falla la base, lanza `PersistenciaError`.
         """
         cursor = self.conexion.cursor()
         try:
@@ -329,8 +327,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             idInscripcion = cursor.lastrowid
 
         except sqlite3.Error as e:
-            logger.error(f"Error al guardar inscripcion: {e}", exc_info=True)
-            return None
+            raise PersistenciaError("No se pudo guardar la inscripción.") from e
         try:
             return Inscripcion(
                 inscripcion.idClub, inscripcion.idCategoria, inscripcion.idCompetencia, idInscripcion=idInscripcion
@@ -356,7 +353,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
 
         Returns:
             tuple[Inscripcion, ListaBuenaFe] | None: Retorna la inscripcion y su lista guardadas, ambas con su
-            ID asignado en la BD, o None si ocurre un error.
+            ID asignado en la BD (si falla la base, lanza `PersistenciaError`).
         """
         try:
             with self.conexion:
@@ -375,8 +372,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
                 )
                 idListaBuenaFe = cursor.lastrowid
         except sqlite3.Error as e:
-            logger.error(f"Error al inscribir con lista de buena fe: {e}", exc_info=True)
-            return None
+            raise PersistenciaError("No se pudo guardar la inscripción con su lista de buena fe.") from e
 
         try:
             return (
@@ -450,7 +446,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             listaBF (ListaBuenaFe): Entidad ListaBuenaFe a guardar.
         Returns:
             ListaBuenaFe | None: Retorna la lista de buena fe guardada con su ID asignado en la BD
-            o None si ocurre un error.
+            (si falla la base, lanza `PersistenciaError`).
         """
         cursor = self.conexion.cursor()
         try:
@@ -461,8 +457,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             self.conexion.commit()
             idListaBuenaFe = cursor.lastrowid
         except sqlite3.Error as e:
-            logger.error(f"Error al guardar lista de buena fe: {e}", exc_info=True)
-            return None
+            raise PersistenciaError("No se pudo guardar la lista de buena fe.") from e
 
         try:
             return ListaBuenaFe(
@@ -514,7 +509,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
 
         Returns:
             JugadorListaBuenaFe | None: Retorna la entidad JugadorListaBuenaFe correspondiente al jugador agregado
-            a la lista de buena fe o None si ocurre un error.
+            a la lista de buena fe (si falla la base, lanza `PersistenciaError`).
         """
         cursor = self.conexion.cursor()
         try:
@@ -526,8 +521,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             self.conexion.commit()
 
         except sqlite3.Error as e:
-            logger.error(f"Error al agregar jugador a la lista: {e}", exc_info=True)
-            return None
+            raise PersistenciaError("No se pudo agregar el jugador a la lista de buena fe.") from e
 
         try:
             return JugadorListaBuenaFe(
@@ -575,8 +569,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             idListaBuenaFe (int): ID de la lista de buena fe de la cual se lo quiere quitar.
 
         Returns:
-            bool: True si el jugador estaba en la lista y se quito. False si no estaba en la lista
-            o si ocurre un error.
+            bool: True si el jugador estaba en la lista y se quito. False si no estaba en la lista.
         """
         cursor = self.conexion.cursor()
         try:
@@ -586,8 +579,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             )
             self.conexion.commit()
         except sqlite3.Error as e:
-            logger.error(f"Error al quitar jugador de la lista: {e}", exc_info=True)
-            return False
+            raise PersistenciaError("No se pudo quitar el jugador de la lista de buena fe.") from e
         return cursor.rowcount > 0
 
     def competencia_tiene_inscripciones(self, idCompetencia: int) -> bool:
@@ -627,8 +619,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
                 )
                 registrar_outbox(cursor, "competencia", sync_id, "DELETE", creado_en=ahora)
         except sqlite3.Error as e:
-            logger.error(f"Error al eliminar competencia: {e}", exc_info=True)
-            return False
+            raise PersistenciaError("No se pudo eliminar la competencia.") from e
         return cursor.rowcount > 0
 
     def categoria_en_uso(self, idCategoria: int) -> bool:
@@ -665,8 +656,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
                 )
                 registrar_outbox(cursor, "categoria", sync_id, "DELETE", creado_en=ahora)
         except sqlite3.Error as e:
-            logger.error(f"Error al eliminar categoria: {e}", exc_info=True)
-            return False
+            raise PersistenciaError("No se pudo eliminar la categoría.") from e
         return cursor.rowcount > 0
 
     def inscripcion_tiene_partidos(self, idInscripcion: int) -> bool:
@@ -694,8 +684,7 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             cursor.execute("DELETE FROM inscripcion WHERE idInscripcion = ?;", (idInscripcion,))
             self.conexion.commit()
         except sqlite3.Error as e:
-            logger.error(f"Error al eliminar inscripcion: {e}", exc_info=True)
-            return False
+            raise PersistenciaError("No se pudo eliminar la inscripción.") from e
         return cursor.rowcount > 0
 
     def vaciar_lista_buena_fe(self, idListaBuenaFe: int) -> bool:
@@ -705,6 +694,5 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             cursor.execute("DELETE FROM jugadorListaBuenaFe WHERE idListaBuenaFe = ?;", (idListaBuenaFe,))
             self.conexion.commit()
         except sqlite3.Error as e:
-            logger.error(f"Error al vaciar lista de buena fe: {e}", exc_info=True)
-            return False
+            raise PersistenciaError("No se pudo vaciar la lista de buena fe.") from e
         return True

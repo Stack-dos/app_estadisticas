@@ -9,6 +9,7 @@ import sqlite3
 import pytest
 
 from dominio.entidades.competencia import Competencia
+from dominio.repositorios.persistencia_error import PersistenciaError
 from infraestructura.repositorios.sqlite_competencia_repositorio import SqliteCompetenciaRepositorio
 
 
@@ -110,18 +111,21 @@ def test_repo_habilitar_listar_y_quitar(con_categoria_nueva):
     assert _nombres(repo.obtener_categorias_de_competencia(1)) == ["U21"]
 
 
-def test_repo_habilitar_dos_veces_devuelve_false(db_conexion):
-    assert SqliteCompetenciaRepositorio(db_conexion).habilitar_categoria(1, 1) is False
+def test_repo_habilitar_dos_veces_lanza_persistencia_error(db_conexion):
+    with pytest.raises(PersistenciaError) as error:
+        SqliteCompetenciaRepositorio(db_conexion).habilitar_categoria(1, 1)
+    assert isinstance(error.value.__cause__, sqlite3.IntegrityError)  # la causa no se pierde (F09)
 
 
 def test_repo_quitar_categoria_no_habilitada_devuelve_false(con_categoria_nueva):
     assert SqliteCompetenciaRepositorio(con_categoria_nueva).quitar_categoria(1, 2) is False
 
 
-def test_repo_quitar_categoria_con_inscriptos_devuelve_false_y_no_la_quita(db_conexion):
+def test_repo_quitar_categoria_con_inscriptos_lanza_error_y_no_la_quita(db_conexion):
     repo = SqliteCompetenciaRepositorio(db_conexion)
 
-    assert repo.quitar_categoria(1, 1) is False
+    with pytest.raises(PersistenciaError):
+        repo.quitar_categoria(1, 1)
     assert _nombres(repo.obtener_categorias_de_competencia(1)) == ["U21"]
 
 
@@ -157,11 +161,11 @@ def test_repo_guardar_competencia_con_categorias_es_atomica(db_conexion, id_cate
     competencias_antes = _contar(db_conexion, "SELECT COUNT(*) FROM competencia")
     habilitadas_antes = _contar(db_conexion, "SELECT COUNT(*) FROM competenciaCategoria")
 
-    resultado = repo.guardar_competencia_con_categorias(
-        Competencia(nombre="Torneo Rollback", anio=2027, tipo="ASOCIATIVO"), id_categorias
-    )
+    with pytest.raises(PersistenciaError):
+        repo.guardar_competencia_con_categorias(
+            Competencia(nombre="Torneo Rollback", anio=2027, tipo="ASOCIATIVO"), id_categorias
+        )
 
-    assert resultado is None
     assert _contar(db_conexion, "SELECT COUNT(*) FROM competencia") == competencias_antes
     assert _contar(db_conexion, "SELECT COUNT(*) FROM competenciaCategoria") == habilitadas_antes
 
