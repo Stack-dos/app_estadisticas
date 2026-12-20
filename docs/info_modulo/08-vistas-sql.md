@@ -110,7 +110,7 @@ jugadorPartido  →  club     (INNER JOIN por idClub)
 | `id_club`            | `INTEGER`   | `jugadorPartido.idClub`            | FK al club con el que jugó    |
 | `nombre_jugador`     | `TEXT`      | `nombre \|\| ' ' \|\| apellido`    | Nombre completo concatenado   |
 | `nombre_club`        | `TEXT`      | `club.nombre`                      | Nombre del club               |
-| `minutos_jugados`    | `REAL`      | `jugadorPartido.minutosJugados`    | Entre 0 y 48                  |
+| `minutos_jugados`    | `REAL`      | `jugadorPartido.minutosJugados`    | Entre 0 y 50                  |
 | `puntos`             | `INTEGER`   | `jugadorPartido.puntos`            | Puntos totales anotados       |
 | `t2c`                | `INTEGER`   | `jugadorPartido.T2C`               | Tiros de 2 puntos convertidos |
 | `t2l`                | `INTEGER`   | `jugadorPartido.T2L`               | Tiros de 2 puntos lanzados    |

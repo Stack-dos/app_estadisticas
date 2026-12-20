@@ -113,8 +113,8 @@ def test_referential_integrity(db_conexion_sin_seed):
             (idJugador, idPartido, idClub, minutosJugados)
             VALUES (?, ?, ?, ?)
             """,
-            (1, 1, 1, 49),
-            id="registro-incompleto-con-minutos-mayores-a-48",
+            (1, 1, 1, 50.1),
+            id="registro-incompleto-con-minutos-mayores-a-50",
         ),
     ],
 )

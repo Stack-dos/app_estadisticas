@@ -19,11 +19,12 @@ El motor (`src/infraestructura/persistencia/migraciones.py`) usa **`yoyo-migrati
 | `CREATE TABLE IF NOT EXISTS ...` | `DROP TABLE` / `DROP COLUMN` |
 | `CREATE INDEX IF NOT EXISTS ...` | `ALTER TABLE ... RENAME ...` |
 | `ALTER TABLE ... ADD COLUMN ...` que acepte `NULL` o tenga `DEFAULT` | `DELETE` o `UPDATE` de datos de negocio |
-| `INSERT` de datos de referencia nuevos | Reconstruir tablas para cambiar tipos o restricciones |
+| `INSERT` de datos de referencia nuevos | Reconstruir tablas para cambiar tipos o restricciones (salvo la excepción de abajo) |
 | Backfills técnicos explícitos aprobados por ADR/US (ej. `sync_id` en US-231) | **Editar o borrar una migración que ya está en `main`** |
 
 Notas importantes:
 - **SQLite no permite** `ALTER TABLE ... ADD COLUMN` con `PRIMARY KEY`, `UNIQUE` ni `NOT NULL` sin `DEFAULT`.
+- **Excepción: reconstruir una tabla ([ADR-013](../adr/ADR-013-reconstruccion-de-tablas.md)).** SQLite no deja cambiar un `CHECK` ni un tipo con `ALTER TABLE`. Si un cambio aprobado lo necesita, la migración reconstruye la tabla `X` con las tres piezas juntas: `CREATE TABLE X_nueva (...)`, `INSERT INTO X_nueva (...) SELECT ... FROM X` (copia **todas** las columnas, metadatos de sync incluidos) y `DROP TABLE X;` seguido de `ALTER TABLE X_nueva RENAME TO X;`. Antes se borran con `DROP VIEW IF EXISTS` las vistas que leen `X` (si no, el `RENAME` falla) y después se recrean los índices de `X`. Ejemplo: `0003_unicos_y_tope_minutos.sql`.
 - **Inmutabilidad:** si una migración ya mergeada en `main` tuvo un error o quedó incompleta, se corrige agregando una **nueva migración** (`0003_...sql`), nunca editando la anterior.
 - **Sin `BEGIN TRANSACTION;` / `COMMIT;`:** `yoyo-migrations` ya envuelve cada archivo `.sql` en su propia transacción. Incluir `BEGIN` o `COMMIT` hace fallar a SQLite (`cannot start a transaction within a transaction`).
 - **El código debe tolerar filas viejas:** cualquier columna nueva tendrá `NULL` o su `DEFAULT` en registros creados antes de la migración.
@@ -102,6 +103,7 @@ Las reglas de la sección 1 no dependen de que alguien las vea en la revisión: 
      0002_ejemplo.sql:4: DROP TABLE esta prohibido (ver docs/info_modulo/12-como-agregar-una-migracion.md)
      ```
    - Solo mira el **inicio de cada sentencia**, y antes vacía comentarios y strings: el `ON DELETE CASCADE` de una `FOREIGN KEY`, un `-- DROP TABLE` comentado o un `INSERT` con el texto `'DELETE'` no cuentan.
+   - `DROP TABLE X` y `ALTER TABLE X_nueva RENAME TO X` se aceptan solo si el mismo archivo crea `X_nueva` y copia los datos con `INSERT INTO X_nueva ... SELECT ... FROM X` (ADR-013). Si falta una pieza, o se borra otra tabla, sigue en rojo.
    - Todo `UPDATE` está prohibido salvo la única excepción aprobada por US-231: el backfill técnico `UPDATE <tabla> SET sync_id = ... [, updated_at = ...] WHERE sync_id IS NULL`, que nunca puede tocar columnas de negocio.
 2. **Migraciones inmutables** — job `guardia-migraciones` de `.github/workflows/MainAction.yml` (solo en PRs).
    - Corre `git diff --name-status --diff-filter=MDR origin/<rama base> HEAD` sobre la carpeta de migraciones: si la PR **modifica (M), borra (D) o renombra (R)** una migración que ya está en la rama base, falla y la lista. Agregar archivos nuevos (A) está permitido.
