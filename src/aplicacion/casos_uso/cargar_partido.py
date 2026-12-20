@@ -3,7 +3,7 @@ from dataclasses import fields
 from datetime import date
 
 from aplicacion.dtos.partido_dto import BoxscoreDTO, CuartoDTO, EstadisticaInputDTO, PartidoDTO, TotalesEquipoDTO
-from aplicacion.servicios.identificador_jugadores import clave_nombre
+from aplicacion.servicios.identificador_jugadores import Ambiguo, Existente, IdentificadorJugadores, clave_nombre
 from dominio.entidades.club import Club
 from dominio.entidades.competencia import Inscripcion
 from dominio.entidades.jugador import Jugador
@@ -21,6 +21,7 @@ from dominio.exceptions import (
     CuartosInconsistentesError,
     DatoInvalidoError,
     InscripcionNoEncontradaError,
+    JugadorAmbiguoError,
     JugadorNoEstaEnListaError,
     JugadorNoPerteneceAlClubError,
     ListaBuenaFeNoEncontradaError,
@@ -64,6 +65,7 @@ class CargarPartidoUseCase:
         self.repo_partido = repo_partido
         self.repo_competencia = repo_competencia
         self.repo_jugador = repo_jugador
+        self.identificador = IdentificadorJugadores(repo_jugador)
 
     def ejecutar(
         self,
@@ -290,7 +292,13 @@ class CargarPartidoUseCase:
 
         plantel = self.repo_jugador.buscar_por_club(id_club) or []
         ids_plantel = {id_persistido(j.idJugador, "Jugador") for j in plantel}
-        por_nombre = {clave_nombre(j.nombre, j.apellido): id_persistido(j.idJugador, "Jugador") for j in plantel}
+        # Los que vienen sin id se reconocen por nombre con la misma regla que los listados (US-211): mira vinculos
+        # cerrados y listas, y avisa si hay homonimos en vez de quedarse con uno cualquiera.
+        identificaciones = iter(
+            self.identificador.identificar_personas(
+                [(est.nombre, est.apellido) for est in boxscore.estadisticas if est.idJugador is None], id_club
+            )
+        )
 
         filas: list[JugadorPartido] = []
         habilitar: list[int] = []
@@ -305,10 +313,17 @@ class CargarPartidoUseCase:
                 if clave in vistos_nombre:
                     raise DatoInvalidoError(f"{jugador.nombre_completo} aparece dos veces en el boxscore del rival.")
                 vistos_nombre.add(clave)
-                id_jugador = por_nombre.get(clave)
-                if id_jugador is None:
+                identificacion = next(identificaciones)
+                if isinstance(identificacion, Ambiguo):
+                    raise JugadorAmbiguoError(
+                        f"Hay {len(identificacion.candidatos)} jugadores llamados {jugador.nombre_completo} en el "
+                        "club rival y no se puede saber cuál jugó. Agregá el correcto a la lista de buena fe del "
+                        "rival en este torneo y volvé a cargar el partido."
+                    )
+                if not isinstance(identificacion, Existente):
                     nuevos.append(JugadorRivalNuevo(jugador=jugador, estadistica=self._fila(est, 0, id_club)))
                     continue
+                id_jugador = id_persistido(identificacion.jugador.idJugador, "Jugador")
             elif id_jugador not in ids_plantel and id_jugador not in habilitados:
                 raise JugadorNoPerteneceAlClubError(
                     f"El jugador idJugador={id_jugador} no es del club rival (idClub={id_club})."
