@@ -7,28 +7,13 @@
 - **Clasificación:** interno
 - **Stack principal:** SQLite · Python/Pandas · Flet (UI, ver ADR-002)
 
-> **Qué es este documento:** transcripción completa y fusionada del PRD del proyecto, todas las historias de usuario, épicas e hitos, con sus criterios de aceptación, archivos a crear y funciones/métodos involucrados.
->
 > Al final del documento hay una sección **"Estado real del código vs. plan"** con los hallazgos
 > e inconsistencias encontrados al hacer esta transcripción — ver sección 20.
->
-> **Cambio de rumbo (2026-10-31): la CLI se retira y la interfaz pasa a ser la GUI Flet desde el
-> Hito 1.** La CLI fue la interfaz de las US-103 y US-104; la US-105 la reemplaza por una app de
-> escritorio. Las historias del Hito 1 se renumeraron:
->
-> | Historia                                       | Número anterior | Número nuevo |
-> | ---------------------------------------------- | --------------- | ------------ |
-> | Interfaz gráfica base y retiro de la CLI       | — (nueva)       | US-105       |
-> | Sesión persistente y club activo               | US-105          | US-106       |
-> | Pantallas de gestión (antes "CLI con Command") | US-107          | US-107       |
-> | Carga atómica de partido                       | US-106          | US-108       |
-> | Entorno de desarrollo y CI/CD                  | US-109          | US-109       |
-> | Monitoreo y trazabilidad                       | US-108          | US-110       |
 >
 > Los documentos de `docs/context_ia/` son registros de sesiones pasadas y conservan la
 > numeración y la CLI de su fecha.
 >
-> **Cambio de forma de trabajo (2026-11-27), al cerrar el Hito 1:** desaparece `develop`; cada
+> **Cambio de forma de trabajo, al cerrar el Hito 1:** desaparece `develop`; cada
 > historia se toma como un ticket y va en una PR chica a `main` (secciones 5 y 15). Las versiones se
 > atan a hitos y épicas (Hito 1 → v1.0.0, cada épica sube el MINOR y la última de cada hito, el
 > MAJOR). Las historias de los Hitos 2 a 4 se dividieron en historias chicas sin pistas A/B. Desde
@@ -1579,19 +1564,7 @@ confiables, exponerlas en pantallas de la GUI y asegurar la evolución del esque
 >   plan, pero ninguna pantalla lo mostraba.
 
 **Decisiones previas:** ADR-003 (protocolo de ingesta) quedó aprobado en las US-206 (openpyxl) y
-US-210 (pdfplumber). ADR-004 (versionado de la
-base) elige **yoyo-migrations** (sección 8); la US-204 lo implementa.
-
-### Mapa de dependencias del Hito 2
-
-Se puede tomar cualquier historia cuyas dependencias estén todas mergeadas en `main`. Las que no
-dependen de nada se pueden tomar desde el primer día.
-
-**Puntos donde dos historias en paralelo pueden chocar** (se resuelven con una línea cada una):
-`pyproject.toml`/`uv.lock` (US-204, US-206, US-210 suman dependencias; si chocan, `uv lock`), el
-composition root y el menú lateral (cada pantalla nueva suma su línea), y
-`pandas_analytics_service.py`, donde las US-220 a US-223 completan métodos distintos de la misma
-clase (la US-203 deja la interfaz entera definida para que ninguna cambie la de otra).
+US-210 (pdfplumber). ADR-004 (versionado de la base) elige **yoyo-migrations** (sección 8); la US-204 lo implementa.
 
 ### Formatos reales de los archivos de la CAB (referencia para las US-206 a US-214)
 
@@ -1760,7 +1733,7 @@ los que usa.
   temporada de un jugador está cargado (ver "Muestra chica" en la sección 6).
 - **Cómo quedó:**
   - Tres piezas en `src/infraestructura/ingest/`. `listado_jugadores.py` tiene `armar_listado(titulo,
-    nombres)`, lo común a los dos formatos: valida el título (8 partes separadas por `" - "`, la
+nombres)`, lo común a los dos formatos: valida el título (8 partes separadas por `" - "`, la
     primera `Jugadores`, ninguna vacía), limpia los nombres (`" ".join(s.split())`) y descarta los
     vacíos. `listado_jugadores_excel.py` solo sabe dónde está cada cosa en la hoja. `lectores.py`
     tiene `leer_listado` y `LECTORES_LISTADO` (extensión → lector); la US-210 suma `.pdf` ahí y la
