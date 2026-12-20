@@ -11,9 +11,6 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
-import pdfplumber
-from pdfplumber.utils.exceptions import PdfminerException
-
 from aplicacion.dtos.ingest_dto import ListadoJugadoresDTO
 from dominio.exceptions import FormatoArchivoInvalidoError
 from infraestructura.ingest.listado_jugadores import (
@@ -24,8 +21,8 @@ from infraestructura.ingest.listado_jugadores import (
     SEPARADOR_TITULO,
     armar_listado,
 )
+from infraestructura.ingest.pdf import GUION_BLANDO, lineas_de_pdf
 
-GUION_BLANDO = "\xad"
 # Partidos jugados, minutos y puntos por partido al final de la linea: "25 21,2 3,6"
 ESTADISTICAS = re.compile(r"(\s+\d+(,\d+)?){3}$")
 
@@ -44,13 +41,8 @@ def leer_listado_pdf(ruta: Path) -> ListadoJugadoresDTO:
         FormatoArchivoInvalidoError: Si el archivo no se puede abrir como PDF o le falta el titulo o el
             encabezado `Apellidos y Nombre`.
     """
-    try:
-        with pdfplumber.open(ruta) as pdf:
-            texto = [pagina.extract_text() for pagina in pdf.pages]
-    except PdfminerException as e:
-        raise FormatoArchivoInvalidoError(f"No se pudo abrir '{ruta.name}' como un archivo PDF.") from e
     # Igual que en el Excel: un solo iterador, primero el titulo, despues el encabezado y el resto son jugadores
-    lineas = (linea for pagina in texto for linea in pagina.splitlines())
+    lineas = lineas_de_pdf(ruta)
     titulo = _leer_titulo(lineas)
     nombres = (ESTADISTICAS.sub("", linea) for linea in lineas)
     return armar_listado(titulo, nombres)
