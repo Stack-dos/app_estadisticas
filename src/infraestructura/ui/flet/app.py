@@ -32,6 +32,7 @@ from aplicacion.casos_uso.eliminar_inscripcion import EliminarInscripcionUseCase
 from aplicacion.casos_uso.eliminar_jugador import EliminarJugadorUseCase
 from aplicacion.casos_uso.eliminar_partido import EliminarPartidoUseCase
 from aplicacion.casos_uso.habilitar_categoria_competencia import HabilitarCategoriaEnCompetenciaUseCase
+from aplicacion.casos_uso.importar_lista_buena_fe import ImportarListaBuenaFeUseCase
 from aplicacion.casos_uso.inscribir_club_competencia import InscribirClubEnCompetenciaUseCase
 from aplicacion.casos_uso.listar_categorias import ListarCategoriasUseCase
 from aplicacion.casos_uso.listar_categorias_competencia import ListarCategoriasDeCompetenciaUseCase
@@ -154,6 +155,7 @@ class Dependencias:
     agregar_jugadores_lista_uc: AgregarJugadoresAListaBuenaFeUseCase
     quitar_jugador_lista_uc: QuitarJugadorDeListaBuenaFeUseCase
     vaciar_lista_uc: VaciarListaBuenaFeUseCase
+    importar_lista_uc: ImportarListaBuenaFeUseCase
     listar_lista_uc: ListarListaBuenaFeUseCase
     listar_jugadores_club_uc: ListarJugadoresClubUseCase
     registrar_jugador_uc: RegistrarJugadorUseCase
@@ -228,6 +230,7 @@ def construir_dependencias(
         agregar_jugadores_lista_uc=AgregarJugadoresAListaBuenaFeUseCase(agregar_jugador_lista_uc),
         quitar_jugador_lista_uc=QuitarJugadorDeListaBuenaFeUseCase(repo_competencia),
         vaciar_lista_uc=VaciarListaBuenaFeUseCase(repo_competencia),
+        importar_lista_uc=ImportarListaBuenaFeUseCase(repo_club, repo_competencia, repo_jugador),
         listar_lista_uc=ListarListaBuenaFeUseCase(repo_competencia, repo_jugador),
         listar_jugadores_club_uc=ListarJugadoresClubUseCase(repo_jugador),
         registrar_jugador_uc=RegistrarJugadorUseCase(repo_jugador),
@@ -424,6 +427,7 @@ def _main(page: ft.Page, deps: Dependencias, aviso_version: Callable[[ft.Page], 
             deps.quitar_jugador_lista_uc,
             deps.vaciar_lista_uc,
             deps.eliminar_inscripcion_uc,
+            deps.importar_lista_uc,
             deps.sesion,
         ),
         RUTA_JUGADORES: lambda: crear_jugadores_view(
@@ -482,9 +486,10 @@ def _main(page: ft.Page, deps: Dependencias, aviso_version: Callable[[ft.Page], 
             # La pantalla siempre coincide con page.route: se cambia la ruta y Flet vuelve a llamar a este handler.
             page.navigate(destino)
             return
-        page.views.clear()
         base, id_ruta = separar_ruta(destino)
-        page.views.append(rutas_con_id[base](id_ruta) if id_ruta is not None else rutas[destino]())
+        nueva_vista = rutas_con_id[base](id_ruta) if id_ruta is not None else rutas[destino]()
+        page.views.clear()
+        page.views.append(nueva_vista)
         page.update()
 
     page.on_route_change = al_cambiar_ruta

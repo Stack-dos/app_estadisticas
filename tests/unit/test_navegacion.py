@@ -23,6 +23,7 @@ from aplicacion.casos_uso.eliminar_inscripcion import EliminarInscripcionUseCase
 from aplicacion.casos_uso.eliminar_jugador import EliminarJugadorUseCase
 from aplicacion.casos_uso.eliminar_partido import EliminarPartidoUseCase
 from aplicacion.casos_uso.habilitar_categoria_competencia import HabilitarCategoriaEnCompetenciaUseCase
+from aplicacion.casos_uso.importar_lista_buena_fe import ImportarListaBuenaFeUseCase
 from aplicacion.casos_uso.inscribir_club_competencia import InscribirClubEnCompetenciaUseCase
 from aplicacion.casos_uso.listar_categorias import ListarCategoriasUseCase
 from aplicacion.casos_uso.listar_categorias_competencia import ListarCategoriasDeCompetenciaUseCase
@@ -174,6 +175,7 @@ def deps():
         agregar_jugadores_lista_uc=MagicMock(spec=AgregarJugadoresAListaBuenaFeUseCase),
         quitar_jugador_lista_uc=MagicMock(spec=QuitarJugadorDeListaBuenaFeUseCase),
         vaciar_lista_uc=MagicMock(spec=VaciarListaBuenaFeUseCase),
+        importar_lista_uc=MagicMock(spec=ImportarListaBuenaFeUseCase),
         listar_lista_uc=MagicMock(spec=ListarListaBuenaFeUseCase, **{"ejecutar.return_value": []}),
         listar_jugadores_club_uc=MagicMock(spec=ListarJugadoresClubUseCase, **{"ejecutar.return_value": []}),
         registrar_jugador_uc=MagicMock(spec=RegistrarJugadorUseCase),

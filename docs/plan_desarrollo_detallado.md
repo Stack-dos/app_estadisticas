@@ -1820,7 +1820,8 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
 #### US-212 — Caso de Uso para Importar una Lista de Buena Fe
 
 - **Esfuerzo:** M (3-5 días) · **Prioridad:** Alta · **Depende de:** US-206, US-211 · **Toca la
-  base:** no (inserta datos con los repositorios existentes)
+  base:** no (inserta datos con los repositorios existentes) · **Estado:** 🔧 Implementada en
+  `feature/importar-lista-buena-fe`, falta el PR
 - **Objetivo:** cargar la lista de buena fe de un club para una competencia y categoría a partir de
   un `ListadoJugadoresDTO`, con vista previa sin efectos.
 - **Narrativa:** Como DT, quiero importar el listado de jugadores que publica la CAB para tener la
@@ -1848,11 +1849,34 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
 - **Testing Mínimo:** _integración_ en SQLite en memoria: `preview` no cambia nada; importar el
   fixture dos veces; el mismo jugador en las listas de dos competencias; categoría no habilitada.
 - **Archivos:** `src/aplicacion/casos_uso/importar_lista_buena_fe.py`,
-  `tests/integration/test_importar_lista_buena_fe.py`.
+  `src/aplicacion/dtos/ingest_dto.py`, `tests/integration/test_importar_lista_buena_fe.py`.
+- **Cómo quedó:**
+  - `ImportarListaBuenaFeUseCase` expone `preview(listado, id_competencia, id_categoria, id_club=None)`
+    (solo lectura, sin efectos) y
+    `confirmar(listado, id_competencia, id_categoria, resoluciones_ambiguos=None, id_club=None, fecha_presentacion=None)`.
+    Delega en los casos de uso existentes (`CrearClubUseCase` con `idUsuario=None`,
+    `HabilitarCategoriaEnCompetenciaUseCase`, `InscribirClubEnCompetenciaUseCase`,
+    `RegistrarJugadorUseCase`, `VincularJugadorAClubUseCase` y `AgregarJugadorAListaBuenaFeUseCase`).
+  - DTOs inmutables (`frozen`) en `src/aplicacion/dtos/ingest_dto.py`: `PreviewImportacionListaDTO`,
+    `ResultadoImportacionListaDTO`, `JugadorNuevoImportacionDTO`, `JugadorExistenteImportacionDTO`,
+    `JugadorAmbiguoImportacionDTO` y `CandidatoAmbiguoDTO` (cada candidato trae `jugador`,
+    `ya_en_lista` y `tiene_vinculo_vigente` para que la US-213 pueda distinguir homónimos).
+  - Club sugerido por `listado.club` (coincidencia exacta sin mayúsculas ni tildes contra
+    `listar_todos`), con override opcional mediante `id_club`.
+  - Un `Existente` (o candidato elegido de un `Ambiguo`) sin vínculo vigente se revincula
+    automáticamente con `fecha_presentacion` antes de agregarse a la lista; las fechas de
+    revinculación y todas las elecciones de ambiguos se validan antes de escribir nada.
+  - Los nombres repetidos dentro del mismo archivo se deduplican para `Nuevo` y `Existente`; los
+    jugadores que ya estaban en la lista y no aparecen en el archivo nunca se quitan y se informan
+    ordenados en `ausentes_en_archivo`.
+  - Tests: 12 tests de integración en SQLite en memoria en
+    `tests/integration/test_importar_lista_buena_fe.py` usando los fixtures reales de Excel y PDF.
 
 #### US-213 — Importar la Lista desde un Archivo en Pantalla
 
-- **Esfuerzo:** S (1-2 días) · **Prioridad:** Alta · **Depende de:** US-212 · **Toca la base:** no
+- **Esfuerzo:** S (1-2 días) · **Prioridad:** Alta · **Depende de:** US-212 · **Toca la base:** no ·
+  **Estado:** 🔧 Implementada en `feature/importar-lista-pantalla` (apilada sobre
+  `feature/importar-lista-buena-fe`), falta el PR
 - **Objetivo:** que el DT importe un listado desde `ListaBuenaFeScreen` sin tipear nombres.
 - **Criterios de Aceptación:**
   - **AC1:** botón "Importar desde archivo" en `ListaBuenaFeScreen` (US-107). El `FilePicker`
@@ -1863,7 +1887,28 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   - **AC3:** un error de formato se muestra en pantalla con lo que faltó, sin traceback.
 - **Testing Mínimo:** _manual guiado:_ importar el fixture, resolver un ambiguo y volver a importar
   (no duplica). Pantalla construida sin ventana, como las del Hito 1.
-- **Archivos:** `src/infraestructura/ui/flet/screens/lista_buena_fe_screen.py`.
+- **Archivos:** `src/infraestructura/ui/flet/screens/lista_buena_fe_screen.py`,
+  `src/infraestructura/ui/flet/app.py`, `tests/unit/test_lista_buena_fe_screen.py`.
+- **Cómo quedó:**
+  - En `ListaBuenaFeScreen` se agregó el botón `"Importar desde archivo"` junto al desplegable de
+    inscripciones y un `ft.FilePicker` registrado en `page.services` (API de Flet 1.1.3 con
+    `await file_picker.pick_files(...)`). Las extensiones permitidas salen dinámicamente de
+    `LECTORES_LISTADO` (`extensiones_listado()`), sin hardcodear formatos (AC1).
+  - La vista previa se muestra en un panel integrado (`PANEL_IMPORTACION`) dentro de la pantalla con
+    selectores de competencia, categoría y club destino (`Del archivo` o `Club activo`), avisos de
+    creación (club, habilitación de categoría, inscripción), secciones de ambiguos, nuevos,
+    existentes y ausentes en el archivo, y botones `"Confirmar importación"` / `"Descartar"` (AC2).
+  - Cada ambiguo se resuelve con un `Dropdown` (`ambiguo_<indice>`) que lista los candidatos
+    distinguiendo año de nacimiento, vínculo vigente/desvinculado y si ya está en la lista, más la
+    opción `"Es otro jugador"`.
+  - La lectura (`leer_listado`), la vista previa (`preview`) y la confirmación (`confirmar`) corren
+    bajo `ejecutar_mostrando_errores`, mostrando en pantalla los mensajes de `FormatoArchivoInvalidoError`
+    y `DatoInvalidoError` sin traceback (AC3).
+  - `ImportarListaBuenaFeUseCase` quedó cableado en `Dependencias` y `construir_dependencias` en
+    `src/infraestructura/ui/flet/app.py`.
+  - Tests: 7 tests nuevos en `tests/unit/test_lista_buena_fe_screen.py` (AC1–AC3 + flujo completo sin
+    ventana sobre SQLite en memoria importando el fixture real, resolviendo un ambiguo y volviendo a
+    importar sin duplicar).
 
 #### US-201 — Lectura de la Planilla de Partido en Excel
 
