@@ -41,7 +41,7 @@ uv run pytest -v --cov=src --cov-report=html   # con reporte de cobertura (tambi
 | --- | --- |
 | `tests/unit/` | Tests que **no tocan SQLite**: entidades, excepciones, casos de uso (con repositorios falsos), `SessionManager`, pantallas y router de la GUI (sin ventana), helpers. `ayudantes_flet.py` no es un test: son funciones para buscar controles dentro de una pantalla |
 | `tests/integration/` | Tests con **SQLite real** en memoria (repositorios, esquema y vistas SQL), el flujo registro → login → sesión, la sesión recordada y el club activo al reabrir la app (`test_sesion_club_activo_flujo.py`, con el archivo de sesión en `tmp_path`), el archivo JSON de la sesión y el recorrido completo de los casos de uso contra una base temporal |
-| `tests/conftest.py` | Fixtures compartidas: `prohibir_abrir_la_ventana` (automática, ver 9.4), bases de datos en memoria (`db_conexion`, `db_conexion_sin_seed`, `db_conexion_sandbox`) y **fábricas de datos** (`crear_jugador`, `crear_partido`, `crear_boxscore`) |
+| `tests/conftest.py` | Fixtures compartidas: `prohibir_abrir_la_ventana` (automática, ver 9.4), bases de datos en memoria (`db_conexion`, `db_conexion_sin_seed`) y **fábricas de datos** (`crear_jugador`, `crear_partido`, `crear_boxscore`) |
 | `pyproject.toml` → `[tool.pytest.ini_options]` | `pythonpath = src` (los tests importan `dominio`, `aplicacion`… directo) y `testpaths = tests` |
 | `pyproject.toml` → `[tool.coverage.*]` | Qué medir (con cobertura de ramas, `branch = true`) y el mínimo de cobertura (`fail_under`) |
 
@@ -429,9 +429,10 @@ def crear_boxscore():
 **Cómo se usa en un test:** solo se nombra lo que importa.
 
 ```python
-def test_guardar_boxscore_con_referencia_inexistente_devuelve_none(db_conexion, crear_boxscore):
-    boxscore = crear_boxscore(idJugador=40000)        # todo válido, salvo el jugador
-    assert SqlitePartidoRepositorio(db_conexion).guardar_boxscore(boxscore=boxscore) is None
+def test_save_with_boxscore_con_referencia_inexistente_no_guarda(db_conexion, crear_partido):
+    partido = crear_partido(idCompetencia=205)        # todo válido, salvo la competencia
+    with pytest.raises(PersistenciaError):
+        SqlitePartidoRepositorio(db_conexion).save_with_boxscore(partido, [])
 ```
 
 Se lee de un vistazo qué se está probando. Fábricas disponibles: `crear_jugador`, `crear_partido`, `crear_boxscore`.

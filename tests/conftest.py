@@ -57,23 +57,6 @@ def db_conexion_sin_seed():
     manager.close_connection()
 
 
-@pytest.fixture
-def db_conexion_sandbox():
-    manager = SQLiteManager(
-        db_path=":memory:",
-        migrations_dir=ruta.MIGRATIONS_DIR,
-        views_path=ruta.VISTA_SQL,
-        seed_path=ruta.SEED_SQL,
-    )
-
-    conexion = manager.connect()
-    manager.inicializar_schema()
-    manager.cargar_seed()
-
-    yield conexion
-    manager.close_connection()
-
-
 # --------------------------------------------------------------------------------------
 # Fabricas de datos de prueba (patron **overrides)
 #

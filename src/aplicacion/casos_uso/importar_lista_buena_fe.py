@@ -56,7 +56,7 @@ from dominio.exceptions import (
 from dominio.repositorios.club_repositorio import ClubRepositorio
 from dominio.repositorios.competencia_repositorio import CompetenciaRepositorio
 from dominio.repositorios.jugador_repositorio import JugadorRepositorio
-from utils import id_persistido
+from utils import fecha_iso, id_persistido
 
 # logging de la biblioteca estandar: el correlation_id lo agrega el handler (US-110).
 logger = logging.getLogger(__name__)
@@ -76,17 +76,6 @@ def _a_jugador_dto(jugador: Jugador) -> JugadorDTO:
 def _ordenar_jugadores(jugadores: list[JugadorDTO]) -> tuple[JugadorDTO, ...]:
     """Ordena una lista de jugadores por apellido y nombre (sin tildes ni mayusculas)."""
     return tuple(sorted(jugadores, key=lambda j: (clave_texto(j.apellido), clave_texto(j.nombre), j.id)))
-
-
-def _validar_fecha(fecha: str | None) -> str:
-    """Valida la fecha de presentacion (AAAA-MM-DD) o usa la fecha de hoy si no se indico."""
-    if fecha is None:
-        return date.today().isoformat()
-    texto = fecha.strip()
-    try:
-        return date.fromisoformat(texto).isoformat()
-    except ValueError as e:
-        raise DatoInvalidoError(f"La fecha '{fecha}' no es valida (esperado AAAA-MM-DD).") from e
 
 
 @dataclass(frozen=True)
@@ -202,7 +191,10 @@ class ImportarListaBuenaFeUseCase:
         Returns:
             ResultadoImportacionListaDTO: Resumen de todo lo creado, revinculado, agregado e informado.
         """
-        fecha = _validar_fecha(fecha_presentacion)
+        # Sin fecha de presentacion se usa la de hoy
+        fecha = date.today().isoformat() if fecha_presentacion is None else fecha_iso(fecha_presentacion)
+        if fecha is None:
+            raise DatoInvalidoError(f"La fecha '{fecha_presentacion}' no es valida (esperado AAAA-MM-DD).")
         analisis = self._analizar(listado, id_competencia, id_categoria, id_club)
         preview = analisis.preview
 

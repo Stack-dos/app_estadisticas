@@ -6,6 +6,7 @@ externa).
 """
 
 import unicodedata
+from datetime import date
 
 
 def normalizar_texto(texto: str) -> str:
@@ -21,6 +22,17 @@ def normalizar_texto(texto: str) -> str:
     descompuesto = unicodedata.normalize("NFD", texto.strip())
     sin_tildes = "".join(ch for ch in descompuesto if unicodedata.category(ch) != "Mn")
     return sin_tildes.casefold()
+
+
+def fecha_iso(texto: str) -> str | None:
+    """Devuelve la fecha ``AAAA-MM-DD`` de ``texto`` (sin espacios en los bordes), o None si no es una fecha valida.
+
+    Cada caso de uso arma su propio mensaje de error: aca no se puede importar ``DatoInvalidoError``.
+    """
+    try:
+        return date.fromisoformat(texto.strip()).isoformat()
+    except ValueError:
+        return None
 
 
 def id_persistido(valor: int | None, entidad: str) -> int:

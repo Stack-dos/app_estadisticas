@@ -1,21 +1,21 @@
 import sqlite3
 
 
-def test_conexion(db_conexion_sandbox):
-    assert isinstance(db_conexion_sandbox, sqlite3.Connection)
+def test_conexion(db_conexion):
+    assert isinstance(db_conexion, sqlite3.Connection)
 
 
-def test_select(db_conexion_sandbox):
-    db_conexion_sandbox.row_factory = sqlite3.Row
-    cursor = db_conexion_sandbox.cursor()
+def test_select(db_conexion):
+    db_conexion.row_factory = sqlite3.Row
+    cursor = db_conexion.cursor()
     cursor.execute("SELECT * FROM v_partidos_resumen")
     partidos = cursor.fetchall()
     assert partidos is not None
 
 
-def test_insert(db_conexion_sandbox):
-    db_conexion_sandbox.row_factory = sqlite3.Row
-    cursor = db_conexion_sandbox.cursor()
+def test_insert(db_conexion):
+    db_conexion.row_factory = sqlite3.Row
+    cursor = db_conexion.cursor()
 
     cursor.execute(
         """
@@ -23,7 +23,7 @@ def test_insert(db_conexion_sandbox):
         VALUES ('Facundo', 'Campazzo', 1991)
     """
     )
-    db_conexion_sandbox.commit()  # Guardamos los cambios
+    db_conexion.commit()  # Guardamos los cambios
 
     # Comprobamos que se guardó
     cursor.execute("SELECT * FROM jugador WHERE apellido = 'Campazzo'")

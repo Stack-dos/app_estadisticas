@@ -58,8 +58,6 @@ classDiagram
         <<interface>>
         +buscar_por_club(id_club) list
         +buscar_por_id(idPartido) Partido
-        +guardar_partido(partido) Partido
-        +guardar_boxscore(boxscore) JugadorPartido
     }
 
     class JugadorRepositorio {
@@ -192,7 +190,6 @@ classDiagram
         +connect()
         +inicializar_schema()
         +cargar_seed()
-        +get_connection()
         +close_connection()
         +limpieza()
     }

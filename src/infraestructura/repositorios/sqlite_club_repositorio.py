@@ -33,21 +33,6 @@ class SqliteClubRepositorio(ClubRepositorio):
             nombre=row["nombre"],
         )
 
-    def _row_to_entity_UsuarioClub(self, row: sqlite3.Row) -> UsuarioClub:
-        """Convierte una fila de la base de datos en una entidad UsuarioClub.
-
-        Args:
-            row (sqlite3.Row): Fila de la base de datos que representa un usuario en un club.
-
-        Returns:
-            UsuarioClub: Entidad UsuarioClub construida a partir de la fila.
-        """
-        return UsuarioClub(
-            idClub=row["idClub"],
-            idUsuario=row["idUsuario"],
-            rol=row["rolEntrenador"],
-        )
-
     def buscar_por_id_usuario(self, id_usuario: int) -> list[Club] | None:
         """Funcion que se encarga de buscar los clubes a los que pertenece un usuario
 

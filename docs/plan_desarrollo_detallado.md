@@ -695,7 +695,7 @@ en las PR de cada una.
 - `ClubRepositorio`: `buscar_por_id_usuario`, `buscar_por_id`, `buscar_por_nombre`, `guardar(club: Club)`, `link_user_to_club(us_club: UsuarioClub)`.
 - `JugadorRepositorio`: `buscar_por_id`, `buscar_por_dni` _(se quita en el ajuste previo a la US-105)_, `buscar_por_club`, `guardar(jugador: Jugador)`, `link_to_club(jc: JugadorClub)`, `club_activo`.
 - `CompetenciaRepositorio`: `guardar_competencia(compe:Competencia)`, `buscar_competencia_por_id`, `obtener_todas_competencias`, `guardar_categoria(cat:Categoria)`, `obtener_categorias`, `guardar_inscripcion(inscripcion: Inscripcion)`, `buscar_inscripcion_por_id`, `obtener_inscripciones_por_club`, `guardar_lista_buena_fe(listaBF: ListaBuenaFe)`, `obtener_lista_por_inscripcion` _(tipada `-> ListaBuenaFe` singular, coherente con la relación 1:1)_, `agregar_jugador_lista(idJugador, idListaBuenaFe)` y `obtener_jugadores_lista`.
-- `PartidoRepositorio` (antes `JuegoRepositorio`): `buscar_por_club`, `buscar_por_id`, `guardar_partido(partido: Partido)`, `guardar_boxscore(boxscore: JugadorPartido)`, `save_with_boxscore` (atómico) y `resumen_por_club` (US-103).
+- `PartidoRepositorio` (antes `JuegoRepositorio`): `buscar_por_club`, `buscar_por_id`, `save_with_boxscore` (atómico) y `resumen_por_club` (US-103). _(`guardar_partido` y `guardar_boxscore` se borraron en F12, #138: nadie los usaba y duplicaban las validaciones de `save_with_boxscore`.)_
 
 **Capa de Infraestructura:**
 
@@ -740,7 +740,7 @@ en las PR de cada una.
 - **Lógica de validación** (`__post_init__` de entidades): tipos de todos los campos (`TypeError`: bug del programa); y **reglas de valor** (`DatoInvalidoError`: error del usuario, llega a la CLI como mensaje): nombres de `Club`, `Jugador` (nombre y apellido), `Competencia` y `Categoria` no vacíos (ni solo espacios); `Jugador.dni` mayor a 0 _(se quita en el ajuste previo a la US-105)_; `Jugador.anioNacimiento` mayor a 1900 y no posterior al año actual; `Competencia.anio` mayor a 1900 ; en `JugadorPartido`, tiros convertidos ≤ lanzados, minutos entre 0 y 48, valores no negativos y `puntos = T2C·2 + T3C·3 + T1C`.
 - **Modelo de lectura:** `PartidoResumen` (dataclass sin validación, es lo que devuelve la vista `v_partidos_resumen`: fecha, estadio, competencia, año y nombres de los dos clubes).
 - **Propiedades calculadas:** `Jugador.nombre_completo` y `JugadorPartido.rebotes_totales` (defensivos + ofensivos); no se guardan en la base.
-- **Excepciones** (`src/dominio/exceptions.py`), todas hijas de `ErrorDeDominio`: `DNIDuplicadoError` _(se quita en el ajuste previo a la US-105)_, `ClubNoEncontradoError`, `JugadorNoEncontradoError`, `CompetenciaNoEncontradaError`, `CategoriaNoEncontradaError`, `InscripcionDuplicadaError`, `VinculoActivoExistenteError`, `CategoriaDuplicadaError`, `InscripcionNoEncontradaError`, `ListaBuenaFeNoEncontradaError`, `JugadorYaEnListaError`, `JugadorNoPerteneceAlClubError`, `JugadorNoEstaEnListaError`, `JugadorSinVinculoActivoError`, `VinculoSuperpuestoError`, `DatoInvalidoError` (además hereda de `ValueError`, para que el código que ya atrapaba `ValueError` siga funcionando), `UsuarioNoEncontradoError` y `CredencialesInvalidasError`.
+- **Excepciones** (`src/dominio/exceptions.py`), todas hijas de `ErrorDeDominio`: `DNIDuplicadoError` _(se quita en el ajuste previo a la US-105)_, `ClubNoEncontradoError`, `JugadorNoEncontradoError`, `CompetenciaNoEncontradaError`, `CategoriaNoEncontradaError`, `InscripcionDuplicadaError`, `VinculoActivoExistenteError`, `CategoriaDuplicadaError`, `InscripcionNoEncontradaError`, `ListaBuenaFeNoEncontradaError`, `JugadorYaEnListaError`, `JugadorNoPerteneceAlClubError`, `JugadorNoEstaEnListaError`, `JugadorSinVinculoActivoError`, `VinculoSuperpuestoError`, `DatoInvalidoError` (además hereda de `ValueError`, para que el código que ya atrapaba `ValueError` siga funcionando) y `CredencialesInvalidasError`. _(`UsuarioNoEncontradoError` se borró en F12, #138: nadie la lanzaba.)_
 
 **Capa de Aplicación** ✅ (`src/aplicacion/`):
 
@@ -2102,6 +2102,12 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   `tests/integration/test_importar_tanda.py`.
 
 ### Épica H2-E2: Motor Estadístico Avanzado (v1.2.0)
+
+> **pandas no está instalado (F12, #138, decisión D7 del 2026-12-20).** Se sacó porque nadie lo
+> importaba y viajaba en el instalador. Las menciones a `DataFrame`, `pandas.read_sql()` y
+> `PandasAnalyticsService` de esta épica son la propuesta original, no algo que ya exista: la primera
+> US que lo necesite (probablemente la US-202) decide si lo vuelve a agregar o si alcanza con SQL y
+> Python, y actualiza esta épica.
 
 Las tres primeras historias son funciones puras sobre `DataFrame` y no dependen de nada: se pueden
 tomar en paralelo con la H2-E1. La US-203 tampoco depende de nada y abre la lectura de datos.
