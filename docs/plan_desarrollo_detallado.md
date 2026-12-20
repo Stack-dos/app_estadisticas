@@ -1901,7 +1901,9 @@ los que usa.
 
 #### US-213 — Importar la Lista desde un Archivo en Pantalla
 
-- **Esfuerzo:** S (1-2 días) · **Prioridad:** Alta · **Depende de:** US-212 · **Toca la base:** no
+- **Esfuerzo:** S (1-2 días) · **Prioridad:** Alta · **Depende de:** US-212 · **Toca la base:** no ·
+  **Estado:** 🔧 Implementada en `feature/importar-lista-pantalla` (apilada sobre
+  `feature/importar-lista-buena-fe`), falta el PR
 - **Objetivo:** que el DT importe un listado desde `ListaBuenaFeScreen` sin tipear nombres.
 - **Criterios de Aceptación:**
   - **AC1:** botón "Importar desde archivo" en `ListaBuenaFeScreen` (US-107). El `FilePicker`
@@ -1912,7 +1914,28 @@ los que usa.
   - **AC3:** un error de formato se muestra en pantalla con lo que faltó, sin traceback.
 - **Testing Mínimo:** _manual guiado:_ importar el fixture, resolver un ambiguo y volver a importar
   (no duplica). Pantalla construida sin ventana, como las del Hito 1.
-- **Archivos:** `src/infraestructura/ui/flet/screens/lista_buena_fe_screen.py`.
+- **Archivos:** `src/infraestructura/ui/flet/screens/lista_buena_fe_screen.py`,
+  `src/infraestructura/ui/flet/app.py`, `tests/unit/test_lista_buena_fe_screen.py`.
+- **Cómo quedó:**
+  - En `ListaBuenaFeScreen` se agregó el botón `"Importar desde archivo"` junto al desplegable de
+    inscripciones y un `ft.FilePicker` registrado en `page.services` (API de Flet 1.1.3 con
+    `await file_picker.pick_files(...)`). Las extensiones permitidas salen dinámicamente de
+    `LECTORES_LISTADO` (`extensiones_listado()`), sin hardcodear formatos (AC1).
+  - La vista previa se muestra en un panel integrado (`PANEL_IMPORTACION`) dentro de la pantalla con
+    selectores de competencia, categoría y club destino (`Del archivo` o `Club activo`), avisos de
+    creación (club, habilitación de categoría, inscripción), secciones de ambiguos, nuevos,
+    existentes y ausentes en el archivo, y botones `"Confirmar importación"` / `"Descartar"` (AC2).
+  - Cada ambiguo se resuelve con un `Dropdown` (`ambiguo_<indice>`) que lista los candidatos
+    distinguiendo año de nacimiento, vínculo vigente/desvinculado y si ya está en la lista, más la
+    opción `"Es otro jugador"`.
+  - La lectura (`leer_listado`), la vista previa (`preview`) y la confirmación (`confirmar`) corren
+    bajo `ejecutar_mostrando_errores`, mostrando en pantalla los mensajes de `FormatoArchivoInvalidoError`
+    y `DatoInvalidoError` sin traceback (AC3).
+  - `ImportarListaBuenaFeUseCase` quedó cableado en `Dependencias` y `construir_dependencias` en
+    `src/infraestructura/ui/flet/app.py`.
+  - Tests: 7 tests nuevos en `tests/unit/test_lista_buena_fe_screen.py` (AC1–AC3 + flujo completo sin
+    ventana sobre SQLite en memoria importando el fixture real, resolviendo un ambiguo y volviendo a
+    importar sin duplicar).
 
 #### US-201 — Lectura de la Planilla de Partido en Excel
 
