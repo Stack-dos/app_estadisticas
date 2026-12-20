@@ -37,6 +37,8 @@ from aplicacion.servicios.identificador_jugadores import (
     Existente,
     IdentificadorJugadores,
     Nuevo,
+    clave_nombre,
+    clave_texto,
     separar_nombre,
 )
 from dominio.entidades.club import Club
@@ -53,20 +55,10 @@ from dominio.exceptions import (
 from dominio.repositorios.club_repositorio import ClubRepositorio
 from dominio.repositorios.competencia_repositorio import CompetenciaRepositorio
 from dominio.repositorios.jugador_repositorio import JugadorRepositorio
-from utils import id_persistido, normalizar_texto
+from utils import id_persistido
 
 # logging de la biblioteca estandar: el correlation_id lo agrega el handler (US-110).
 logger = logging.getLogger(__name__)
-
-
-def _clave_texto(texto: str) -> str:
-    """Clave normalizada sin tildes, mayusculas ni espacios de mas."""
-    return " ".join(normalizar_texto(texto).split())
-
-
-def _clave_persona(nombre: str, apellido: str) -> str:
-    """Clave para evitar crear dos veces al mismo jugador nuevo si viene repetido en el archivo."""
-    return f"{_clave_texto(apellido)}|{_clave_texto(nombre)}"
 
 
 def _a_jugador_dto(jugador: Jugador) -> JugadorDTO:
@@ -82,7 +74,7 @@ def _a_jugador_dto(jugador: Jugador) -> JugadorDTO:
 
 def _ordenar_jugadores(jugadores: list[JugadorDTO]) -> tuple[JugadorDTO, ...]:
     """Ordena una lista de jugadores por apellido y nombre (sin tildes ni mayusculas)."""
-    return tuple(sorted(jugadores, key=lambda j: (_clave_texto(j.apellido), _clave_texto(j.nombre), j.id)))
+    return tuple(sorted(jugadores, key=lambda j: (clave_texto(j.apellido), clave_texto(j.nombre), j.id)))
 
 
 def _validar_fecha(fecha: str | None) -> str:
@@ -435,7 +427,7 @@ class ImportarListaBuenaFeUseCase:
             # El club todavia no existe: todos los nombres son nuevos (validamos el formato igual).
             for indice, nombre_original in enumerate(listado.nombres):
                 nombre, apellido = separar_nombre(nombre_original)
-                clave = _clave_persona(nombre, apellido)
+                clave = clave_nombre(nombre, apellido)
                 if clave in claves_nuevos_vistas:
                     continue
                 claves_nuevos_vistas.add(clave)
@@ -448,7 +440,7 @@ class ImportarListaBuenaFeUseCase:
             identificaciones = self.identificador.identificar(listado.nombres, id_club_existente)
             for indice, (nombre_original, ident) in enumerate(zip(listado.nombres, identificaciones, strict=True)):
                 if isinstance(ident, Nuevo):
-                    clave = _clave_persona(ident.nombre, ident.apellido)
+                    clave = clave_nombre(ident.nombre, ident.apellido)
                     if clave in claves_nuevos_vistas:
                         continue
                     claves_nuevos_vistas.add(clave)
@@ -538,9 +530,9 @@ class ImportarListaBuenaFeUseCase:
         for club in clubes:
             if club.nombre.casefold() == nombre_sugerido.casefold():
                 return club, club.nombre
-        clave_buscada = _clave_texto(nombre_sugerido)
+        clave_buscada = clave_texto(nombre_sugerido)
         for club in clubes:
-            if _clave_texto(club.nombre) == clave_buscada:
+            if clave_texto(club.nombre) == clave_buscada:
                 return club, club.nombre
         return None, nombre_sugerido
 
