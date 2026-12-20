@@ -1,5 +1,6 @@
 """Tests del lector de la planilla de partido en Excel (US-201), contra el fixture anonimizado y filas a mano."""
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -7,6 +8,7 @@ from openpyxl import Workbook, load_workbook
 
 from aplicacion.dtos.ingest_dto import FilaPlanillaDTO
 from dominio.exceptions import FormatoArchivoInvalidoError
+from infraestructura.ingest.lectores import leer_planilla
 from infraestructura.ingest.planilla_partido import ENCABEZADOS, GRUPOS
 from infraestructura.ingest.planilla_partido_excel import filas_con_texto, leer_equipo, leer_planilla_excel
 
@@ -168,3 +170,15 @@ def test_cierra_el_archivo_aunque_falle(tmp_path):
         leer_planilla_excel(ruta)
 
     ruta.unlink()  # en Windows falla si quedo abierto
+
+
+def test_leer_planilla_elige_el_lector_aunque_la_extension_este_en_mayusculas(tmp_path):
+    ruta = shutil.copy(FIXTURE, tmp_path / "PLANILLA.XLSX")
+
+    assert leer_planilla(Path(ruta)) == leer_planilla_excel(FIXTURE)
+
+
+@pytest.mark.parametrize("nombre", ["planilla.xls", "planilla.txt", "planilla"])
+def test_leer_planilla_rechaza_una_extension_desconocida_sin_abrir_el_archivo(nombre):
+    with pytest.raises(FormatoArchivoInvalidoError, match=r"Se aceptan archivos \.xlsx"):
+        leer_planilla(Path(nombre))  # no existe: si lo abriera, daria FileNotFoundError
