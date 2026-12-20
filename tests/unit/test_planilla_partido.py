@@ -3,7 +3,13 @@
 import pytest
 
 from dominio.exceptions import FormatoArchivoInvalidoError
-from infraestructura.ingest.planilla_partido import convertir_minutos, convertir_tiros, separar_titulo
+from infraestructura.ingest.planilla_partido import (
+    armar_fila,
+    convertir_entero,
+    convertir_minutos,
+    convertir_tiros,
+    separar_titulo,
+)
 
 TITULO = "Estadísticas - CLUB A vs CLUB B - U13MX - CORDOBA - ASOCIACIÓN - 2026 - CABB - 2025"
 
@@ -70,3 +76,21 @@ def test_limpia_los_espacios_de_mas_del_titulo():
 def test_rechaza_un_titulo_con_otro_formato(titulo):
     with pytest.raises(FormatoArchivoInvalidoError, match="título de la planilla"):
         separar_titulo(titulo)
+
+
+@pytest.mark.parametrize("texto", ["", "-1", "1.5", "1/8", "abc"])
+def test_rechaza_un_entero_con_otro_formato(texto):
+    with pytest.raises(FormatoArchivoInvalidoError, match="número entero"):
+        convertir_entero(texto)
+
+
+def test_el_error_de_una_fila_dice_de_quien_es():
+    celdas = ["4", "PEREZ, JUAN ", "", "2", "1/1", "100", "0/0", "0", "0/0", "0", *["0"] * 12]
+
+    with pytest.raises(FormatoArchivoInvalidoError, match=r"PEREZ, JUAN.*mm:ss"):
+        armar_fila(celdas)
+
+
+def test_rechaza_una_fila_con_columnas_de_menos():
+    with pytest.raises(FormatoArchivoInvalidoError, match="3 columnas"):
+        armar_fila(["4", "PEREZ, JUAN", "16:30"])

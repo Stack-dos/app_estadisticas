@@ -4,14 +4,45 @@ En los dos formatos los valores vienen como texto; aca se convierten, asi dan ex
 """
 
 import re
+from collections.abc import Sequence
 from typing import NamedTuple
 
+from aplicacion.dtos.ingest_dto import FilaPlanillaDTO
 from dominio.exceptions import FormatoArchivoInvalidoError
 from infraestructura.ingest.listado_jugadores import PARTES_TITULO, SEPARADOR_TITULO, limpiar
 
 INICIO_TITULO = "Estadísticas"
 SEPARADOR_CLUBES = " vs "
 FORMATO_TITULO = "Estadísticas - LOCAL vs VISITANTE - CATEGORÍA - CIUDAD - COMPETENCIA - TEMPORADA - ORGANIZADOR - AÑO"
+
+# Las dos filas que encabezan el bloque de cada equipo. Se exigen completas y en orden porque `A/I` se repite
+# (2P, 3P y TL) y `TC` es tiro de campo en los grupos y tapon convertido en los encabezados.
+GRUPOS = ("TC 2P", "TC 3P", "TL", "Rebotes", "TAP", "FAL")
+ENCABEZADOS = (
+    "Num.",
+    "Nombre",
+    "MIN",
+    "PTS",
+    "A/I",
+    "%",
+    "A/I",
+    "%",
+    "A/I",
+    "%",
+    "DEF",
+    "OF",
+    "Tot.",
+    "AST",
+    "REC",
+    "PER",
+    "TC",
+    "TR",
+    "FC",
+    "FR",
+    "VAL",
+    "+/-",
+)
+NOMBRE_TOTALES = "TOTALES"
 
 # En las dos: \d es un digito, + es "uno o mas", y cada par de parentesis guarda un numero (partes[1], partes[2]).
 # `mm:ss`: minutos de cualquier largo (TOTALES trae 200:00), dos puntos y segundos de 00 a 59
@@ -76,3 +107,58 @@ def convertir_tiros(texto: str) -> tuple[int, int]:
     if partes is None:
         raise FormatoArchivoInvalidoError(f"Los tiros '{texto}' no tienen el formato convertidos/lanzados.")
     return int(partes[1]), int(partes[2])
+
+
+def convertir_entero(texto: str) -> int:
+    """
+    Convierte una celda con un numero entero: `12` -> 12.
+
+    Raises:
+        FormatoArchivoInvalidoError: Si el texto no son solo digitos.
+    """
+    if not texto.strip().isdecimal():
+        raise FormatoArchivoInvalidoError(f"Se esperaba un número entero y se leyó '{texto}'.")
+    return int(texto)
+
+
+def armar_fila(celdas: Sequence[str]) -> FilaPlanillaDTO:
+    """
+    Arma la fila de un jugador, o la de `TOTALES`, con sus celdas en el orden de `ENCABEZADOS`.
+
+    Los `%`, `Num.`, `Tot.`, `VAL` y `+/-` se ignoran.
+
+    Raises:
+        FormatoArchivoInvalidoError: Si faltan o sobran celdas, o si un valor no se puede convertir. El mensaje
+            dice de quien es la fila.
+    """
+    if len(celdas) != len(ENCABEZADOS):
+        raise FormatoArchivoInvalidoError(f"Una fila tiene {len(celdas)} columnas y se esperaban {len(ENCABEZADOS)}.")
+    _, nombre, minutos, pts, tiros2, _, tiros3, _, tiros1, _, def_, of, _, *resto = celdas
+    ast, rec, per, tap_c, tap_r, fal_c, fal_r, _, _ = resto
+    nombre = limpiar(nombre)
+    try:
+        t2c, t2l = convertir_tiros(tiros2)
+        t3c, t3l = convertir_tiros(tiros3)
+        t1c, t1l = convertir_tiros(tiros1)
+        return FilaPlanillaDTO(
+            nombre=nombre,
+            minutos=convertir_minutos(minutos),
+            puntos=convertir_entero(pts),
+            t2c=t2c,
+            t2l=t2l,
+            t3c=t3c,
+            t3l=t3l,
+            t1c=t1c,
+            t1l=t1l,
+            rebotesDef=convertir_entero(def_),
+            rebotesOf=convertir_entero(of),
+            asistencias=convertir_entero(ast),
+            recuperos=convertir_entero(rec),
+            perdidas=convertir_entero(per),
+            taponesRealizados=convertir_entero(tap_c),
+            taponesRecibidos=convertir_entero(tap_r),
+            faltasCometidas=convertir_entero(fal_c),
+            faltasRecibidas=convertir_entero(fal_r),
+        )
+    except FormatoArchivoInvalidoError as e:
+        raise FormatoArchivoInvalidoError(f"Fila de '{nombre}': {e}") from e
