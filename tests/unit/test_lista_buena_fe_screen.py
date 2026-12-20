@@ -51,16 +51,18 @@ from infraestructura.ingest import lectores
 from infraestructura.repositorios.sqlite_club_repositorio import SqliteClubRepositorio
 from infraestructura.repositorios.sqlite_competencia_repositorio import SqliteCompetenciaRepositorio
 from infraestructura.repositorios.sqlite_jugador_repositorio import SqliteJugadorRepositorio
+from infraestructura.ui.flet.components.vista_previa_lista import (
+    OPCION_OTRO_JUGADOR,
+    TEXTO_BOTON_CONFIRMAR_IMPORTACION,
+    TEXTO_BOTON_DESCARTAR_IMPORTACION,
+)
 from infraestructura.ui.flet.errores import MENSAJE_ERROR_INESPERADO
 from infraestructura.ui.flet.screens.lista_buena_fe_screen import (
     CASILLAS_PLANTEL,
-    OPCION_OTRO_JUGADOR,
     PANEL_IMPORTACION,
     PLANTEL_COMPLETO,
     PLANTEL_VACIO,
     TABLA_LISTA_BUENA_FE,
-    TEXTO_BOTON_CONFIRMAR_IMPORTACION,
-    TEXTO_BOTON_DESCARTAR_IMPORTACION,
     TEXTO_BOTON_IMPORTAR,
     crear_lista_buena_fe_view,
     extensiones_listado,
@@ -148,6 +150,12 @@ def armar(page, mocks, sesion):
 
 def _errores_visibles(vista: ft.View) -> list[str]:
     return [c.value for c in controles(vista) if isinstance(c, ft.Text) and c.color == ft.Colors.ERROR and c.value]
+
+
+def _visibles(raiz: ft.BaseControl) -> list[ft.BaseControl]:
+    """Los controles que se ven: descarta los que estan dentro de uno oculto."""
+    ocultos = {id(hijo) for c in controles(raiz) if not getattr(c, "visible", True) for hijo in controles(c)}
+    return [c for c in controles(raiz) if id(c) not in ocultos]
 
 
 def _confirmar_ultimo_dialogo(page: MagicMock) -> None:
@@ -368,11 +376,9 @@ def test_vista_previa_muestra_nuevos_existentes_ambiguos_y_ausentes_y_permite_de
     panel = por_clave(vista, PANEL_IMPORTACION)
     assert panel.visible is True
     contenido_panel = textos(panel)
-    assert any("Pedro Gomez" in t for t in contenido_panel)
-    assert any("Manu Ginobili" in t and "ya en lista" in t for t in contenido_panel)
-    assert any("Luis Scola" in t and "se revinculará" in t for t in contenido_panel)
+    assert por_clave(vista, TABLA_LISTA_BUENA_FE) not in _visibles(vista)  # la vista previa reemplaza a las listas
     assert any("habilitará esta categoría" in t for t in contenido_panel)
-    assert any("ausentes en el archivo (1)" in t for t in contenido_panel)
+    assert any("no en el archivo (1)" in t for t in contenido_panel)
 
     dd_amb = por_clave(vista, "ambiguo_3")
     assert isinstance(dd_amb, ft.Dropdown)
@@ -381,6 +387,7 @@ def test_vista_previa_muestra_nuevos_existentes_ambiguos_y_ausentes_y_permite_de
 
     boton(vista, TEXTO_BOTON_DESCARTAR_IMPORTACION).on_click()
     assert panel.visible is False
+    assert por_clave(vista, TABLA_LISTA_BUENA_FE) in _visibles(vista)
     mocks["importar"].confirmar.assert_not_called()
 
 

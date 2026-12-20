@@ -1921,10 +1921,15 @@ los que usa.
     inscripciones y un `ft.FilePicker` registrado en `page.services` (API de Flet 1.1.3 con
     `await file_picker.pick_files(...)`). Las extensiones permitidas salen dinámicamente de
     `LECTORES_LISTADO` (`extensiones_listado()`), sin hardcodear formatos (AC1).
-  - La vista previa se muestra en un panel integrado (`PANEL_IMPORTACION`) dentro de la pantalla con
-    selectores de competencia, categoría y club destino (`Del archivo` o `Club activo`), avisos de
-    creación (club, habilitación de categoría, inscripción), secciones de ambiguos, nuevos,
-    existentes y ausentes en el archivo, y botones `"Confirmar importación"` / `"Descartar"` (AC2).
+  - La vista previa (`components/vista_previa_lista.py`) ocupa toda la pantalla en lugar de las listas
+    mientras se importa (`PANEL_IMPORTACION`). De arriba hacia abajo: lo que dice el archivo y los
+    selectores de competencia, categoría y club destino (`Del archivo` o `Club activo`), un aviso que no
+    bloquea si el destino no coincide con el archivo, los avisos de creación (club, habilitación de
+    categoría, inscripción), los contadores, los ambiguos, los botones `"Confirmar importación"` /
+    `"Descartar"`, una sola tabla con nuevos y existentes en el orden del archivo, y los ausentes en un
+    desplegable cerrado (AC2).
+  - `"Confirmar importación"` queda deshabilitado hasta resolver todos los ambiguos; al lado dice cuántos
+    faltan o cuántos jugadores se agregan.
   - Cada ambiguo se resuelve con un `Dropdown` (`ambiguo_<indice>`) que lista los candidatos
     distinguiendo año de nacimiento, vínculo vigente/desvinculado y si ya está en la lista, más la
     opción `"Es otro jugador"`.
@@ -1935,7 +1940,7 @@ los que usa.
     `src/infraestructura/ui/flet/app.py`.
   - Tests: 7 tests nuevos en `tests/unit/test_lista_buena_fe_screen.py` (AC1–AC3 + flujo completo sin
     ventana sobre SQLite en memoria importando el fixture real, resolviendo un ambiguo y volviendo a
-    importar sin duplicar).
+    importar sin duplicar) y los del componente en `tests/unit/test_vista_previa_lista.py`.
 
 #### US-201 — Lectura de la Planilla de Partido en Excel
 
