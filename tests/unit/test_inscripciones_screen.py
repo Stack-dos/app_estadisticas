@@ -225,19 +225,9 @@ def _resultado(vista: ft.View) -> str:
     return por_clave(vista, CLAVE_RESULTADO_INSCRIPCION).value or ""
 
 
-def test_al_inscribir_pasa_todo_el_plantel_a_la_lista_por_defecto(armar, mocks):
+def test_al_inscribir_arranca_con_lista_vacia_por_defecto(armar, mocks):
     vista = armar()
-    assert casilla(vista, "Agregar todo el plantel a la lista").value
-
-    _inscribir(vista)
-
-    mocks["agregar_lista"].ejecutar.assert_called_once_with(AgregarJugadoresListaDTO(idInscripcion=5, idJugadores=[1]))
-    assert _resultado(vista) == "Club inscripto. Se agregaron 1 jugador(es) a la lista."
-
-
-def test_si_se_desmarca_no_toca_la_lista(armar, mocks):
-    vista = armar()
-    casilla(vista, "Agregar todo el plantel a la lista").value = False
+    assert not casilla(vista, "Agregar todo el plantel a la lista").value
 
     _inscribir(vista)
 
@@ -245,11 +235,22 @@ def test_si_se_desmarca_no_toca_la_lista(armar, mocks):
     assert _resultado(vista) == "Club inscripto."
 
 
+def test_si_se_marca_pasa_todo_el_plantel_a_la_lista(armar, mocks):
+    vista = armar()
+    casilla(vista, "Agregar todo el plantel a la lista").value = True
+
+    _inscribir(vista)
+
+    mocks["agregar_lista"].ejecutar.assert_called_once_with(AgregarJugadoresListaDTO(idInscripcion=5, idJugadores=[1]))
+    assert _resultado(vista) == "Club inscripto. Se agregaron 1 jugador(es) a la lista."
+
+
 def test_avisa_los_jugadores_que_no_entraron_y_si_no_hay_plantel(armar, mocks):
     mocks["agregar_lista"].ejecutar.return_value = ResultadoAgregarJugadoresDTO(
         rechazados=[JugadorRechazadoDTO(idJugador=1, motivo="Ya está en otra lista")]
     )
     vista = armar()
+    casilla(vista, "Agregar todo el plantel a la lista").value = True
     _inscribir(vista)
     assert "1 no entraron" in _resultado(vista)
 
