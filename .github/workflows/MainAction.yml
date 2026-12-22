@@ -39,6 +39,9 @@ jobs:
         uses: pypa/gh-action-pip-audit@v1.1.0
         with:
           inputs: requirements-audit.txt
+          # CVE-2026-137940 (pillow 13.0.0, ImageMath con TIFF armado): no hay version corregida todavia.
+          # pillow llega solo por pdfplumber y la app no usa ImageMath. Sacar esta linea cuando salga el fix.
+          ignore-vulns: CVE-2026-137940
 
   # pip-audit revisa las dependencias que YA estan; este job revisa las que la PR AGREGA o cambia
   # (vulnerabilidades conocidas y licencias). Corre siempre para que "ci-ok" no lo vea salteado en un push,
