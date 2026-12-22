@@ -3,6 +3,7 @@
 from unittest.mock import MagicMock
 
 import pytest
+from dobles_prueba import UnidadDeTrabajoFalsa
 
 from aplicacion.casos_uso.eliminar_categoria import EliminarCategoriaUseCase
 from aplicacion.casos_uso.eliminar_competencia import EliminarCompetenciaUseCase
@@ -35,7 +36,7 @@ def test_eliminar_competencia_sin_uso_la_elimina(repo):
     repo.competencia_tiene_partidos.return_value = False
     repo.eliminar_competencia.return_value = True
 
-    assert EliminarCompetenciaUseCase(repo).ejecutar(1) is True
+    assert EliminarCompetenciaUseCase(repo, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(1) is True
     repo.eliminar_competencia.assert_called_once_with(1)
 
 
@@ -68,7 +69,7 @@ def test_eliminar_competencia_rechaza_si_no_existe_o_esta_en_uso(repo, setup, ex
     repo.competencia_tiene_partidos.return_value = setup.get("partidos", False)
 
     with pytest.raises(excepcion, match=fragmento):
-        EliminarCompetenciaUseCase(repo).ejecutar(1)
+        EliminarCompetenciaUseCase(repo, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(1)
 
     repo.eliminar_competencia.assert_not_called()
 
@@ -81,7 +82,7 @@ def test_eliminar_categoria_sin_uso_la_elimina(repo):
     repo.categoria_en_uso.return_value = False
     repo.eliminar_categoria.return_value = True
 
-    assert EliminarCategoriaUseCase(repo).ejecutar(2) is True
+    assert EliminarCategoriaUseCase(repo, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(2) is True
     repo.eliminar_categoria.assert_called_once_with(2)
 
 
@@ -89,7 +90,7 @@ def test_eliminar_categoria_inexistente_lanza_excepcion(repo):
     repo.obtener_categorias.return_value = []
 
     with pytest.raises(CategoriaNoEncontradaError, match="idCategoria=2"):
-        EliminarCategoriaUseCase(repo).ejecutar(2)
+        EliminarCategoriaUseCase(repo, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(2)
 
     repo.eliminar_categoria.assert_not_called()
 
@@ -99,7 +100,7 @@ def test_eliminar_categoria_en_uso_lanza_excepcion(repo):
     repo.categoria_en_uso.return_value = True
 
     with pytest.raises(CategoriaEnUsoError, match="esta en uso"):
-        EliminarCategoriaUseCase(repo).ejecutar(2)
+        EliminarCategoriaUseCase(repo, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(2)
 
     repo.eliminar_categoria.assert_not_called()
 
@@ -112,7 +113,7 @@ def test_eliminar_inscripcion_sin_partidos_la_elimina(repo):
     repo.inscripcion_tiene_partidos.return_value = False
     repo.eliminar_inscripcion.return_value = True
 
-    assert EliminarInscripcionUseCase(repo).ejecutar(5) is True
+    assert EliminarInscripcionUseCase(repo, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(5) is True
     repo.eliminar_inscripcion.assert_called_once_with(5)
 
 
@@ -120,7 +121,7 @@ def test_eliminar_inscripcion_inexistente_lanza_excepcion(repo):
     repo.buscar_inscripcion_por_id.return_value = None
 
     with pytest.raises(InscripcionNoEncontradaError, match="idInscripcion=5"):
-        EliminarInscripcionUseCase(repo).ejecutar(5)
+        EliminarInscripcionUseCase(repo, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(5)
 
 
 def test_eliminar_inscripcion_con_partidos_lanza_excepcion(repo):
@@ -128,7 +129,7 @@ def test_eliminar_inscripcion_con_partidos_lanza_excepcion(repo):
     repo.inscripcion_tiene_partidos.return_value = True
 
     with pytest.raises(InscripcionEnUsoError, match="partidos cargados"):
-        EliminarInscripcionUseCase(repo).ejecutar(5)
+        EliminarInscripcionUseCase(repo, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(5)
 
     repo.eliminar_inscripcion.assert_not_called()
 
@@ -142,7 +143,7 @@ def test_vaciar_lista_buena_fe_devuelve_cantidad_quitada(repo):
     repo.obtener_jugadores_lista.return_value = [JugadorListaBuenaFe(1, 8), JugadorListaBuenaFe(2, 8)]
     repo.vaciar_lista_buena_fe.return_value = True
 
-    assert VaciarListaBuenaFeUseCase(repo).ejecutar(5) == 2
+    assert VaciarListaBuenaFeUseCase(repo, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(5) == 2
     repo.vaciar_lista_buena_fe.assert_called_once_with(8)
 
 
@@ -151,16 +152,16 @@ def test_vaciar_lista_ya_vacia_devuelve_cero_sin_llamar_al_repo(repo):
     repo.obtener_lista_por_inscripcion.return_value = ListaBuenaFe("2026-03-01", 5, idListaBuenaFe=8)
     repo.obtener_jugadores_lista.return_value = []
 
-    assert VaciarListaBuenaFeUseCase(repo).ejecutar(5) == 0
+    assert VaciarListaBuenaFeUseCase(repo, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(5) == 0
     repo.vaciar_lista_buena_fe.assert_not_called()
 
 
 def test_vaciar_lista_con_inscripcion_o_lista_inexistente_lanza_excepcion(repo):
     repo.buscar_inscripcion_por_id.return_value = None
     with pytest.raises(InscripcionNoEncontradaError):
-        VaciarListaBuenaFeUseCase(repo).ejecutar(5)
+        VaciarListaBuenaFeUseCase(repo, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(5)
 
     repo.buscar_inscripcion_por_id.return_value = Inscripcion(1, 2, 3, idInscripcion=5)
     repo.obtener_lista_por_inscripcion.return_value = None
     with pytest.raises(ListaBuenaFeNoEncontradaError):
-        VaciarListaBuenaFeUseCase(repo).ejecutar(5)
+        VaciarListaBuenaFeUseCase(repo, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(5)

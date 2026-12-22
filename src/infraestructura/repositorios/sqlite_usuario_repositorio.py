@@ -102,7 +102,6 @@ class SqliteUsuarioRepositorio(UsuarioRepositorio):
             cursor = self.conexion.cursor()
             query = "INSERT INTO usuario (email, nombre, contrasenia) VALUES (?, ?, ?)"
             cursor.execute(query, (us_aux.email, us_aux.nombre, us_aux.password_hash))
-            self.conexion.commit()
             idUsuario = cursor.lastrowid
         except sqlite3.Error as e:
             raise PersistenciaError("No se pudo guardar el usuario.") from e

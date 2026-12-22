@@ -340,8 +340,8 @@ class TotalesEquipoFila:
 class JugadorRivalNuevo:
     """Un jugador del rival que todavia no existe en la base: se crea al guardar el partido (US-113).
 
-    `estadistica.idJugador` es un marcador (0): el repositorio lo reemplaza por el id real del jugador
-    que inserta, dentro de la misma transaccion.
+    `estadistica.idJugador` es un marcador (0): el caso de uso lo reemplaza por el id real del jugador
+    que da de alta, dentro de la misma unidad de trabajo (F08).
     """
 
     jugador: Jugador

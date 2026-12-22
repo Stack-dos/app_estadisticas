@@ -1,8 +1,10 @@
 """Tests unitarios del caso de uso de partidos, con un repositorio falso (`unittest.mock`)."""
 
+from contextlib import nullcontext
 from unittest.mock import MagicMock
 
 import pytest
+from dobles_prueba import UnidadDeTrabajoFalsa
 
 from aplicacion.casos_uso.cargar_partido import CargarPartidoUseCase
 from aplicacion.casos_uso.eliminar_partido import EliminarPartidoUseCase
@@ -20,6 +22,7 @@ from aplicacion.dtos.partido_dto import (
     PartidoResumenDTO,
     TotalesEquipoDTO,
 )
+from aplicacion.servicios.unidad_de_trabajo import UnidadDeTrabajo
 from dominio.entidades.club import Club
 from dominio.entidades.competencia import Inscripcion, JugadorListaBuenaFe, ListaBuenaFe
 from dominio.entidades.jugador import Jugador
@@ -43,6 +46,7 @@ from dominio.exceptions import (
     JugadorNoEstaEnListaError,
     JugadorNoPerteneceAlClubError,
 )
+from dominio.repositorios.club_repositorio import ClubRepositorio
 from dominio.repositorios.competencia_repositorio import CompetenciaRepositorio
 from dominio.repositorios.jugador_repositorio import JugadorRepositorio
 from dominio.repositorios.partido_repositorio import PartidoRepositorio
@@ -199,13 +203,35 @@ def repo_jugador():
     return repo
 
 
+class _UnidadDeTrabajoFalsa(UnidadDeTrabajo):
+    def transaccion(self):
+        return nullcontext()
+
+
 @pytest.fixture
-def uc(repo_partido, repo_competencia_con_listas, repo_jugador):
+def repo_club():
+    """El club rival nuevo se guarda con id 77."""
+    repo = MagicMock(spec=ClubRepositorio)
+    repo.guardar.side_effect = lambda club: Club(club.nombre, idClub=77)
+    return repo
+
+
+@pytest.fixture
+def uc(repo_partido, repo_competencia_con_listas, repo_jugador, repo_club):
     repo_partido.save_with_boxscore.return_value = (
         Partido("2026-08-10", "Estadio Atenas", 1, 1, 1, 2, idPartido=42),
         [],
     )
-    return CargarPartidoUseCase(repo_partido, repo_competencia_con_listas, repo_jugador)
+    # Alta del rival (F08): la inscripcion nueva tiene la lista 300 y los jugadores nuevos, ids desde 500.
+    repo_competencia_con_listas.inscribir_con_lista.side_effect = lambda insc, fecha: (
+        Inscripcion(insc.idClub, insc.idCategoria, insc.idCompetencia, idInscripcion=30),
+        ListaBuenaFe(fechaPresentacion=fecha, idInscripcion=30, idListaBuenaFe=300),
+    )
+    ids_nuevos = iter(range(500, 600))
+    repo_jugador.guardar.side_effect = lambda j: Jugador(j.nombre, j.apellido, idJugador=next(ids_nuevos))
+    return CargarPartidoUseCase(
+        repo_partido, repo_competencia_con_listas, repo_jugador, repo_club, _UnidadDeTrabajoFalsa()
+    )
 
 
 def _partido(cuartos: list[CuartoDTO] | None = None, local: int = 1, visitante: int = 2) -> PartidoDTO:
@@ -247,8 +273,6 @@ def test_cargar_partido_con_totales_del_rival_guarda_atomicamente(uc, repo_parti
         boxscore=[JugadorPartido(idJugador=1, idPartido=0, idClub=1, minutosJugados=20.0, puntos=10, t2c=5, t2l=8)],
         cuartos=None,
         totales=[EstadisticaEquipo(idClub=2, puntos=8, t2c=4, t2l=9)],
-        alta_rival=None,
-        club_rival_nuevo=None,
     )
 
 
@@ -332,18 +356,24 @@ def test_boxscore_propio_vacio_se_rechaza(uc):
         uc.ejecutar(_partido(), BoxscoreDTO(idClub=1), _totales_rival())
 
 
-def test_rival_inscripto_con_jugador_de_su_lista_no_da_de_alta_nada(uc, repo_partido):
+def test_rival_inscripto_con_jugador_de_su_lista_no_da_de_alta_nada(
+    uc, repo_partido, repo_competencia_con_listas, repo_jugador
+):
     rival = BoxscoreDTO(idClub=2, estadisticas=[EstadisticaInputDTO(idJugador=6, puntos=8, t2c=4, t2l=7)])
 
     uc.ejecutar(_partido(), _box_propio(), rival)
 
     _, kwargs = repo_partido.save_with_boxscore.call_args
-    assert kwargs["alta_rival"] is None
+    repo_competencia_con_listas.inscribir_con_lista.assert_not_called()
+    repo_competencia_con_listas.agregar_jugador_lista.assert_not_called()
+    repo_jugador.guardar.assert_not_called()
     assert kwargs["totales"] is None
     assert [f.idJugador for f in kwargs["boxscore"]] == [1, 6]
 
 
-def test_rival_inscripto_reconoce_por_nombre_sin_tildes_y_habilita_al_que_faltaba(uc, repo_partido):
+def test_rival_inscripto_reconoce_por_nombre_sin_tildes_y_habilita_al_que_faltaba(
+    uc, repo_partido, repo_competencia_con_listas, repo_jugador
+):
     rival = BoxscoreDTO(
         idClub=2,
         estadisticas=[
@@ -355,15 +385,16 @@ def test_rival_inscripto_reconoce_por_nombre_sin_tildes_y_habilita_al_que_faltab
     uc.ejecutar(_partido(), _box_propio(), rival)
 
     _, kwargs = repo_partido.save_with_boxscore.call_args
-    alta = kwargs["alta_rival"]
-    assert alta.idListaBuenaFe == 200  # ya estaba inscripto: no se crea otra inscripcion
-    assert alta.habilitar == [7]  # José Pérez era del club pero no estaba en la lista
-    assert [n.jugador.nombre_completo for n in alta.nuevos] == ["Ana Nueva"]
-    assert alta.nuevos[0].estadistica.puntos == 2
-    assert [f.idJugador for f in kwargs["boxscore"]] == [1, 7]
+    repo_competencia_con_listas.inscribir_con_lista.assert_not_called()  # ya estaba inscripto (lista 200)
+    # José Pérez (7) era del club pero no estaba en la lista; Ana Nueva se crea con el id 500.
+    assert [c.args for c in repo_competencia_con_listas.agregar_jugador_lista.call_args_list] == [(7, 200), (500, 200)]
+    repo_jugador.guardar.assert_called_once_with(Jugador("Ana", "Nueva"))
+    (vinculo,) = [c.args[0] for c in repo_jugador.link_to_club.call_args_list]
+    assert (vinculo.idJugador, vinculo.idClub, vinculo.fechaDesde) == (500, 2, "2026-08-10")
+    assert [(f.idJugador, f.puntos) for f in kwargs["boxscore"]] == [(1, 10), (7, 3), (500, 2)]
 
 
-def test_rival_sin_inscripcion_se_inscribe_solo_con_su_lista(uc, repo_partido):
+def test_rival_sin_inscripcion_se_inscribe_solo_con_su_lista(uc, repo_partido, repo_competencia_con_listas):
     partido = _partido(local=1, visitante=3)
     rival = BoxscoreDTO(
         idClub=3,
@@ -372,11 +403,12 @@ def test_rival_sin_inscripcion_se_inscribe_solo_con_su_lista(uc, repo_partido):
 
     uc.ejecutar(partido, _box_propio(), rival)
 
+    repo_competencia_con_listas.inscribir_con_lista.assert_called_once_with(
+        Inscripcion(idClub=3, idCategoria=1, idCompetencia=1), "2026-08-10"
+    )
+    repo_competencia_con_listas.agregar_jugador_lista.assert_called_once_with(500, 300)
     _, kwargs = repo_partido.save_with_boxscore.call_args
-    alta = kwargs["alta_rival"]
-    assert alta.idListaBuenaFe is None  # el repositorio crea inscripcion y lista
-    assert (alta.idClub, alta.idCompetencia, alta.idCategoria, alta.fecha) == (3, 1, 1, "2026-08-10")
-    assert len(alta.nuevos) == 1
+    assert [f.idJugador for f in kwargs["boxscore"]] == [1, 500]
 
 
 def test_rival_con_jugador_de_otro_club_por_id_se_rechaza(uc, repo_partido):
@@ -400,16 +432,19 @@ def test_rival_con_dos_homonimos_en_su_club_se_rechaza_sin_guardar(uc, repo_part
     repo_partido.save_with_boxscore.assert_not_called()
 
 
-def test_rival_reconoce_por_nombre_a_un_ex_jugador_del_club(uc, repo_partido, repo_jugador):
+def test_rival_reconoce_por_nombre_a_un_ex_jugador_del_club(
+    uc, repo_partido, repo_competencia_con_listas, repo_jugador
+):
     # Ya no tiene vinculo vigente (no esta en buscar_por_club), pero el club lo conoce: no se crea otro igual
     repo_jugador.listar_conocidos_del_club.side_effect = lambda id_club: [Jugador("Eva", "Antigua", idJugador=30)]
     fila = EstadisticaInputDTO(idJugador=None, nombre="Eva", apellido="Antigua", puntos=2, t2c=1, t2l=1)
 
     uc.ejecutar(_partido(), _box_propio(), BoxscoreDTO(idClub=2, estadisticas=[fila]))
 
+    repo_jugador.guardar.assert_not_called()
+    repo_competencia_con_listas.agregar_jugador_lista.assert_called_once_with(30, 200)
     _, kwargs = repo_partido.save_with_boxscore.call_args
-    assert kwargs["alta_rival"].nuevos == []
-    assert kwargs["alta_rival"].habilitar == [30]
+    assert [f.idJugador for f in kwargs["boxscore"]] == [1, 30]
 
 
 def test_rival_con_el_mismo_jugador_nuevo_dos_veces_se_rechaza(uc):
@@ -535,7 +570,7 @@ def test_mas_de_12_jugadores_en_un_equipo_se_rechaza(uc, repo_partido):
     repo_partido.save_with_boxscore.assert_not_called()
 
 
-def test_rival_nuevo_viaja_con_el_partido_para_crearse_en_la_misma_transaccion(uc, repo_partido):
+def test_rival_nuevo_se_crea_antes_del_partido_y_usa_su_id(uc, repo_partido, repo_club):
     uc.ejecutar(
         _partido(local=1, visitante=ID_CLUB_NUEVO),
         _box_propio(),
@@ -543,9 +578,10 @@ def test_rival_nuevo_viaja_con_el_partido_para_crearse_en_la_misma_transaccion(u
         nombre_rival_nuevo="  Pesca ",
     )
 
+    repo_club.guardar.assert_called_once_with(Club("Pesca"))
     _, kwargs = repo_partido.save_with_boxscore.call_args
-    assert kwargs["club_rival_nuevo"] == Club("Pesca")
-    assert kwargs["partido"].idClubVisitante == ID_CLUB_NUEVO
+    assert kwargs["partido"].idClubVisitante == 77
+    assert kwargs["totales"][0].idClub == 77
 
 
 @pytest.mark.parametrize(
@@ -604,5 +640,5 @@ def test_obtener_partido_inexistente_devuelve_none(repo_partido):
 def test_eliminar_partido_delega_en_el_repositorio(repo_partido):
     repo_partido.eliminar.return_value = True
 
-    assert EliminarPartidoUseCase(repo_partido).ejecutar(42)
+    assert EliminarPartidoUseCase(repo_partido, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(42)
     repo_partido.eliminar.assert_called_once_with(42)

@@ -1,6 +1,7 @@
 import logging
 
 from aplicacion.dtos.categoria_dto import CategoriaDTO, CrearCategoriaDTO
+from aplicacion.servicios.unidad_de_trabajo import UnidadDeTrabajo
 from dominio.entidades.competencia import Categoria
 from dominio.exceptions import CategoriaDuplicadaError
 from dominio.repositorios.competencia_repositorio import CompetenciaRepositorio
@@ -11,13 +12,15 @@ logger = logging.getLogger(__name__)
 
 
 class CrearCategoriaUseCase:
-    def __init__(self, repo: CompetenciaRepositorio):
+    def __init__(self, repo: CompetenciaRepositorio, unidad_de_trabajo: UnidadDeTrabajo):
         """
         Funcion que permite inicializar el caso de uso de crear una categoria
         Args:
             repo (CompetenciaRepositorio): Repositorio de competencias, categorias e inscripciones
+            unidad_de_trabajo (UnidadDeTrabajo): Transaccion de las escrituras (F08).
         """
         self.repo = repo
+        self._unidad_de_trabajo = unidad_de_trabajo
 
     def ejecutar(self, dto: CrearCategoriaDTO) -> CategoriaDTO | None:
         """
@@ -34,14 +37,15 @@ class CrearCategoriaUseCase:
         Returns:
             CategoriaDTO | None: DTO con la categoria creada, o None si no se pudo guardar
         """
-        categoria = Categoria(nombre=dto.nombre)
+        with self._unidad_de_trabajo.transaccion():
+            categoria = Categoria(nombre=dto.nombre)
 
-        nombre_normalizado = categoria.nombre.strip().lower()
-        if any(c.nombre.strip().lower() == nombre_normalizado for c in self.repo.obtener_categorias()):
-            raise CategoriaDuplicadaError(f"Ya existe una categoria con el nombre '{categoria.nombre.strip()}'")
+            nombre_normalizado = categoria.nombre.strip().lower()
+            if any(c.nombre.strip().lower() == nombre_normalizado for c in self.repo.obtener_categorias()):
+                raise CategoriaDuplicadaError(f"Ya existe una categoria con el nombre '{categoria.nombre.strip()}'")
 
-        resultado = self.repo.guardar_categoria(cat=categoria)
-        if resultado is None:
-            return None
-        logger.info("Categoria creada", extra={"evento": "categoria_creada", "id_categoria": resultado.idCategoria})
-        return CategoriaDTO(idCategoria=id_persistido(resultado.idCategoria, "Categoria"), nombre=resultado.nombre)
+            resultado = self.repo.guardar_categoria(cat=categoria)
+            if resultado is None:
+                return None
+            logger.info("Categoria creada", extra={"evento": "categoria_creada", "id_categoria": resultado.idCategoria})
+            return CategoriaDTO(idCategoria=id_persistido(resultado.idCategoria, "Categoria"), nombre=resultado.nombre)

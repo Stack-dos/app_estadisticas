@@ -169,17 +169,15 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
                 Si falla la base, lanza `PersistenciaError`.
         """
         try:
-            with self.conexion:
-                cursor = self.conexion.cursor()
-                sync_id = nuevo_sync_id()
-                ahora = ahora_utc()
-                cursor.execute(
-                    "INSERT INTO jugador (nombre, apellido, anioNacimiento, sync_id, updated_at) "
-                    "VALUES (?, ?, ?, ?, ?);",
-                    (jugador.nombre, jugador.apellido, jugador.anioNacimiento, sync_id, ahora),
-                )
-                id_jugador = cursor.lastrowid
-                registrar_outbox(cursor, "jugador", sync_id, "UPSERT", creado_en=ahora)
+            cursor = self.conexion.cursor()
+            sync_id = nuevo_sync_id()
+            ahora = ahora_utc()
+            cursor.execute(
+                "INSERT INTO jugador (nombre, apellido, anioNacimiento, sync_id, updated_at) VALUES (?, ?, ?, ?, ?);",
+                (jugador.nombre, jugador.apellido, jugador.anioNacimiento, sync_id, ahora),
+            )
+            id_jugador = cursor.lastrowid
+            registrar_outbox(cursor, "jugador", sync_id, "UPSERT", creado_en=ahora)
         except sqlite3.Error as e:
             raise PersistenciaError("No se pudo guardar el jugador.") from e
 
@@ -207,22 +205,21 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
         if jugador.idJugador is None:
             return None
         try:
-            with self.conexion:
-                cursor = self.conexion.cursor()
-                fila = cursor.execute(
-                    "SELECT sync_id FROM jugador WHERE idJugador = ? AND deleted_at IS NULL;",
-                    (jugador.idJugador,),
-                ).fetchone()
-                if fila is None:
-                    return None
-                sync_id = str(fila["sync_id"]) if fila["sync_id"] is not None else nuevo_sync_id()
-                ahora = ahora_utc()
-                cursor.execute(
-                    "UPDATE jugador SET nombre = ?, apellido = ?, anioNacimiento = ?, sync_id = ?, updated_at = ? "
-                    "WHERE idJugador = ? AND deleted_at IS NULL;",
-                    (jugador.nombre, jugador.apellido, jugador.anioNacimiento, sync_id, ahora, jugador.idJugador),
-                )
-                registrar_outbox(cursor, "jugador", sync_id, "UPSERT", creado_en=ahora)
+            cursor = self.conexion.cursor()
+            fila = cursor.execute(
+                "SELECT sync_id FROM jugador WHERE idJugador = ? AND deleted_at IS NULL;",
+                (jugador.idJugador,),
+            ).fetchone()
+            if fila is None:
+                return None
+            sync_id = str(fila["sync_id"]) if fila["sync_id"] is not None else nuevo_sync_id()
+            ahora = ahora_utc()
+            cursor.execute(
+                "UPDATE jugador SET nombre = ?, apellido = ?, anioNacimiento = ?, sync_id = ?, updated_at = ? "
+                "WHERE idJugador = ? AND deleted_at IS NULL;",
+                (jugador.nombre, jugador.apellido, jugador.anioNacimiento, sync_id, ahora, jugador.idJugador),
+            )
+            registrar_outbox(cursor, "jugador", sync_id, "UPSERT", creado_en=ahora)
         except sqlite3.Error as e:
             raise PersistenciaError("No se pudo actualizar el jugador.") from e
         if cursor.rowcount == 0:
@@ -249,24 +246,23 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
     def eliminar(self, id_jugador: int) -> bool:
         """Marca el jugador como eliminado (tombstone) y limpia vinculos locales (US-231)."""
         try:
-            with self.conexion:
-                cursor = self.conexion.cursor()
-                fila = cursor.execute(
-                    "SELECT sync_id FROM jugador WHERE idJugador = ? AND deleted_at IS NULL;",
-                    (id_jugador,),
-                ).fetchone()
-                if fila is None:
-                    return False
-                sync_id = str(fila["sync_id"]) if fila["sync_id"] is not None else nuevo_sync_id()
-                ahora = ahora_utc()
-                cursor.execute("DELETE FROM jugadorClub WHERE idJugador = ?;", (id_jugador,))
-                cursor.execute("DELETE FROM jugadorListaBuenaFe WHERE idJugador = ?;", (id_jugador,))
-                cursor.execute(
-                    "UPDATE jugador SET sync_id = ?, updated_at = ?, deleted_at = ? "
-                    "WHERE idJugador = ? AND deleted_at IS NULL;",
-                    (sync_id, ahora, ahora, id_jugador),
-                )
-                registrar_outbox(cursor, "jugador", sync_id, "DELETE", creado_en=ahora)
+            cursor = self.conexion.cursor()
+            fila = cursor.execute(
+                "SELECT sync_id FROM jugador WHERE idJugador = ? AND deleted_at IS NULL;",
+                (id_jugador,),
+            ).fetchone()
+            if fila is None:
+                return False
+            sync_id = str(fila["sync_id"]) if fila["sync_id"] is not None else nuevo_sync_id()
+            ahora = ahora_utc()
+            cursor.execute("DELETE FROM jugadorClub WHERE idJugador = ?;", (id_jugador,))
+            cursor.execute("DELETE FROM jugadorListaBuenaFe WHERE idJugador = ?;", (id_jugador,))
+            cursor.execute(
+                "UPDATE jugador SET sync_id = ?, updated_at = ?, deleted_at = ? "
+                "WHERE idJugador = ? AND deleted_at IS NULL;",
+                (sync_id, ahora, ahora, id_jugador),
+            )
+            registrar_outbox(cursor, "jugador", sync_id, "DELETE", creado_en=ahora)
         except sqlite3.Error as e:
             raise PersistenciaError("No se pudo eliminar el jugador.") from e
         return cursor.rowcount > 0
@@ -285,7 +281,6 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
             cursor = self.conexion.cursor()
             query = "INSERT INTO jugadorClub (idJugador, idClub, fechaDesde) VALUES (?, ?, ?)"
             cursor.execute(query, (jc.idJugador, jc.idClub, jc.fechaDesde))
-            self.conexion.commit()
         except sqlite3.IntegrityError as e:
             if str(e) == "UNIQUE constraint failed: jugadorClub.idJugador":
                 raise VinculoActivoExistenteError(
@@ -388,7 +383,6 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
                 "UPDATE jugadorClub SET fechaHasta = ? WHERE idJugador = ? AND idClub = ? AND fechaDesde = ?;",
                 (fecha_hasta, id_jugador, vigente["idClub"], vigente["fechaDesde"]),
             )
-            self.conexion.commit()
         except sqlite3.Error as e:
             raise PersistenciaError("No se pudo cerrar el vínculo del jugador con el club.") from e
 

@@ -4,6 +4,7 @@ from aplicacion.casos_uso.eliminar_jugador import EliminarJugadorUseCase
 from dominio.entidades.jugador import Jugador, JugadorClub
 from dominio.exceptions import JugadorEnUsoError, VinculoActivoExistenteError
 from dominio.repositorios.persistencia_error import PersistenciaError
+from infraestructura.persistencia.unidad_de_trabajo import SqliteUnidadDeTrabajo
 from infraestructura.repositorios.sqlite_jugador_repositorio import SqliteJugadorRepositorio
 
 
@@ -221,7 +222,12 @@ def test_eliminar_jugador_sin_uso_borra_jugador_y_sus_vinculos_de_club(db_conexi
     jugador_rep.link_to_club(JugadorClub("2026-01-01", None, idJugador=duplicado.idJugador, idClub=1))
 
     assert jugador_rep.jugador_en_uso(duplicado.idJugador) is False
-    assert EliminarJugadorUseCase(jugador_rep).ejecutar(duplicado.idJugador) is True
+    assert (
+        EliminarJugadorUseCase(jugador_rep, unidad_de_trabajo=SqliteUnidadDeTrabajo(db_conexion)).ejecutar(
+            duplicado.idJugador
+        )
+        is True
+    )
     assert jugador_rep.buscar_por_id(duplicado.idJugador) is None
     assert duplicado.idJugador not in [j.idJugador for j in jugador_rep.buscar_por_club(1)]
 
@@ -229,7 +235,7 @@ def test_eliminar_jugador_sin_uso_borra_jugador_y_sus_vinculos_de_club(db_conexi
 def test_eliminar_jugador_con_partido_o_lista_en_seed_es_rechazado(db_conexion):
     """En seed.sql, el jugador 1 (pepe argento) tiene partido cargado y lista; el jugador 3 esta solo en lista."""
     jugador_rep = SqliteJugadorRepositorio(db_conexion)
-    uc = EliminarJugadorUseCase(jugador_rep)
+    uc = EliminarJugadorUseCase(jugador_rep, unidad_de_trabajo=SqliteUnidadDeTrabajo(db_conexion))
 
     with pytest.raises(JugadorEnUsoError):
         uc.ejecutar(1)

@@ -1,6 +1,7 @@
 import logging
 
 from aplicacion.dtos.competencia_dto import CompetenciaDTO, CrearCompetenciaDTO
+from aplicacion.servicios.unidad_de_trabajo import UnidadDeTrabajo
 from dominio.entidades.competencia import Competencia
 from dominio.exceptions import CategoriaNoEncontradaError
 from dominio.repositorios.competencia_repositorio import CompetenciaRepositorio
@@ -11,13 +12,15 @@ logger = logging.getLogger(__name__)
 
 
 class CrearCompetenciaUseCase:
-    def __init__(self, repo: CompetenciaRepositorio):
+    def __init__(self, repo: CompetenciaRepositorio, unidad_de_trabajo: UnidadDeTrabajo):
         """
         Funcion que permite inicializar el caso de uso de crear una competencia
         Args:
             repo (CompetenciaRepositorio): Repositorio de competencias
+            unidad_de_trabajo (UnidadDeTrabajo): Transaccion de las escrituras (F08).
         """
         self.repo = repo
+        self._unidad_de_trabajo = unidad_de_trabajo
 
     def ejecutar(self, dto: CrearCompetenciaDTO) -> CompetenciaDTO | None:
         """
@@ -36,23 +39,24 @@ class CrearCompetenciaUseCase:
         Returns:
             CompetenciaDTO | None: DTO con la competencia creada, o None si no se pudo guardar
         """
-        competencia = Competencia(nombre=dto.nombre, anio=dto.anio, tipo=dto.tipo)
-        id_categorias = list(dict.fromkeys(dto.idCategorias))
-        if id_categorias:
-            existentes = {c.idCategoria for c in self.repo.obtener_categorias()}
-            for id_categoria in id_categorias:
-                if id_categoria not in existentes:
-                    raise CategoriaNoEncontradaError(f"No existe una categoria con idCategoria={id_categoria}")
+        with self._unidad_de_trabajo.transaccion():
+            competencia = Competencia(nombre=dto.nombre, anio=dto.anio, tipo=dto.tipo)
+            id_categorias = list(dict.fromkeys(dto.idCategorias))
+            if id_categorias:
+                existentes = {c.idCategoria for c in self.repo.obtener_categorias()}
+                for id_categoria in id_categorias:
+                    if id_categoria not in existentes:
+                        raise CategoriaNoEncontradaError(f"No existe una categoria con idCategoria={id_categoria}")
 
-        resultado = self.repo.guardar_competencia_con_categorias(compe=competencia, idCategorias=id_categorias)
-        if resultado is None:
-            return None
-        logger.info(
-            "Competencia creada", extra={"evento": "competencia_creada", "id_competencia": resultado.idCompetencia}
-        )
-        return CompetenciaDTO(
-            idCompetencia=id_persistido(resultado.idCompetencia, "Competencia"),
-            nombre=resultado.nombre,
-            anio=resultado.anio,
-            tipo=resultado.tipo,
-        )
+            resultado = self.repo.guardar_competencia_con_categorias(compe=competencia, idCategorias=id_categorias)
+            if resultado is None:
+                return None
+            logger.info(
+                "Competencia creada", extra={"evento": "competencia_creada", "id_competencia": resultado.idCompetencia}
+            )
+            return CompetenciaDTO(
+                idCompetencia=id_persistido(resultado.idCompetencia, "Competencia"),
+                nombre=resultado.nombre,
+                anio=resultado.anio,
+                tipo=resultado.tipo,
+            )

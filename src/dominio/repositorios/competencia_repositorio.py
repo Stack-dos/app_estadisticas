@@ -19,7 +19,7 @@ class CompetenciaRepositorio(ABC):
 
     @abstractmethod
     def guardar_competencia_con_categorias(self, compe: Competencia, idCategorias: list[int]) -> Competencia | None:
-        "Registra una Competencia y las categorias que juega en una unica transaccion atomica (US-107)"
+        "Registra una Competencia y las categorias que juega (US-107), sin confirmar (F08)"
         pass
 
     @abstractmethod
@@ -71,7 +71,7 @@ class CompetenciaRepositorio(ABC):
     def inscribir_con_lista(
         self, inscripcion: Inscripcion, fecha_presentacion: str
     ) -> tuple[Inscripcion, ListaBuenaFe] | None:
-        "Guarda una inscripcion y su lista de buena fe vacia (1:1) en una unica transaccion atomica"
+        "Guarda una inscripcion y su lista de buena fe vacia (1:1), sin confirmar (F08)"
         pass
 
     @abstractmethod
