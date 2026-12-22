@@ -2,6 +2,7 @@ import sqlite3
 
 from dominio.entidades.club import Club, UsuarioClub
 from dominio.repositorios.club_repositorio import ClubRepositorio
+from dominio.repositorios.persistencia_error import PersistenciaError
 from infraestructura.logger import get_logger
 from infraestructura.persistencia.sync_helpers import ahora_utc, nuevo_sync_id, registrar_outbox
 
@@ -160,15 +161,14 @@ class SqliteClubRepositorio(ClubRepositorio):
             club (Club): Entidad Club que se desea guardar en la base de datos.
 
         Returns:
-            Club | None: Entidad Club guardada en la base de datos o None si ocurre un error.
+            Club | None: Entidad Club guardada en la base de datos (si falla la base, lanza `PersistenciaError`).
         """
         try:
             with self.conexion:
                 cursor = self.conexion.cursor()
                 id_club = self._insertar_o_reactivar_club(cursor, club.nombre)
         except sqlite3.Error as e:
-            logger.error(f"Error al guardar club: {e}", exc_info=True)
-            return None
+            raise PersistenciaError("No se pudo guardar el club.") from e
         logger.debug("INSERT club", extra={"evento": "db_insert", "tabla": "club", "id_club": id_club})
 
         try:
@@ -191,7 +191,7 @@ class SqliteClubRepositorio(ClubRepositorio):
             rol (str): Rol del usuario en el club (`rolEntrenador`).
 
         Returns:
-            Club | None: El club guardado con su ID, o None si ocurre un error.
+            Club | None: El club guardado con su ID (si falla la base, lanza `PersistenciaError`).
         """
         try:
             with self.conexion:
@@ -202,8 +202,7 @@ class SqliteClubRepositorio(ClubRepositorio):
                     (id_usuario, id_club, rol),
                 )
         except sqlite3.Error as e:
-            logger.error(f"Error al guardar el club con su entrenador: {e}", exc_info=True)
-            return None
+            raise PersistenciaError("No se pudo guardar el club.") from e
 
         logger.debug("INSERT club + usuarioClub", extra={"evento": "db_insert", "tabla": "club", "id_club": id_club})
         return Club(idClub=id_club, nombre=club.nombre)
@@ -215,7 +214,8 @@ class SqliteClubRepositorio(ClubRepositorio):
             us_club (UsuarioClub): Entidad UsuarioClub que representa la relación entre un usuario y un club.
 
         Returns:
-            UsuarioClub | None: Entidad UsuarioClub guardada en la base de datos o None si ocurre un error.
+            UsuarioClub | None: Entidad UsuarioClub guardada en la base de datos.
+                Si falla la base, lanza `PersistenciaError`.
         """
         cursor = self.conexion.cursor()
 
@@ -242,8 +242,7 @@ class SqliteClubRepositorio(ClubRepositorio):
             cursor.execute(query, (us_club.idUsuario, us_club.idClub, us_club.rol))
             self.conexion.commit()
         except sqlite3.Error as e:
-            logger.error(f"Error al linkear club y usuario: {e}", exc_info=True)
-            return None
+            raise PersistenciaError("No se pudo vincular el club con el usuario.") from e
 
         try:
             return UsuarioClub(idUsuario=us_club.idUsuario, idClub=us_club.idClub, rol=us_club.rol)
@@ -267,7 +266,7 @@ class SqliteClubRepositorio(ClubRepositorio):
         """Cambia el nombre del club (US-114).
 
         Returns:
-            Club | None: El club con el nombre nuevo, o None si no existe o la base lo rechazo (nombre repetido).
+            Club | None: El club con el nombre nuevo, o None si no existe.
         """
         try:
             with self.conexion:
@@ -286,8 +285,7 @@ class SqliteClubRepositorio(ClubRepositorio):
                 )
                 registrar_outbox(cursor, "club", sync_id, "UPSERT", creado_en=ahora)
         except sqlite3.Error as e:
-            logger.error("No se pudo renombrar el club %s: %s", club.idClub, e, exc_info=True)
-            return None
+            raise PersistenciaError("No se pudo renombrar el club.") from e
         return club if cursor.rowcount == 1 else None
 
     def eliminar(self, id_club: int) -> bool:
@@ -313,8 +311,7 @@ class SqliteClubRepositorio(ClubRepositorio):
                 )
                 registrar_outbox(cursor, "club", sync_id, "DELETE", creado_en=ahora)
         except sqlite3.Error as e:
-            logger.error("No se pudo eliminar el club %s: %s", id_club, e, exc_info=True)
-            return False
+            raise PersistenciaError("No se pudo eliminar el club.") from e
         return cursor.rowcount == 1
 
     def tiene_partidos(self, id_club: int) -> bool:

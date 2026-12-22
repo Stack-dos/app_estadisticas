@@ -4,6 +4,7 @@ from dominio.entidades.club import Club
 from dominio.entidades.jugador import Jugador, JugadorClub, JugadorConClub
 from dominio.exceptions import VinculoActivoExistenteError
 from dominio.repositorios.jugador_repositorio import JugadorRepositorio
+from dominio.repositorios.persistencia_error import PersistenciaError
 from infraestructura.logger import get_logger
 from infraestructura.persistencia.sync_helpers import ahora_utc, nuevo_sync_id, registrar_outbox
 from utils import normalizar_texto
@@ -164,7 +165,8 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
             jugador (Jugador): Entidad Jugador a guardar.
 
         Returns:
-            Jugador | None: Retorna el jugador guardado con su ID asignado en la BD o None si ocurre un error.
+            Jugador | None: Retorna el jugador guardado con su ID asignado en la BD.
+                Si falla la base, lanza `PersistenciaError`.
         """
         try:
             with self.conexion:
@@ -179,8 +181,7 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
                 id_jugador = cursor.lastrowid
                 registrar_outbox(cursor, "jugador", sync_id, "UPSERT", creado_en=ahora)
         except sqlite3.Error as e:
-            logger.error(f"Error al guardar Jugador: {e}", exc_info=True)
-            return None
+            raise PersistenciaError("No se pudo guardar el jugador.") from e
 
         try:
             return Jugador(
@@ -201,7 +202,7 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
             jugador (Jugador): Entidad con `idJugador` asignado y los nuevos datos validados.
 
         Returns:
-            Jugador | None: El jugador actualizado o None si no existe o falla SQLite.
+            Jugador | None: El jugador actualizado o None si no existe.
         """
         if jugador.idJugador is None:
             return None
@@ -223,8 +224,7 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
                 )
                 registrar_outbox(cursor, "jugador", sync_id, "UPSERT", creado_en=ahora)
         except sqlite3.Error as e:
-            logger.error(f"Error al actualizar Jugador: {e}", exc_info=True)
-            return None
+            raise PersistenciaError("No se pudo actualizar el jugador.") from e
         if cursor.rowcount == 0:
             return None
         return Jugador(
@@ -268,8 +268,7 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
                 )
                 registrar_outbox(cursor, "jugador", sync_id, "DELETE", creado_en=ahora)
         except sqlite3.Error as e:
-            logger.error(f"Error al eliminar Jugador: {e}", exc_info=True)
-            return False
+            raise PersistenciaError("No se pudo eliminar el jugador.") from e
         return cursor.rowcount > 0
 
     def link_to_club(self, jc: JugadorClub) -> JugadorClub | None:
@@ -280,7 +279,7 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
             jc (JugadorClub): Entidad JugadorClub a linkear.
 
         Returns:
-            JugadorClub | None: Retorna el jugador linkeado con el club o None si ocurre un error.
+            JugadorClub | None: Retorna el jugador linkeado con el club (si falla la base, lanza `PersistenciaError`).
         """
         try:
             cursor = self.conexion.cursor()
@@ -292,11 +291,9 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
                 raise VinculoActivoExistenteError(
                     f"El jugador (idJugador={jc.idJugador}), ya tiene un club activo"
                 ) from e
-            logger.error(f"Error al linkear jugador con club: {e}", exc_info=True)
-            return None
+            raise PersistenciaError("No se pudo vincular el jugador con el club.") from e
         except sqlite3.Error as e:
-            logger.error(f"Error al linkear jugador con club: {e}", exc_info=True)
-            return None
+            raise PersistenciaError("No se pudo vincular el jugador con el club.") from e
 
         try:
             return JugadorClub(
@@ -375,8 +372,7 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
                 la base lo rechaza con un CHECK.
 
         Returns:
-            JugadorClub | None: El vinculo ya cerrado, o None si el jugador no tenia un vinculo vigente
-            o si ocurre un error.
+            JugadorClub | None: El vinculo ya cerrado, o None si el jugador no tenia un vinculo vigente.
         """
         cursor = self.conexion.cursor()
         try:
@@ -394,8 +390,7 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
             )
             self.conexion.commit()
         except sqlite3.Error as e:
-            logger.error(f"Error al cerrar el vinculo del jugador: {e}", exc_info=True)
-            return None
+            raise PersistenciaError("No se pudo cerrar el vínculo del jugador con el club.") from e
 
         try:
             return JugadorClub(

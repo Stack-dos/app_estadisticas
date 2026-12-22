@@ -48,7 +48,7 @@ class ClubRepositorio(ABC):
 
     @abstractmethod
     def actualizar(self, club: Club) -> Club | None:
-        "Cambia el nombre de un club existente (US-114). None si no existe o fallo la base"
+        "Cambia el nombre de un club existente (US-114). None si no existe"
         pass
 
     @abstractmethod

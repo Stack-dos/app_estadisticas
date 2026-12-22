@@ -15,6 +15,7 @@ from dominio.entidades.partido import (
     Partido,
     PartidoCuarto,
 )
+from dominio.repositorios.persistencia_error import PersistenciaError
 from infraestructura.repositorios.sqlite_club_repositorio import SqliteClubRepositorio
 from infraestructura.repositorios.sqlite_competencia_repositorio import SqliteCompetenciaRepositorio
 from infraestructura.repositorios.sqlite_jugador_repositorio import SqliteJugadorRepositorio
@@ -110,10 +111,9 @@ def test_save_with_boxscore_rollback_no_deja_partido_huerfano(db_conexion, crear
     # Fila con idJugador inexistente → viola FK → provoca rollback
     fila_invalida = crear_boxscore(idPartido=0, idJugador=999999)
 
-    resultado = juego_rep.save_with_boxscore(partido, [fila_ok, fila_invalida])
-
-    # La transacción debe haber fallado → retorna None
-    assert resultado is None
+    # La transacción debe haber fallado y avisarlo (F09)
+    with pytest.raises(PersistenciaError):
+        juego_rep.save_with_boxscore(partido, [fila_ok, fila_invalida])
 
     # El partido NO debe haber quedado guardado (sin partido huérfano)
     cursor = db_conexion.cursor()
@@ -326,7 +326,8 @@ def test_si_falla_el_boxscore_no_queda_nada_del_alta_del_rival(db_conexion):
     partido = Partido("2026-09-01", None, 1, 1, 1, pesca.idClub)
     fila_rota = JugadorPartido(idJugador=999999, idPartido=0, idClub=1)  # jugador inexistente
 
-    assert repo.save_with_boxscore(partido, [fila_rota], alta_rival=alta) is None
+    with pytest.raises(PersistenciaError):
+        repo.save_with_boxscore(partido, [fila_rota], alta_rival=alta)
 
     assert _contar(db_conexion, "SELECT COUNT(*) FROM jugador") == jugadores_antes
     assert _contar(db_conexion, "SELECT COUNT(*) FROM inscripcion WHERE idClub = ?", pesca.idClub) == 0
@@ -376,7 +377,8 @@ def test_si_falla_el_partido_no_queda_el_rival_nuevo(db_conexion):
     partido = Partido("2026-09-01", None, 1, 1, 1, ID_CLUB_NUEVO)
     fila_rota = JugadorPartido(idJugador=999999, idPartido=0, idClub=1)  # jugador inexistente
 
-    assert repo.save_with_boxscore(partido, [fila_rota], club_rival_nuevo=Club("Pezca")) is None
+    with pytest.raises(PersistenciaError):
+        repo.save_with_boxscore(partido, [fila_rota], club_rival_nuevo=Club("Pezca"))
 
     assert _contar(db_conexion, "SELECT COUNT(*) FROM club WHERE nombre = 'Pezca'") == 0
 
@@ -413,7 +415,8 @@ def test_editar_un_partido_que_no_existe_no_crea_otro(db_conexion):
     partidos_antes = _contar(db_conexion, "SELECT COUNT(*) FROM partido")
     partido = Partido("2026-09-01", None, 1, 1, 1, 2, idPartido=999999)
 
-    assert SqlitePartidoRepositorio(db_conexion).save_with_boxscore(partido, []) is None
+    with pytest.raises(PersistenciaError):
+        SqlitePartidoRepositorio(db_conexion).save_with_boxscore(partido, [])
     assert _contar(db_conexion, "SELECT COUNT(*) FROM partido") == partidos_antes
 
 

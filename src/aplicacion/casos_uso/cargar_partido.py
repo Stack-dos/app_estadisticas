@@ -29,6 +29,7 @@ from dominio.exceptions import (
 from dominio.repositorios.competencia_repositorio import CompetenciaRepositorio
 from dominio.repositorios.jugador_repositorio import JugadorRepositorio
 from dominio.repositorios.partido_repositorio import PartidoRepositorio
+from dominio.repositorios.persistencia_error import PersistenciaError
 from utils import id_persistido
 
 # Campos numericos de EstadisticaInputDTO que pasan tal cual a JugadorPartido (todo menos la identidad).
@@ -73,7 +74,7 @@ class CargarPartidoUseCase:
         boxscore_propio: BoxscoreDTO,
         rival: BoxscoreDTO | TotalesEquipoDTO,
         nombre_rival_nuevo: str | None = None,
-    ) -> PartidoDTO | None:
+    ) -> PartidoDTO:
         """Valida todo y guarda partido, boxscores, totales del rival, cuartos y alta del rival en una transaccion.
 
         Args:
@@ -89,9 +90,10 @@ class CargarPartidoUseCase:
             JugadorNoEstaEnListaError: Si un jugador propio no esta en la lista de buena fe.
             JugadorNoPerteneceAlClubError: Si se manda un jugador rival por id que no es del club rival.
             CuartosInconsistentesError: Si los puntos por cuarto no cierran con el total de cada equipo.
+            PersistenciaError: Si la base rechaza una escritura; no queda nada guardado (F08, F09).
 
         Returns:
-            PartidoDTO | None: DTO del partido guardado con su `idPartido`, o None si fallo la persistencia.
+            PartidoDTO: DTO del partido guardado con su `idPartido`.
         """
         self._validar_fecha(partido_dto.fecha)
         id_local, id_visitante = partido_dto.idClubLocal, partido_dto.idClubVisitante
@@ -162,8 +164,8 @@ class CargarPartidoUseCase:
             club_rival_nuevo=club_nuevo,
         )
         if guardado is None:
-            logger.error("La transaccion del partido fallo", extra={"evento": "partido_transaccion_fin", "ok": False})
-            return None
+            # Si la base falla, el repositorio ya lanza PersistenciaError (F09); None seria un contrato roto.
+            raise PersistenciaError("No se pudo guardar el partido.")
 
         partido_guardado, _ = guardado
         logger.info(

@@ -3,6 +3,7 @@ import pytest
 from aplicacion.casos_uso.eliminar_jugador import EliminarJugadorUseCase
 from dominio.entidades.jugador import Jugador, JugadorClub
 from dominio.exceptions import JugadorEnUsoError, VinculoActivoExistenteError
+from dominio.repositorios.persistencia_error import PersistenciaError
 from infraestructura.repositorios.sqlite_jugador_repositorio import SqliteJugadorRepositorio
 
 
@@ -179,7 +180,8 @@ def test_cerrar_vinculo_con_fecha_anterior_al_inicio_lo_rechaza_la_base_y_sigue_
     jugador = jugador_rep.guardar(crear_jugador())
     jugador_rep.link_to_club(JugadorClub("2026-01-01", None, idJugador=jugador.idJugador, idClub=1))
 
-    assert jugador_rep.cerrar_vinculo(jugador.idJugador, "2025-12-31") is None
+    with pytest.raises(PersistenciaError):
+        jugador_rep.cerrar_vinculo(jugador.idJugador, "2025-12-31")
     assert jugador_rep.club_activo(jugador.idJugador).idClub == 1
 
 

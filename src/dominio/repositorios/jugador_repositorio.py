@@ -64,7 +64,7 @@ class JugadorRepositorio(ABC):
 
     @abstractmethod
     def cerrar_vinculo(self, id_jugador: int, fecha_hasta: str) -> JugadorClub | None:
-        "Cierra el vinculo vigente de un jugador cargando su fechaHasta. None si no habia vinculo vigente o fallo"
+        "Cierra el vinculo vigente de un jugador cargando su fechaHasta. None si no habia vinculo vigente"
         pass
 
     @abstractmethod

@@ -14,6 +14,7 @@ from dominio.entidades.club import Club
 from dominio.entidades.competencia import Categoria, Competencia
 from dominio.entidades.jugador import Jugador
 from dominio.entidades.partido import EstadisticaEquipo, JugadorPartido, Partido, PartidoCuarto
+from dominio.repositorios.persistencia_error import PersistenciaError
 from infraestructura.persistencia.database_manager import SQLiteManager
 from infraestructura.persistencia.migraciones import ID_MIGRACION_BASE, aplicar_migraciones
 from infraestructura.persistencia.sync_helpers import (
@@ -185,14 +186,16 @@ def test_outbox_hace_rollback_si_falla_la_transaccion(db_conexion: sqlite3.Conne
     outbox_antes = db_conexion.execute("SELECT COUNT(*) FROM sync_outbox;").fetchone()[0]
 
     # 1. Fallo por FK al crear club con usuario inexistente: rollback de club y de su evento outbox
-    assert club_repo.guardar_con_entrenador(Club(nombre="Club Rollback"), id_usuario=999999, rol="DT") is None
+    with pytest.raises(PersistenciaError):
+        club_repo.guardar_con_entrenador(Club(nombre="Club Rollback"), id_usuario=999999, rol="DT")
     assert db_conexion.execute("SELECT COUNT(*) FROM club WHERE nombre = 'Club Rollback';").fetchone()[0] == 0
     assert db_conexion.execute("SELECT COUNT(*) FROM sync_outbox;").fetchone()[0] == outbox_antes
 
     # 2. Fallo en save_with_boxscore (jugador inexistente): rollback de club rival nuevo, partido y outbox
     partido_roto = Partido("2026-10-01", None, 1, 1, 1, -1)
     fila_rota = JugadorPartido(idJugador=999999, idPartido=0, idClub=1)
-    assert partido_repo.save_with_boxscore(partido_roto, [fila_rota], club_rival_nuevo=Club("Rival Roto")) is None
+    with pytest.raises(PersistenciaError):
+        partido_repo.save_with_boxscore(partido_roto, [fila_rota], club_rival_nuevo=Club("Rival Roto"))
     assert db_conexion.execute("SELECT COUNT(*) FROM club WHERE nombre = 'Rival Roto';").fetchone()[0] == 0
     assert db_conexion.execute("SELECT COUNT(*) FROM sync_outbox;").fetchone()[0] == outbox_antes
 

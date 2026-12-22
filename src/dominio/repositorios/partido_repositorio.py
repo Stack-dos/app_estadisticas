@@ -56,7 +56,7 @@ class PartidoRepositorio(ABC):
 
     @abstractmethod
     def eliminar(self, id_partido: int) -> bool:
-        "Elimina un partido con su boxscore, cuartos y totales (US-114). False si no existia o fallo"
+        "Elimina un partido con su boxscore, cuartos y totales (US-114). False si no existia"
         pass
 
     @abstractmethod

@@ -1,6 +1,7 @@
 import sqlite3
 
 from dominio.entidades.usuario import Usuario
+from dominio.repositorios.persistencia_error import PersistenciaError
 from dominio.repositorios.usuario_repositorio import UsuarioRepositorio
 from infraestructura.logger import get_logger
 
@@ -94,7 +95,8 @@ class SqliteUsuarioRepositorio(UsuarioRepositorio):
             us_aux (Usuario): Entidad Usuario a guardar.
 
         Returns:
-            Usuario | None: Retorna el usuario guardado con su ID asignado en la BD o None si ocurre un error.
+            Usuario | None: Retorna el usuario guardado con su ID asignado en la BD.
+                Si falla la base, lanza `PersistenciaError`.
         """
         try:
             cursor = self.conexion.cursor()
@@ -103,8 +105,7 @@ class SqliteUsuarioRepositorio(UsuarioRepositorio):
             self.conexion.commit()
             idUsuario = cursor.lastrowid
         except sqlite3.Error as e:
-            logger.error(f"Error al guardar usuario: {e}", exc_info=True)
-            return None
+            raise PersistenciaError("No se pudo guardar el usuario.") from e
 
         try:
             return Usuario(
