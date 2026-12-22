@@ -5,17 +5,13 @@ from aplicacion.casos_uso.crear_club import CrearClubUseCase
 from aplicacion.casos_uso.obtener_boxscore_partido import ObtenerBoxscorePartidoUseCase
 from aplicacion.dtos.club_dto import CrearClubDTO
 from aplicacion.dtos.partido_dto import BoxscoreDTO, CuartoDTO, EstadisticaInputDTO, PartidoDTO, TotalesEquipoDTO
-from dominio.entidades.club import Club
-from dominio.entidades.jugador import Jugador
 from dominio.entidades.partido import (
     ID_CLUB_NUEVO,
-    AltaPlantelRival,
-    JugadorPartido,
-    JugadorRivalNuevo,
     Partido,
     PartidoCuarto,
 )
 from dominio.repositorios.persistencia_error import PersistenciaError
+from infraestructura.persistencia.unidad_de_trabajo import SqliteUnidadDeTrabajo
 from infraestructura.repositorios.sqlite_club_repositorio import SqliteClubRepositorio
 from infraestructura.repositorios.sqlite_competencia_repositorio import SqliteCompetenciaRepositorio
 from infraestructura.repositorios.sqlite_jugador_repositorio import SqliteJugadorRepositorio
@@ -198,12 +194,21 @@ def test_save_with_boxscore_guarda_cuartos_en_la_misma_transaccion(db_conexion, 
     ]
 
 
-def _uc_cargar(db_conexion) -> CargarPartidoUseCase:
+def _uc_cargar(db_conexion, repo_partido: SqlitePartidoRepositorio | None = None) -> CargarPartidoUseCase:
     return CargarPartidoUseCase(
-        SqlitePartidoRepositorio(db_conexion),
+        repo_partido or SqlitePartidoRepositorio(db_conexion),
         SqliteCompetenciaRepositorio(db_conexion),
         SqliteJugadorRepositorio(db_conexion),
+        SqliteClubRepositorio(db_conexion),
+        SqliteUnidadDeTrabajo(db_conexion),
     )
+
+
+class _PartidoQueFalla(SqlitePartidoRepositorio):
+    """Simula que la base falla al guardar el partido, despues de que el caso de uso dio de alta al rival."""
+
+    def save_with_boxscore(self, *args, **kwargs):
+        raise PersistenciaError("No se pudo guardar el partido.")
 
 
 def _contar(db_conexion, sql: str, *params) -> int:
@@ -212,7 +217,9 @@ def _contar(db_conexion, sql: str, *params) -> int:
 
 def test_rival_nuevo_con_boxscore_se_da_de_alta_entero_en_la_misma_transaccion(db_conexion):
     """US-113: club rival sin usuario, sin inscripcion y con un jugador que no existe: todo se crea al guardar."""
-    pesca = CrearClubUseCase(SqliteClubRepositorio(db_conexion)).ejecutar(CrearClubDTO(nombre="Pesca"))
+    pesca = CrearClubUseCase(
+        SqliteClubRepositorio(db_conexion), unidad_de_trabajo=SqliteUnidadDeTrabajo(db_conexion)
+    ).ejecutar(CrearClubDTO(nombre="Pesca"))
     assert pesca is not None
 
     partido_dto = PartidoDTO(
@@ -279,7 +286,9 @@ def test_rival_nuevo_con_boxscore_se_da_de_alta_entero_en_la_misma_transaccion(d
 
 
 def test_rival_con_totales_se_guarda_en_estadistica_equipo_y_la_vista_unifica(db_conexion):
-    pesca = CrearClubUseCase(SqliteClubRepositorio(db_conexion)).ejecutar(CrearClubDTO(nombre="Pesca"))
+    pesca = CrearClubUseCase(
+        SqliteClubRepositorio(db_conexion), unidad_de_trabajo=SqliteUnidadDeTrabajo(db_conexion)
+    ).ejecutar(CrearClubDTO(nombre="Pesca"))
     assert pesca is not None
     repo = SqlitePartidoRepositorio(db_conexion)
     partido_dto = PartidoDTO(
@@ -306,31 +315,60 @@ def test_rival_con_totales_se_guarda_en_estadistica_equipo_y_la_vista_unifica(db
     assert (resumen.puntosLocal, resumen.puntosVisitante) == (51, 12)
 
 
-def test_si_falla_el_boxscore_no_queda_nada_del_alta_del_rival(db_conexion):
-    """Atomicidad US-113: el alta del rival (inscripcion, lista, jugadores) se revierte junto con el partido."""
-    pesca = CrearClubUseCase(SqliteClubRepositorio(db_conexion)).ejecutar(CrearClubDTO(nombre="Pesca"))
-    assert pesca is not None
-    repo = SqlitePartidoRepositorio(db_conexion)
-    jugadores_antes = _contar(db_conexion, "SELECT COUNT(*) FROM jugador")
-    alta = AltaPlantelRival(
-        idClub=pesca.idClub,
-        idCompetencia=1,
-        idCategoria=1,
-        fecha="2026-09-01",
-        nuevos=[
-            JugadorRivalNuevo(
-                jugador=Jugador("Juan", "Rival"), estadistica=JugadorPartido(idJugador=0, idPartido=0, idClub=0)
+def test_si_falla_el_partido_no_queda_nada_del_alta_del_rival(db_conexion):
+    """F08: el alta del rival (club, inscripcion, lista, jugadores) se revierte junto con el partido."""
+    conteos = (
+        "SELECT COUNT(*) FROM club",
+        "SELECT COUNT(*) FROM jugador",
+        "SELECT COUNT(*) FROM jugadorClub",
+        "SELECT COUNT(*) FROM inscripcion",
+        "SELECT COUNT(*) FROM listaBuenaFe",
+        "SELECT COUNT(*) FROM jugadorListaBuenaFe",
+        "SELECT COUNT(*) FROM sync_outbox",
+    )
+    antes = [_contar(db_conexion, sql) for sql in conteos]
+    partido_dto = PartidoDTO(
+        fecha="2026-09-01", idCompetencia=1, idCategoria=1, idClubLocal=1, idClubVisitante=ID_CLUB_NUEVO
+    )
+    rival = BoxscoreDTO(
+        idClub=ID_CLUB_NUEVO,
+        estadisticas=[
+            EstadisticaInputDTO(
+                idJugador=None, nombre="Zoilo", apellido="Inventado", minutosJugados=20.0, puntos=40, t2c=20, t2l=20
             )
         ],
     )
-    partido = Partido("2026-09-01", None, 1, 1, 1, pesca.idClub)
-    fila_rota = JugadorPartido(idJugador=999999, idPartido=0, idClub=1)  # jugador inexistente
 
+    uc = _uc_cargar(db_conexion, _PartidoQueFalla(db_conexion))
     with pytest.raises(PersistenciaError):
-        repo.save_with_boxscore(partido, [fila_rota], alta_rival=alta)
+        uc.ejecutar(partido_dto, _propio(), rival, nombre_rival_nuevo="Pezca")
 
-    assert _contar(db_conexion, "SELECT COUNT(*) FROM jugador") == jugadores_antes
-    assert _contar(db_conexion, "SELECT COUNT(*) FROM inscripcion WHERE idClub = ?", pesca.idClub) == 0
+    assert [_contar(db_conexion, sql) for sql in conteos] == antes
+    assert not db_conexion.in_transaction
+
+
+def test_reintentar_despues_del_fallo_no_duplica(db_conexion):
+    """F08: como el intento fallido no dejo nada, reintentar crea el club y el jugador una sola vez."""
+    partido_dto = PartidoDTO(
+        fecha="2026-09-01", idCompetencia=1, idCategoria=1, idClubLocal=1, idClubVisitante=ID_CLUB_NUEVO
+    )
+    rival = BoxscoreDTO(
+        idClub=ID_CLUB_NUEVO,
+        estadisticas=[
+            EstadisticaInputDTO(
+                idJugador=None, nombre="Zoilo", apellido="Inventado", minutosJugados=20.0, puntos=40, t2c=20, t2l=20
+            )
+        ],
+    )
+    with pytest.raises(PersistenciaError):
+        _uc_cargar(db_conexion, _PartidoQueFalla(db_conexion)).ejecutar(
+            partido_dto, _propio(), rival, nombre_rival_nuevo="Pezca"
+        )
+
+    assert _uc_cargar(db_conexion).ejecutar(partido_dto, _propio(), rival, nombre_rival_nuevo="Pezca") is not None
+
+    assert _contar(db_conexion, "SELECT COUNT(*) FROM club WHERE nombre = 'Pezca'") == 1
+    assert _contar(db_conexion, "SELECT COUNT(*) FROM jugador WHERE apellido = 'Inventado'") == 1
 
 
 def test_lideres_por_club_promedia_desde_la_vista(db_conexion):
@@ -369,18 +407,6 @@ def test_rival_nuevo_se_crea_en_la_misma_transaccion_que_el_partido(db_conexion)
     totales = SqlitePartidoRepositorio(db_conexion).totales_por_partido(guardado.idPartido)
     assert ("Pesca", "totales", 40) in [(t.nombreClub, t.origen, t.puntos) for t in totales]
     assert _contar(db_conexion, "SELECT COUNT(*) FROM usuarioClub WHERE idClub = ?", id_pesca) == 0
-
-
-def test_si_falla_el_partido_no_queda_el_rival_nuevo(db_conexion):
-    """El rival mal escrito no queda suelto en la base si el partido no se guardo (US-114)."""
-    repo = SqlitePartidoRepositorio(db_conexion)
-    partido = Partido("2026-09-01", None, 1, 1, 1, ID_CLUB_NUEVO)
-    fila_rota = JugadorPartido(idJugador=999999, idPartido=0, idClub=1)  # jugador inexistente
-
-    with pytest.raises(PersistenciaError):
-        repo.save_with_boxscore(partido, [fila_rota], club_rival_nuevo=Club("Pezca"))
-
-    assert _contar(db_conexion, "SELECT COUNT(*) FROM club WHERE nombre = 'Pezca'") == 0
 
 
 def test_editar_reemplaza_las_filas_y_conserva_el_id(db_conexion):

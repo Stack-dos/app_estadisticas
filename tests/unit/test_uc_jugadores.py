@@ -7,6 +7,7 @@ real: si el caso de uso llamara a un metodo que no existe, el test fallaria. Nin
 from unittest.mock import MagicMock
 
 import pytest
+from dobles_prueba import UnidadDeTrabajoFalsa
 
 from aplicacion.casos_uso.buscar_jugadores_por_nombre import BuscarJugadoresPorNombreUseCase
 from aplicacion.casos_uso.desvincular_jugador_club import DesvincularJugadorDeClubUseCase
@@ -54,7 +55,7 @@ def _dto_jugador(**overrides) -> CrearJugadorDTO:
 def test_registrar_jugador_devuelve_el_dto_con_el_id_asignado(repo_jugador):
     repo_jugador.guardar.return_value = Jugador("Manu", "Ginobili", 1977, idJugador=7)
 
-    resultado = RegistrarJugadorUseCase(repo_jugador).ejecutar(_dto_jugador())
+    resultado = RegistrarJugadorUseCase(repo_jugador, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(_dto_jugador())
 
     assert resultado == JugadorDTO(nombre_completo="Manu Ginobili", id=7, anioNacimiento=1977)
     # El caso de uso le entrega al repositorio una entidad todavia sin id
@@ -64,12 +65,16 @@ def test_registrar_jugador_devuelve_el_dto_con_el_id_asignado(repo_jugador):
 def test_registrar_jugador_devuelve_none_si_el_repositorio_no_pudo_guardar(repo_jugador):
     repo_jugador.guardar.return_value = None
 
-    assert RegistrarJugadorUseCase(repo_jugador).ejecutar(_dto_jugador()) is None
+    assert (
+        RegistrarJugadorUseCase(repo_jugador, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(_dto_jugador()) is None
+    )
 
 
 def test_registrar_jugador_con_dato_de_tipo_invalido_no_llega_al_repositorio(repo_jugador):
     with pytest.raises(TypeError):
-        RegistrarJugadorUseCase(repo_jugador).ejecutar(_dto_jugador(anioNacimiento="no-es-un-numero"))
+        RegistrarJugadorUseCase(repo_jugador, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+            _dto_jugador(anioNacimiento="no-es-un-numero")
+        )
 
     repo_jugador.guardar.assert_not_called()
 
@@ -77,7 +82,9 @@ def test_registrar_jugador_con_dato_de_tipo_invalido_no_llega_al_repositorio(rep
 def test_registrar_jugador_sin_anio_de_nacimiento_es_valido(repo_jugador):
     repo_jugador.guardar.return_value = Jugador("Manu", "Ginobili", None, idJugador=7)
 
-    resultado = RegistrarJugadorUseCase(repo_jugador).ejecutar(_dto_jugador(anioNacimiento=None))
+    resultado = RegistrarJugadorUseCase(repo_jugador, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+        _dto_jugador(anioNacimiento=None)
+    )
 
     assert resultado == JugadorDTO(nombre_completo="Manu Ginobili", id=7, anioNacimiento=None)
 
@@ -109,7 +116,9 @@ def test_vincular_jugador_guarda_el_vinculo_vigente(repo_jugador, repo_club):
     _preparar_vinculo(repo_jugador, repo_club)
     repo_jugador.link_to_club.return_value = JugadorClub("2026-01-01", None, idJugador=1, idClub=2)
 
-    resultado = VincularJugadorAClubUseCase(repo_jugador, repo_club).ejecutar(_dto_vinculo())
+    resultado = VincularJugadorAClubUseCase(repo_jugador, repo_club, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+        _dto_vinculo()
+    )
 
     assert resultado == VinculoDTO(idJugador=1, idClub=2, fechaDesde="2026-01-01", fechaHasta=None)
     # fechaHasta=None significa "vinculo vigente"
@@ -147,7 +156,9 @@ def test_vincular_jugador_que_rompe_una_regla_lanza_excepcion_y_no_guarda(
     _preparar_vinculo(repo_jugador, repo_club, **overrides)
 
     with pytest.raises(excepcion, match=fragmento):
-        VincularJugadorAClubUseCase(repo_jugador, repo_club).ejecutar(_dto_vinculo())
+        VincularJugadorAClubUseCase(repo_jugador, repo_club, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+            _dto_vinculo()
+        )
 
     repo_jugador.link_to_club.assert_not_called()
 
@@ -156,7 +167,12 @@ def test_vincular_jugador_devuelve_none_si_el_repositorio_no_pudo_guardar(repo_j
     _preparar_vinculo(repo_jugador, repo_club)
     repo_jugador.link_to_club.return_value = None
 
-    assert VincularJugadorAClubUseCase(repo_jugador, repo_club).ejecutar(_dto_vinculo()) is None
+    assert (
+        VincularJugadorAClubUseCase(repo_jugador, repo_club, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+            _dto_vinculo()
+        )
+        is None
+    )
 
 
 # ------------------------------------------------------------------ ListarJugadoresClub
@@ -206,7 +222,9 @@ def test_vincular_jugador_que_ya_se_fue_de_otro_club_puede_vincularse_de_nuevo(r
     )
     repo_jugador.link_to_club.return_value = JugadorClub(fecha_desde, None, idJugador=1, idClub=2)
 
-    resultado = VincularJugadorAClubUseCase(repo_jugador, repo_club).ejecutar(_dto_vinculo(fechaDesde=fecha_desde))
+    resultado = VincularJugadorAClubUseCase(repo_jugador, repo_club, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+        _dto_vinculo(fechaDesde=fecha_desde)
+    )
 
     assert resultado == VinculoDTO(idJugador=1, idClub=2, fechaDesde=fecha_desde, fechaHasta=None)
 
@@ -229,7 +247,7 @@ def test_desvincular_jugador_cierra_el_vinculo_vigente(repo_jugador):
     _preparar_desvinculo(repo_jugador)
     repo_jugador.cerrar_vinculo.return_value = JugadorClub("2026-01-01", "2026-06-30", idJugador=1, idClub=2)
 
-    resultado = DesvincularJugadorDeClubUseCase(repo_jugador).ejecutar(
+    resultado = DesvincularJugadorDeClubUseCase(repo_jugador, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
         DesvincularJugadorDTO(idJugador=1, fechaHasta="2026-06-30")
     )
 
@@ -256,7 +274,7 @@ def test_desvincular_jugador_que_rompe_una_regla_lanza_excepcion_y_no_guarda(
     _preparar_desvinculo(repo_jugador, **overrides)
 
     with pytest.raises(excepcion, match=fragmento):
-        DesvincularJugadorDeClubUseCase(repo_jugador).ejecutar(
+        DesvincularJugadorDeClubUseCase(repo_jugador, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
             DesvincularJugadorDTO(idJugador=1, fechaHasta="2026-06-30")
         )
 
@@ -267,7 +285,7 @@ def test_desvincular_jugador_con_fecha_de_baja_anterior_al_inicio_lanza_excepcio
     _preparar_desvinculo(repo_jugador)
 
     with pytest.raises(DatoInvalidoError, match="anterior"):
-        DesvincularJugadorDeClubUseCase(repo_jugador).ejecutar(
+        DesvincularJugadorDeClubUseCase(repo_jugador, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
             DesvincularJugadorDTO(idJugador=1, fechaHasta="2025-12-31")
         )
 
@@ -278,7 +296,7 @@ def test_desvincular_jugador_devuelve_none_si_el_repositorio_no_pudo_guardar(rep
     _preparar_desvinculo(repo_jugador)
     repo_jugador.cerrar_vinculo.return_value = None
 
-    resultado = DesvincularJugadorDeClubUseCase(repo_jugador).ejecutar(
+    resultado = DesvincularJugadorDeClubUseCase(repo_jugador, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
         DesvincularJugadorDTO(idJugador=1, fechaHasta="2026-06-30")
     )
 
@@ -321,7 +339,7 @@ def test_editar_jugador_actualiza_y_devuelve_dto(repo_jugador):
     repo_jugador.buscar_por_id.return_value = Jugador("Pepe", "Argento", 1980, idJugador=1)
     repo_jugador.actualizar.return_value = Jugador("José", "Argento", 1981, idJugador=1)
 
-    resultado = EditarJugadorUseCase(repo_jugador).ejecutar(
+    resultado = EditarJugadorUseCase(repo_jugador, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
         EditarJugadorDTO(idJugador=1, nombre="José", apellido="Argento", anioNacimiento=1981)
     )
 
@@ -335,7 +353,9 @@ def test_editar_jugador_inexistente_lanza_error(repo_jugador):
     repo_jugador.buscar_por_id.return_value = None
 
     with pytest.raises(JugadorNoEncontradoError, match="idJugador=99"):
-        EditarJugadorUseCase(repo_jugador).ejecutar(EditarJugadorDTO(idJugador=99, nombre="Pepe", apellido="Argento"))
+        EditarJugadorUseCase(repo_jugador, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+            EditarJugadorDTO(idJugador=99, nombre="Pepe", apellido="Argento")
+        )
 
     repo_jugador.actualizar.assert_not_called()
 
@@ -344,7 +364,9 @@ def test_editar_jugador_con_datos_invalidos_no_llama_al_repositorio(repo_jugador
     repo_jugador.buscar_por_id.return_value = Jugador("Pepe", "Argento", 1980, idJugador=1)
 
     with pytest.raises(DatoInvalidoError):
-        EditarJugadorUseCase(repo_jugador).ejecutar(EditarJugadorDTO(idJugador=1, nombre="", apellido="Argento"))
+        EditarJugadorUseCase(repo_jugador, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+            EditarJugadorDTO(idJugador=1, nombre="", apellido="Argento")
+        )
 
     repo_jugador.actualizar.assert_not_called()
 
@@ -357,7 +379,7 @@ def test_eliminar_jugador_sin_uso_llama_al_repositorio(repo_jugador):
     repo_jugador.jugador_en_uso.return_value = False
     repo_jugador.eliminar.return_value = True
 
-    assert EliminarJugadorUseCase(repo_jugador).ejecutar(1) is True
+    assert EliminarJugadorUseCase(repo_jugador, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(1) is True
     repo_jugador.eliminar.assert_called_once_with(1)
 
 
@@ -365,7 +387,7 @@ def test_eliminar_jugador_inexistente_lanza_error(repo_jugador):
     repo_jugador.buscar_por_id.return_value = None
 
     with pytest.raises(JugadorNoEncontradoError, match="idJugador=99"):
-        EliminarJugadorUseCase(repo_jugador).ejecutar(99)
+        EliminarJugadorUseCase(repo_jugador, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(99)
 
     repo_jugador.eliminar.assert_not_called()
 
@@ -375,7 +397,7 @@ def test_eliminar_jugador_en_uso_lanza_error_y_no_borra(repo_jugador):
     repo_jugador.jugador_en_uso.return_value = True
 
     with pytest.raises(JugadorEnUsoError, match="idJugador=1"):
-        EliminarJugadorUseCase(repo_jugador).ejecutar(1)
+        EliminarJugadorUseCase(repo_jugador, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(1)
 
     repo_jugador.eliminar.assert_not_called()
 

@@ -3,6 +3,7 @@ mismo correlation_id, y otro clic usa otro. Base SQLite real en memoria, sin ven
 
 from aplicacion.casos_uso.crear_club import CrearClubUseCase
 from aplicacion.dtos.club_dto import CrearClubDTO
+from infraestructura.persistencia.unidad_de_trabajo import SqliteUnidadDeTrabajo
 from infraestructura.repositorios.sqlite_club_repositorio import SqliteClubRepositorio
 from infraestructura.ui.flet.errores import crear_etiqueta_error, ejecutar_mostrando_errores
 
@@ -14,7 +15,7 @@ def _crear(uc: CrearClubUseCase, nombre: str) -> None:
 
 
 def test_crear_un_club_deja_todos_sus_eventos_con_el_mismo_correlation_id(db_conexion, registros_log):
-    uc = CrearClubUseCase(SqliteClubRepositorio(db_conexion))
+    uc = CrearClubUseCase(SqliteClubRepositorio(db_conexion), unidad_de_trabajo=SqliteUnidadDeTrabajo(db_conexion))
 
     _crear(uc, "Club Observado")
 
@@ -31,7 +32,7 @@ def test_crear_un_club_deja_todos_sus_eventos_con_el_mismo_correlation_id(db_con
 
 
 def test_otra_accion_tiene_otro_correlation_id(db_conexion, registros_log):
-    uc = CrearClubUseCase(SqliteClubRepositorio(db_conexion))
+    uc = CrearClubUseCase(SqliteClubRepositorio(db_conexion), unidad_de_trabajo=SqliteUnidadDeTrabajo(db_conexion))
 
     _crear(uc, "Primero")
     primera = {r.correlation_id for r in registros_log}

@@ -10,6 +10,7 @@ from aplicacion.casos_uso.login_local import LoginLocalUseCase
 from aplicacion.casos_uso.registrar_entrenador import RegistrarEntrenadorUseCase
 from aplicacion.dtos.auth_dto import LoginDTO, RegistrarDTO
 from dominio.exceptions import CredencialesInvalidasError, DatoInvalidoError, EmailYaRegistradoError
+from infraestructura.persistencia.unidad_de_trabajo import SqliteUnidadDeTrabajo
 from infraestructura.repositorios.sqlite_usuario_repositorio import SqliteUsuarioRepositorio
 from infraestructura.security.password_hasher import Pbkdf2PasswordHasher
 
@@ -23,7 +24,7 @@ def hasher_test():
 
 def test_flujo_completo_registro_y_login_valida_hashing_y_salt_dinamico(db_conexion, hasher_test):
     repo = SqliteUsuarioRepositorio(db_conexion)
-    uc_registro = RegistrarEntrenadorUseCase(repo, hasher_test)
+    uc_registro = RegistrarEntrenadorUseCase(repo, hasher_test, unidad_de_trabajo=SqliteUnidadDeTrabajo(db_conexion))
     uc_login = LoginLocalUseCase(repo, hasher_test)
 
     password_plana = "SpursChamp2014"
@@ -76,7 +77,7 @@ def test_flujo_completo_registro_y_login_valida_hashing_y_salt_dinamico(db_conex
 
 def test_dos_usuarios_con_misma_contrasenia_tienen_hashes_distintos_en_bd(db_conexion, hasher_test):
     repo = SqliteUsuarioRepositorio(db_conexion)
-    uc_registro = RegistrarEntrenadorUseCase(repo, hasher_test)
+    uc_registro = RegistrarEntrenadorUseCase(repo, hasher_test, unidad_de_trabajo=SqliteUnidadDeTrabajo(db_conexion))
     uc_login = LoginLocalUseCase(repo, hasher_test)
 
     misma_password = "passwordComun123"
@@ -103,7 +104,7 @@ def test_dos_usuarios_con_misma_contrasenia_tienen_hashes_distintos_en_bd(db_con
 
 def test_login_con_normalizacion_de_email_en_bd(db_conexion, hasher_test):
     repo = SqliteUsuarioRepositorio(db_conexion)
-    uc_registro = RegistrarEntrenadorUseCase(repo, hasher_test)
+    uc_registro = RegistrarEntrenadorUseCase(repo, hasher_test, unidad_de_trabajo=SqliteUnidadDeTrabajo(db_conexion))
     uc_login = LoginLocalUseCase(repo, hasher_test)
 
     uc_registro.ejecutar(RegistrarDTO(nombre="Coach K", email="Coach.K@Duke.EDU", password="DukeBlueDevils1"))
@@ -121,7 +122,7 @@ def test_login_con_normalizacion_de_email_en_bd(db_conexion, hasher_test):
 
 def test_registro_password_corta_no_persiste_en_base(db_conexion, hasher_test):
     repo = SqliteUsuarioRepositorio(db_conexion)
-    uc_registro = RegistrarEntrenadorUseCase(repo, hasher_test)
+    uc_registro = RegistrarEntrenadorUseCase(repo, hasher_test, unidad_de_trabajo=SqliteUnidadDeTrabajo(db_conexion))
 
     with pytest.raises(DatoInvalidoError):
         uc_registro.ejecutar(RegistrarDTO(nombre="Coach", email="coach@test.com", password="12345"))

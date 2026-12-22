@@ -3,6 +3,7 @@ import pytest
 from dominio.entidades.competencia import Categoria, Competencia, Inscripcion, JugadorListaBuenaFe, ListaBuenaFe
 from dominio.entidades.jugador import Jugador
 from dominio.repositorios.persistencia_error import PersistenciaError
+from infraestructura.persistencia.unidad_de_trabajo import SqliteUnidadDeTrabajo
 from infraestructura.repositorios.sqlite_competencia_repositorio import SqliteCompetenciaRepositorio
 from infraestructura.repositorios.sqlite_jugador_repositorio import SqliteJugadorRepositorio
 
@@ -173,7 +174,7 @@ def test_inscribir_con_lista_es_atomica(db_conexion):
     inscripciones_antes = len(comp_rep.obtener_inscripciones_por_club(1))
 
     # fechaPresentacion es NOT NULL: la 2da insercion (la lista) falla despues de haberse insertado la inscripcion
-    with pytest.raises(PersistenciaError):
+    with pytest.raises(PersistenciaError), SqliteUnidadDeTrabajo(db_conexion).transaccion():
         comp_rep.inscribir_con_lista(
             Inscripcion(idClub=1, idCategoria=1, idCompetencia=nueva_compe.idCompetencia), None
         )

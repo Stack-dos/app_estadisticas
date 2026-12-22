@@ -34,7 +34,9 @@ from dominio.exceptions import (
     DatoInvalidoError,
     VinculoSuperpuestoError,
 )
+from dominio.repositorios.persistencia_error import PersistenciaError
 from infraestructura.ingest.lectores import leer_listado
+from infraestructura.persistencia.unidad_de_trabajo import SqliteUnidadDeTrabajo
 from infraestructura.repositorios.sqlite_club_repositorio import SqliteClubRepositorio
 from infraestructura.repositorios.sqlite_competencia_repositorio import SqliteCompetenciaRepositorio
 from infraestructura.repositorios.sqlite_jugador_repositorio import SqliteJugadorRepositorio
@@ -79,10 +81,11 @@ def env(db_conexion_sin_seed: sqlite3.Connection) -> SimpleNamespace:
     repo_club = SqliteClubRepositorio(db_conexion_sin_seed)
     repo_comp = SqliteCompetenciaRepositorio(db_conexion_sin_seed)
     repo_jug = SqliteJugadorRepositorio(db_conexion_sin_seed)
+    uow = SqliteUnidadDeTrabajo(db_conexion_sin_seed)  # una sola, compartida (como en app.py)
 
-    cat_u13 = CrearCategoriaUseCase(repo_comp).ejecutar(CrearCategoriaDTO(nombre="U13"))
+    cat_u13 = CrearCategoriaUseCase(repo_comp, unidad_de_trabajo=uow).ejecutar(CrearCategoriaDTO(nombre="U13"))
     assert cat_u13 is not None
-    comp_asoc = CrearCompetenciaUseCase(repo_comp).ejecutar(
+    comp_asoc = CrearCompetenciaUseCase(repo_comp, unidad_de_trabajo=uow).ejecutar(
         CrearCompetenciaDTO(nombre="Asociativo", anio=2026, idCategorias=[])
     )
     assert comp_asoc is not None
@@ -92,15 +95,15 @@ def env(db_conexion_sin_seed: sqlite3.Connection) -> SimpleNamespace:
         repo_club=repo_club,
         repo_comp=repo_comp,
         repo_jug=repo_jug,
-        uc=ImportarListaBuenaFeUseCase(repo_club, repo_comp, repo_jug),
-        crear_club=CrearClubUseCase(repo_club),
-        crear_comp=CrearCompetenciaUseCase(repo_comp),
-        crear_cat=CrearCategoriaUseCase(repo_comp),
-        inscribir=InscribirClubEnCompetenciaUseCase(repo_comp, repo_club),
-        registrar_jug=RegistrarJugadorUseCase(repo_jug),
-        vincular=VincularJugadorAClubUseCase(repo_jug, repo_club),
-        desvincular=DesvincularJugadorDeClubUseCase(repo_jug),
-        agregar_lista=AgregarJugadorAListaBuenaFeUseCase(repo_comp, repo_jug),
+        uc=ImportarListaBuenaFeUseCase(repo_club, repo_comp, repo_jug, uow),
+        crear_club=CrearClubUseCase(repo_club, unidad_de_trabajo=uow),
+        crear_comp=CrearCompetenciaUseCase(repo_comp, unidad_de_trabajo=uow),
+        crear_cat=CrearCategoriaUseCase(repo_comp, unidad_de_trabajo=uow),
+        inscribir=InscribirClubEnCompetenciaUseCase(repo_comp, repo_club, unidad_de_trabajo=uow),
+        registrar_jug=RegistrarJugadorUseCase(repo_jug, unidad_de_trabajo=uow),
+        vincular=VincularJugadorAClubUseCase(repo_jug, repo_club, unidad_de_trabajo=uow),
+        desvincular=DesvincularJugadorDeClubUseCase(repo_jug, unidad_de_trabajo=uow),
+        agregar_lista=AgregarJugadorAListaBuenaFeUseCase(repo_comp, repo_jug, unidad_de_trabajo=uow),
         id_cat=cat_u13.idCategoria,
         id_comp=comp_asoc.idCompetencia,
     )
@@ -442,3 +445,36 @@ def test_errores_de_validacion(env: SimpleNamespace) -> None:
 
     with pytest.raises(DatoInvalidoError):
         env.uc.confirmar(listado_ok, env.id_comp, env.id_cat, fecha_presentacion="01/04/2026")
+
+
+class _JugadorQueFallaAlVincular(SqliteJugadorRepositorio):
+    """Simula que la base falla al vincular el tercer jugador, con la importacion ya por la mitad."""
+
+    def __init__(self, conexion: sqlite3.Connection) -> None:
+        super().__init__(conexion)
+        self.vinculos = 0
+
+    def link_to_club(self, jc):
+        self.vinculos += 1
+        if self.vinculos == 3:
+            raise PersistenciaError("No se pudo vincular el jugador con el club.")
+        return super().link_to_club(jc)
+
+
+def test_si_falla_a_la_mitad_no_queda_nada_y_reimportar_no_duplica(env: SimpleNamespace) -> None:
+    """F08: un corte a mitad de `confirmar` deja la base como estaba, y reimportar crea a cada jugador una vez."""
+    nombres = ("INVENTADO, ZOILO", "FICTICIO, ANA", "SUPUESTO, BETO")
+    listado = _listado(nombres=nombres)
+    antes = _conteos_base(env.conn)
+    repo_que_falla = _JugadorQueFallaAlVincular(env.conn)
+    uc = ImportarListaBuenaFeUseCase(env.repo_club, env.repo_comp, repo_que_falla, SqliteUnidadDeTrabajo(env.conn))
+
+    with pytest.raises(PersistenciaError, match="No se pudo vincular"):
+        uc.confirmar(listado, env.id_comp, env.id_cat, fecha_presentacion="2026-04-01")
+
+    assert _conteos_base(env.conn) == antes
+    assert not env.conn.in_transaction
+
+    res = env.uc.confirmar(listado, env.id_comp, env.id_cat, fecha_presentacion="2026-04-01")
+    assert len(res.jugadores_creados) == 3
+    assert _conteos_base(env.conn)["jugador"] == antes["jugador"] + 3

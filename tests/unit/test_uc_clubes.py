@@ -3,6 +3,7 @@
 from unittest.mock import MagicMock
 
 import pytest
+from dobles_prueba import UnidadDeTrabajoFalsa
 
 from aplicacion.casos_uso.cambiar_club_activo import CambiarClubActivoUseCase
 from aplicacion.casos_uso.crear_club import ROL_CREADOR, CrearClubUseCase
@@ -31,7 +32,9 @@ def test_crear_club_vincula_al_usuario_como_entrenador_principal(repo_club):
     """Fix US-106: antes solo creaba el club, que nunca aparecia en "mis clubes" del usuario."""
     repo_club.guardar_con_entrenador.return_value = Club("Atenas", idClub=3)
 
-    resultado = CrearClubUseCase(repo_club).ejecutar(CrearClubDTO(nombre="Atenas"), idUsuario=7)
+    resultado = CrearClubUseCase(repo_club, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+        CrearClubDTO(nombre="Atenas"), idUsuario=7
+    )
 
     assert resultado == ClubDTO(idClub=3, nombre="Atenas")
     repo_club.guardar_con_entrenador.assert_called_once_with(club=Club("Atenas"), id_usuario=7, rol=ROL_CREADOR)
@@ -41,12 +44,19 @@ def test_crear_club_vincula_al_usuario_como_entrenador_principal(repo_club):
 def test_crear_club_devuelve_none_si_el_repositorio_no_pudo_guardar(repo_club):
     repo_club.guardar_con_entrenador.return_value = None
 
-    assert CrearClubUseCase(repo_club).ejecutar(CrearClubDTO(nombre="Atenas"), idUsuario=7) is None
+    assert (
+        CrearClubUseCase(repo_club, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+            CrearClubDTO(nombre="Atenas"), idUsuario=7
+        )
+        is None
+    )
 
 
 def test_crear_club_con_nombre_de_tipo_invalido_no_llega_al_repositorio(repo_club):
     with pytest.raises(TypeError):
-        CrearClubUseCase(repo_club).ejecutar(CrearClubDTO(nombre=None), idUsuario=7)
+        CrearClubUseCase(repo_club, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+            CrearClubDTO(nombre=None), idUsuario=7
+        )
 
     repo_club.guardar_con_entrenador.assert_not_called()
 
@@ -56,7 +66,9 @@ def test_crear_club_con_nombre_repetido_lanza_club_ya_existe(repo_club, existent
     repo_club.buscar_por_nombre.return_value = [Club(existente, idClub=1)]
 
     with pytest.raises(ClubYaExisteError, match="Ya existe un club llamado 'Atenas'"):
-        CrearClubUseCase(repo_club).ejecutar(CrearClubDTO(nombre="Atenas"), idUsuario=7)
+        CrearClubUseCase(repo_club, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+            CrearClubDTO(nombre="Atenas"), idUsuario=7
+        )
 
     repo_club.guardar_con_entrenador.assert_not_called()
 
@@ -66,14 +78,18 @@ def test_crear_club_con_nombre_parecido_no_es_repetido(repo_club):
     repo_club.buscar_por_nombre.return_value = [Club("Atenas del Sur", idClub=1)]
     repo_club.guardar_con_entrenador.return_value = Club("Atenas", idClub=2)
 
-    assert CrearClubUseCase(repo_club).ejecutar(CrearClubDTO(nombre="Atenas"), idUsuario=7) == ClubDTO(2, "Atenas")
+    assert CrearClubUseCase(repo_club, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+        CrearClubDTO(nombre="Atenas"), idUsuario=7
+    ) == ClubDTO(2, "Atenas")
 
 
 def test_crear_club_sin_usuario_no_vincula_entrenador(repo_club):
     """US-108: crear un club rival o de terceros sin idUsuario llama a guardar() sin vincularlo."""
     repo_club.guardar.return_value = Club("Instituto", idClub=4)
 
-    resultado = CrearClubUseCase(repo_club).ejecutar(CrearClubDTO(nombre="Instituto"))
+    resultado = CrearClubUseCase(repo_club, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+        CrearClubDTO(nombre="Instituto")
+    )
 
     assert resultado == ClubDTO(idClub=4, nombre="Instituto")
     repo_club.guardar.assert_called_once_with(club=Club("Instituto"))
@@ -157,7 +173,9 @@ def test_renombrar_rival_corrige_el_nombre(repo_club):
     repo_club.listar_todos.return_value = [Club("Pezca", idClub=20), Club("Atenas", idClub=1)]
     repo_club.actualizar.return_value = Club("Pesca", idClub=20)
 
-    resultado = RenombrarClubUseCase(repo_club).ejecutar(RenombrarClubDTO(idClub=20, nombre="  Pesca "))
+    resultado = RenombrarClubUseCase(repo_club, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+        RenombrarClubDTO(idClub=20, nombre="  Pesca ")
+    )
 
     assert resultado == ClubDTO(idClub=20, nombre="Pesca")
     repo_club.actualizar.assert_called_once_with(Club("Pesca", idClub=20))
@@ -170,7 +188,12 @@ def test_renombrar_rival_se_puede_cambiar_solo_mayusculas_o_tildes(repo_club):
     repo_club.listar_todos.return_value = [Club("pesca", idClub=20)]
     repo_club.actualizar.return_value = Club("Pesca", idClub=20)
 
-    assert RenombrarClubUseCase(repo_club).ejecutar(RenombrarClubDTO(idClub=20, nombre="Pesca")) is not None
+    assert (
+        RenombrarClubUseCase(repo_club, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+            RenombrarClubDTO(idClub=20, nombre="Pesca")
+        )
+        is not None
+    )
 
 
 @pytest.mark.parametrize(
@@ -187,7 +210,9 @@ def test_renombrar_rechaza(repo_club, existe, con_usuarios, otros, error):
     repo_club.listar_todos.return_value = otros
 
     with pytest.raises(error):
-        RenombrarClubUseCase(repo_club).ejecutar(RenombrarClubDTO(idClub=20, nombre="atenas"))
+        RenombrarClubUseCase(repo_club, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+            RenombrarClubDTO(idClub=20, nombre="atenas")
+        )
     repo_club.actualizar.assert_not_called()
 
 
@@ -196,7 +221,7 @@ def test_eliminar_rival_sin_partidos(repo_club):
     repo_club.tiene_partidos.return_value = False
     repo_club.eliminar.return_value = True
 
-    assert EliminarClubUseCase(repo_club).ejecutar(20)
+    assert EliminarClubUseCase(repo_club, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(20)
     repo_club.eliminar.assert_called_once_with(20)
 
 
@@ -206,5 +231,5 @@ def test_eliminar_rival_en_uso_se_rechaza(repo_club, con_usuarios, con_partidos)
     repo_club.tiene_partidos.return_value = con_partidos
 
     with pytest.raises(ClubEnUsoError):
-        EliminarClubUseCase(repo_club).ejecutar(20)
+        EliminarClubUseCase(repo_club, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(20)
     repo_club.eliminar.assert_not_called()
