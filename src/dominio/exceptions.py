@@ -179,6 +179,12 @@ class CuartosInconsistentesError(ErrorDeDominio):
     pass
 
 
+class JugadorAmbiguoError(ErrorDeDominio):
+    """Se lanza cuando un nombre coincide con mas de un jugador del club y no se puede saber cual es (F06)."""
+
+    pass
+
+
 class FormatoArchivoInvalidoError(ErrorDeDominio):
     """Se lanza cuando un archivo a importar no tiene el formato esperado o su extension no se soporta (US-206).
 

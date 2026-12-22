@@ -4,7 +4,7 @@ import logging
 
 import pytest
 
-from dominio.exceptions import CredencialesInvalidasError, EmailYaRegistradoError
+from dominio.exceptions import CredencialesInvalidasError, EmailYaRegistradoError, JugadorNoEncontradoError
 from infraestructura.ui.flet.errores import (
     MENSAJE_ERROR_INESPERADO,
     crear_etiqueta_error,
@@ -47,7 +47,19 @@ def test_error_de_dominio_queda_en_el_log_como_warning(etiqueta, caplog):
             _lanzar(CredencialesInvalidasError("Email o contraseña incorrectos")), etiqueta, nombre="prueba.accion"
         )
 
-    assert any(r.levelno == logging.WARNING and "incorrectos" in r.getMessage() for r in caplog.records)
+    assert any(r.levelno == logging.WARNING and "CredencialesInvalidasError" in r.getMessage() for r in caplog.records)
+
+
+def test_el_mensaje_del_error_de_dominio_no_llega_al_log(etiqueta, caplog):
+    # El mensaje lleva el nombre del jugador (menor de edad): se ve en pantalla, pero no queda en app.log
+    mensaje = "No se encontro al jugador 'Zoilo Inventado'"
+
+    with caplog.at_level(logging.DEBUG):
+        ejecutar_mostrando_errores(_lanzar(JugadorNoEncontradoError(mensaje)), etiqueta, nombre="prueba.accion")
+
+    assert etiqueta.value == mensaje
+    assert "Zoilo Inventado" not in caplog.text
+    assert "JugadorNoEncontradoError" in caplog.text
 
 
 def test_error_inesperado_muestra_mensaje_generico_sin_detalles(etiqueta):
