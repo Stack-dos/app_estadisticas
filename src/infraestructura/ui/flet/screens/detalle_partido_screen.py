@@ -26,7 +26,7 @@ from infraestructura.ui.flet.components.pastilla_resultado import crear_pastilla
 from infraestructura.ui.flet.components.puntos_por_cuarto import filas_cuartos
 from infraestructura.ui.flet.components.tabla_datos import crear_tabla_datos
 from infraestructura.ui.flet.errores import crear_etiqueta_error, ejecutar_mostrando_errores
-from infraestructura.ui.flet.estilo import ESPACIO, ESPACIO_CHICO, RADIO
+from infraestructura.ui.flet.estilo import ESPACIO, ESPACIO_CHICO, ESTILO_PELIGRO, RADIO
 from infraestructura.ui.flet.screens.carga_partido_screen import ruta_editar_partido
 
 RUTA_DETALLE_PARTIDO = "/partidos/ver"  # lleva el id al final: "/partidos/ver/5"
@@ -244,7 +244,7 @@ def crear_detalle_partido_view(
             ft.OutlinedButton(
                 "Editar partido", icon=ft.Icons.EDIT, on_click=lambda: page.navigate(ruta_editar_partido(id_partido))
             ),
-            ft.TextButton("Eliminar partido", icon=ft.Icons.DELETE_OUTLINE, on_click=_eliminar),
+            ft.TextButton("Eliminar partido", icon=ft.Icons.DELETE_OUTLINE, style=ESTILO_PELIGRO, on_click=_eliminar),
         ],
         spacing=ESPACIO,
         wrap=True,

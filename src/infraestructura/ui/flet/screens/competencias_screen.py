@@ -24,7 +24,7 @@ from infraestructura.ui.flet.components.pagina import crear_pagina, crear_vista_
 from infraestructura.ui.flet.components.subnav_torneos import crear_subnav_torneos
 from infraestructura.ui.flet.components.tabla_datos import crear_tabla_datos
 from infraestructura.ui.flet.errores import crear_etiqueta_error, ejecutar_mostrando_errores
-from infraestructura.ui.flet.estilo import ESPACIO, ESPACIO_CHICO
+from infraestructura.ui.flet.estilo import ESPACIO, ESPACIO_CHICO, ESTILO_PELIGRO
 
 TABLA_COMPETENCIAS = "tabla_competencias"
 CASILLAS_CATEGORIAS = "casillas_categorias_competencia"
@@ -132,7 +132,7 @@ def crear_competencias_view(
                 peligroso=True,
             )
 
-        return ft.TextButton("Eliminar", on_click=abrir_confirmacion)
+        return ft.TextButton("Eliminar", style=ESTILO_PELIGRO, on_click=abrir_confirmacion)
 
     def _boton_categorias(comp: CompetenciaDTO) -> ft.TextButton:
         """Abre un dialogo con una casilla por categoria del catalogo: marcadas = las que juega."""

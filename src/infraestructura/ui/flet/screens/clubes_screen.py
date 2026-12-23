@@ -25,7 +25,7 @@ from infraestructura.ui.flet.components.confirmacion import pedir_confirmacion
 from infraestructura.ui.flet.components.formulario import crear_formulario
 from infraestructura.ui.flet.components.pagina import crear_pagina, crear_vista_interna
 from infraestructura.ui.flet.errores import crear_etiqueta_error, ejecutar_mostrando_errores
-from infraestructura.ui.flet.estilo import ESPACIO, ESPACIO_CHICO, RADIO
+from infraestructura.ui.flet.estilo import ESPACIO, ESPACIO_CHICO, ESTILO_PELIGRO, RADIO
 
 SIN_CLUBES = "Todavía no tenés clubes. Creá el primero."
 EN_USO = "✓ En uso"
@@ -221,7 +221,12 @@ def crear_clubes_view(
             trailing=ft.Row(
                 [
                     ft.IconButton(ft.Icons.EDIT, tooltip="Renombrar", on_click=lambda: renombrar(club)),
-                    ft.IconButton(ft.Icons.DELETE_OUTLINE, tooltip="Eliminar", on_click=lambda: eliminar(club)),
+                    ft.IconButton(
+                        ft.Icons.DELETE_OUTLINE,
+                        tooltip="Eliminar",
+                        style=ESTILO_PELIGRO,
+                        on_click=lambda: eliminar(club),
+                    ),
                 ],
                 tight=True,
             ),

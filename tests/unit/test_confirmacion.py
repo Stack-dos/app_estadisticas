@@ -39,3 +39,21 @@ def test_todas_las_confirmaciones_de_las_pantallas_son_peligrosas():
         f"{archivo}:{nodo.lineno}" for archivo, nodo in llamadas if "peligroso" not in {k.arg for k in nodo.keywords}
     ]
     assert sin_marcar == []
+
+
+def test_los_botones_que_borran_usan_el_estilo_de_peligro():
+    textos = {"Eliminar", "Eliminar partido", "Quitar", "Vaciar lista", "Dar de baja inscripción"}
+    encontrados, sin_estilo = set(), []
+    for archivo in PANTALLAS.glob("*.py"):
+        for nodo in ast.walk(ast.parse(archivo.read_text(encoding="utf-8"))):
+            if not (isinstance(nodo, ast.Call) and getattr(nodo.func, "attr", None) in {"TextButton", "IconButton"}):
+                continue
+            nombrados = {k.arg: k.value for k in nodo.keywords}
+            for valor in [*nodo.args, nombrados.get("tooltip")]:
+                if isinstance(valor, ast.Constant) and valor.value in textos:
+                    encontrados.add(valor.value)
+                    if getattr(nombrados.get("style"), "id", None) != "ESTILO_PELIGRO":
+                        sin_estilo.append(f"{archivo.name}:{nodo.lineno}")
+
+    assert encontrados == textos
+    assert sin_estilo == []

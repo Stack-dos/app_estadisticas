@@ -21,6 +21,9 @@ COLOR_EXITO_TEXTO = ft.Colors.ON_TERTIARY_FIXED
 VERDE_CLARO = ("#C8E6C9", "#0B3D14")  # (fondo, texto) en modo claro
 VERDE_OSCURO = ("#1B4D25", "#C8F0CC")  # en modo oscuro
 
+# Links que borran datos ("Eliminar", "Quitar"...): se ven peligrosos antes del clic (F15)
+ESTILO_PELIGRO = ft.ButtonStyle(color=ft.Colors.ERROR, icon_color=ft.Colors.ERROR)
+
 # Letra: va empaquetada en src/assets/ (la app funciona sin internet). Ruta relativa a assets_dir.
 FUENTE = "IBM Plex Sans"
 ARCHIVO_FUENTE = "fuentes/IBMPlexSans.ttf"
