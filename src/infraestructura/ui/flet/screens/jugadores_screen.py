@@ -29,7 +29,7 @@ from dominio.entidades.jugador import Jugador
 from dominio.exceptions import DatoInvalidoError
 from infraestructura.ui.flet.components.confirmacion import pedir_confirmacion
 from infraestructura.ui.flet.components.pagina import crear_pagina, crear_vista_interna
-from infraestructura.ui.flet.components.tabla_datos import crear_tabla_datos
+from infraestructura.ui.flet.components.tabla_datos import Accion, crear_tabla_datos
 from infraestructura.ui.flet.errores import crear_etiqueta_error, ejecutar_mostrando_errores
 from infraestructura.ui.flet.estilo import ESPACIO, ESPACIO_CHICO, RADIO
 from utils import normalizar_texto
@@ -282,6 +282,7 @@ def crear_jugadores_view(
 
     def _redibujar_tabla() -> None:
         """Dibuja la tabla segun el selector y el buscador (filtra en memoria, mientras se escribe)."""
+        accion: Accion | None
         consulta = campo_busqueda.value or ""
         if selector_alcance.selected == [TODOS_LOS_CLUBES]:
             todos = [j for j in listar_jugadores_todos_uc.ejecutar() if coincide(j.nombre_completo, consulta)]
@@ -294,7 +295,7 @@ def crear_jugadores_view(
                 )
                 for j in todos
             ]
-            vacio = SIN_COINCIDENCIAS
+            vacio, accion = SIN_COINCIDENCIAS, None
         else:
             visibles = [j for j in plantel if coincide(j.nombre_completo, consulta)]
             columnas = COLUMNAS_JUGADORES
@@ -305,8 +306,13 @@ def crear_jugadores_view(
                 )
                 for j in visibles
             ]
-            vacio = SIN_COINCIDENCIAS if consulta.strip() else SIN_JUGADORES
-        contenedor_tabla.controls = [crear_tabla_datos(columnas, filas, mensaje_vacio=vacio, clave=TABLA_JUGADORES)]
+            if plantel:
+                vacio, accion = SIN_COINCIDENCIAS, None
+            else:
+                vacio, accion = SIN_JUGADORES, ("Nuevo jugador", lambda: abrir_alta())
+        contenedor_tabla.controls = [
+            crear_tabla_datos(columnas, filas, mensaje_vacio=vacio, accion_vacio=accion, clave=TABLA_JUGADORES)
+        ]
 
     def refrescar_plantel() -> None:
         plantel.clear()
