@@ -139,18 +139,37 @@ def test_una_planilla_con_un_equipo_por_pagina(tmp_path, antes_de_la_pagina_2, p
     assert (planilla.visitante.club, planilla.visitante.jugadores[0].nombre) == ("CLUB B", "GOMEZ, ANA")
 
 
-@pytest.mark.xfail(strict=True, reason="#158: el lector toma lo repetido de la pagina 2 como datos")
-def test_un_equipo_cortado_entre_dos_paginas_repitiendo_los_encabezados(tmp_path):
+MEMBRETE = "CONFEDERACIÓN ARGENTINA DE BASQUETBOL"
+
+
+@pytest.mark.parametrize(
+    "antes_de_la_pagina_2",
+    [
+        pytest.param([], id="sin-repetir-nada"),
+        pytest.param([LINEA_ENCABEZADOS], id="repite-encabezados"),
+        pytest.param([*TITULO, LINEA_ENCABEZADOS], id="repite-titulo-y-encabezados"),
+        pytest.param([MEMBRETE, *TITULO, *EQUIPO_A[:4]], id="repite-todo-lo-de-arriba"),
+    ],
+)
+def test_un_equipo_cortado_entre_dos_paginas(tmp_path, antes_de_la_pagina_2):
     jugador_2 = f"8 SUPUESTO, BETO {VALORES}"
     *equipo_hasta_el_primer_jugador, totales = EQUIPO_A
     ruta = tmp_path / "planilla.pdf"
     ruta.write_bytes(
         pdf_con_filas(
-            [*TITULO, *equipo_hasta_el_primer_jugador, "Página 1 de 2"],
-            [*TITULO, LINEA_ENCABEZADOS, jugador_2, totales, *EQUIPO_B, "Página 2 de 2"],
+            [MEMBRETE, *TITULO, *equipo_hasta_el_primer_jugador, "Página 1 de 2"],
+            [*antes_de_la_pagina_2, jugador_2, totales, *EQUIPO_B, "Página 2 de 2"],
         )
     )
 
     planilla = leer_planilla_pdf(ruta)
 
     assert [jugador.nombre for jugador in planilla.local.jugadores] == ["PEREZ, JUAN", "SUPUESTO, BETO"]
+    assert [jugador.nombre for jugador in planilla.visitante.jugadores] == ["GOMEZ, ANA"]
+
+
+def test_el_segundo_equipo_cortado_entre_su_nombre_y_los_encabezados(tmp_path):
+    ruta = tmp_path / "planilla.pdf"
+    ruta.write_bytes(pdf_con_filas([*TITULO, *EQUIPO_A, EQUIPO_B[0]], [*TITULO, *EQUIPO_B[1:]]))
+
+    assert leer_planilla_pdf(ruta).visitante.club == "CLUB B"
