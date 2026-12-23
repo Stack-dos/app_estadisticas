@@ -11,7 +11,7 @@ Esta guía te lleva desde cero hasta tu primer partido cargado.
    Si marcás *Recordarme*, la próxima vez entrás directo.
 2. **Creá tu club** en **Mis clubes** y tocá *Usar este club*.
    El club elegido se ve arriba a la derecha: todo lo que cargues va a ese club.
-3. **Cargá tus jugadores** en **Jugadores**: nombre, apellido y, si querés, DNI y fecha de nacimiento.
+3. **Cargá tus jugadores** en **Jugadores**: nombre, apellido y, si querés, el año de nacimiento.
 4. **Inscribí tu club en un torneo** en **Torneos → Inscripciones**.
    Si el torneo o la categoría no existen, crealos antes en **Torneos → Competencias** y **Torneos → Categorías**.
    Con *Agregar todo el plantel a la lista* marcado, tus jugadores quedan en la lista de buena fe del torneo.
