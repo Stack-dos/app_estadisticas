@@ -8,6 +8,10 @@ from dominio.exceptions import DatoInvalidoError
 MAX_JUGADORES_PARTIDO = 12
 MIN_JUGADORES_PARTIDO = 5
 
+# Tope de minutos por jugador (F10): 40 de juego + dos prorrogas de 5. Tiene que coincidir con el CHECK de
+# jugadorPartido (migracion 0003).
+MAX_MINUTOS_JUGADOR = 50.0
+
 # Id provisorio del club rival que todavia no existe (US-114): el repositorio lo crea dentro de la misma
 # transaccion del partido y reemplaza este id por el real en el partido, el boxscore, los cuartos y los totales.
 ID_CLUB_NUEVO = 0
@@ -166,7 +170,7 @@ class JugadorPartido:
             TypeError: Si el ID del partido no es un entero.
             TypeError: Si el ID del club no es un entero.
             TypeError: Si los minutos jugados no son un float.
-            DatoInvalidoError: Si los minutos jugados son negativos o mayores a 48.
+            DatoInvalidoError: Si los minutos jugados son negativos o mayores a MAX_MINUTOS_JUGADOR.
             DatoInvalidoError: Si los puntos son negativos o distintos de T2C*2 + T3C*3 + T1C.
             DatoInvalidoError: Si T2C es mayor que T2L.
             DatoInvalidoError: Si T3C es mayor que T3L.
@@ -188,13 +192,14 @@ class JugadorPartido:
             raise TypeError(f"idPartido debe ser int, recibido {type(self.idPartido).__name__}")
         if not isinstance(self.idClub, int):
             raise TypeError(f"idClub debe ser int, recibido {type(self.idClub).__name__}")
-        if self.minutosJugados < 0.0 or self.minutosJugados > 48.0:
+        if not 0.0 <= self.minutosJugados <= MAX_MINUTOS_JUGADOR:
             raise DatoInvalidoError(
-                f"Minutos Jugados no puede ser menos a 0 o mayor a 48.0 - Valor actual: {self.minutosJugados}"
+                f"Minutos jugados tiene que estar entre 0 y {MAX_MINUTOS_JUGADOR:g}"
+                f" - Valor actual: {self.minutosJugados}"
             )
         if self.puntos < 0 or self.puntos != (self.t2c * 2 + self.t3c * 3 + self.t1c):
             raise DatoInvalidoError(
-                f"Puntos no puede ser 0 o distinto de T2C*2 + T3C*3 + T1C - Valor actual {self.puntos}"
+                f"Puntos no puede ser negativo ni distinto de T2C*2 + T3C*3 + T1C - Valor actual {self.puntos}"
             )
         if self.t2c > self.t2l:
             raise DatoInvalidoError(f"T2C ({self.t2c}) no puede ser mayor que T2L ({self.t2l})")

@@ -19,7 +19,7 @@ def test_boxscore_valido_por_defecto(crear_boxscore):
     "overrides",
     [
         pytest.param({"minutosJugados": 0.0}, id="minutos-minimo"),
-        pytest.param({"minutosJugados": 48.0}, id="minutos-maximo"),
+        pytest.param({"minutosJugados": 50.0}, id="minutos-maximo-con-dos-prorrogas"),
         pytest.param(
             {"puntos": 0, "t2c": 0, "t2l": 0, "t3c": 0, "t3l": 0, "t1c": 0, "t1l": 0}, id="sin-tiros-ni-puntos"
         ),
@@ -33,9 +33,9 @@ def test_boxscore_en_el_limite_es_valido(crear_boxscore, overrides):
 @pytest.mark.parametrize(
     "overrides, fragmento_del_mensaje",
     [
-        # minutos: entre 0 y 48
+        # minutos: entre 0 y 50 (F10)
         pytest.param({"minutosJugados": -0.1}, "Minutos", id="minutos-negativos"),
-        pytest.param({"minutosJugados": 48.1}, "Minutos", id="minutos-mayor-a-48"),
+        pytest.param({"minutosJugados": 50.1}, "Minutos", id="minutos-mayor-a-50"),
         # puntos = T2C*2 + T3C*3 + T1C
         pytest.param({"puntos": 10}, "Puntos", id="puntos-no-coinciden-con-los-tiros"),
         pytest.param({"puntos": -1, "t2c": 0, "t3c": 0, "t1c": 0}, "Puntos", id="puntos-negativos"),

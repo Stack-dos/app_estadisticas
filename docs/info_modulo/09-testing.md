@@ -361,7 +361,7 @@ Con varios parámetros, se pasa el nombre separado por comas y una lista de tupl
 @pytest.mark.parametrize(
     "overrides, fragmento_del_mensaje",
     [
-        pytest.param({"minutosJugados": 48.1}, "Minutos", id="minutos-mayor-a-48"),
+        pytest.param({"minutosJugados": 50.1}, "Minutos", id="minutos-mayor-a-50"),
         pytest.param({"puntos": 10}, "Puntos", id="puntos-no-coinciden-con-los-tiros"),
         pytest.param({"asistencias": -1}, "Asistencias", id="asistencias-negativas"),
     ],
@@ -371,7 +371,7 @@ def test_boxscore_que_rompe_una_regla_lanza_value_error(crear_boxscore, override
         crear_boxscore(**overrides)
 ```
 
-(del archivo real `tests/unit/test_entidad_jugador_partido.py`). El reporte muestra `test_boxscore_que_rompe_una_regla_lanza_value_error[minutos-mayor-a-48]` en vez de `[overrides0-Minutos]`.
+(del archivo real `tests/unit/test_entidad_jugador_partido.py`). El reporte muestra `test_boxscore_que_rompe_una_regla_lanza_value_error[minutos-mayor-a-50]` en vez de `[overrides0-Minutos]`.
 Convención del proyecto: **ids sin tildes ni ñ** (salen escapados en algunos reportes).
 
 ### 6.3 Combinar con fixtures y con listas generadas
