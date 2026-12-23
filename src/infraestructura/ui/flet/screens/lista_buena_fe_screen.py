@@ -46,7 +46,6 @@ from infraestructura.ui.flet.estilo import ANCHO_FORMULARIO, ESPACIO, ESPACIO_CH
 TABLA_LISTA_BUENA_FE = "tabla_lista_buena_fe"
 CASILLAS_PLANTEL = "casillas_plantel_disponible"
 PANEL_IMPORTACION = "panel_importacion_lista"
-SELECTOR_ARCHIVO_CLAVE = "file_picker_lista_buena_fe"
 TEXTO_BOTON_IMPORTAR = "Importar desde archivo"
 TEXTO_BOTON_CONFIRMAR_IMPORTACION = "Confirmar importación"
 TEXTO_BOTON_DESCARTAR_IMPORTACION = "Descartar"
@@ -155,7 +154,9 @@ def crear_lista_buena_fe_view(
     if club is None:
         raise RuntimeError("La pantalla de listas de buena fe requiere un club activo")
 
-    file_picker = selector_archivo if selector_archivo is not None else ft.FilePicker(key=SELECTOR_ARCHIVO_CLAVE)
+    # Sin `key`: cada visita crea un FilePicker y Flet compara sus servicios por `key`. Con una fija, toma el nuevo por
+    # el anterior y desde la segunda visita la ventana no dibuja esta pantalla.
+    file_picker = selector_archivo if selector_archivo is not None else ft.FilePicker()
 
     dd_inscripcion = ft.Dropdown(label="Inscripción", options=[], width=ANCHO_FORMULARIO)
     casillas_plantel = ft.Column(key=CASILLAS_PLANTEL, spacing=0)
