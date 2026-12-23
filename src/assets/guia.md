@@ -56,8 +56,8 @@ pasar al paso siguiente. La app no deja guardar un empate (en básquet no hay) n
 
 ## 3. Ver, corregir o borrar un partido
 
-En **Partidos** están todos tus partidos con el resultado, la categoría y un cuadradito
-**G** (ganado) o **P** (perdido). Podés filtrarlos por torneo y categoría.
+En **Partidos** están todos tus partidos con el resultado, la categoría y si fue
+**Victoria** o **Derrota**. Podés filtrarlos por torneo y categoría.
 
 - **Ver**: abre el partido con el marcador, los puntos por cuarto, los totales de cada equipo y el
   boxscore de cada equipo.

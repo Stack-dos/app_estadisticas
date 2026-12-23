@@ -22,6 +22,7 @@ from aplicacion.dtos.partido_dto import BoxscoreFilaDTO, PartidoResumenDTO, Tota
 from aplicacion.servicios.session_manager import SessionManager
 from infraestructura.ui.flet.components.confirmacion import pedir_confirmacion
 from infraestructura.ui.flet.components.pagina import crear_pagina, crear_vista_interna
+from infraestructura.ui.flet.components.pastilla_resultado import crear_pastilla_resultado
 from infraestructura.ui.flet.components.puntos_por_cuarto import filas_cuartos
 from infraestructura.ui.flet.components.tabla_datos import crear_tabla_datos
 from infraestructura.ui.flet.errores import crear_etiqueta_error, ejecutar_mostrando_errores
@@ -167,18 +168,7 @@ def crear_tarjeta_marcador(resumen: PartidoResumenDTO, nombre_club: str) -> ft.C
     ]
     if hay_resultado:
         gano_club = gano_local == (resumen.clubLocal == nombre_club)
-        controles.append(
-            ft.Container(
-                ft.Text(
-                    "Victoria" if gano_club else "Derrota",
-                    weight=ft.FontWeight.W_600,
-                    color=ft.Colors.ON_PRIMARY_CONTAINER if gano_club else ft.Colors.ON_ERROR_CONTAINER,
-                ),
-                bgcolor=ft.Colors.PRIMARY_CONTAINER if gano_club else ft.Colors.ERROR_CONTAINER,
-                border_radius=RADIO,
-                padding=ft.Padding.symmetric(horizontal=ESPACIO, vertical=4),
-            )
-        )
+        controles.append(crear_pastilla_resultado(gano_club))
     return ft.Container(
         key=TARJETA_MARCADOR,
         content=ft.Column(controles, horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=ESPACIO_CHICO),

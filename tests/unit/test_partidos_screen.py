@@ -27,7 +27,9 @@ from aplicacion.dtos.partido_dto import (
 )
 from aplicacion.servicios.sesion_almacen import SesionAlmacen
 from aplicacion.servicios.session_manager import SessionManager
+from infraestructura.ui.flet.components.pastilla_resultado import crear_pastilla_resultado
 from infraestructura.ui.flet.components.puntos_por_cuarto import filas_cuartos
+from infraestructura.ui.flet.estilo import COLOR_EXITO_FONDO
 from infraestructura.ui.flet.screens.detalle_partido_screen import (
     PARTIDO_NO_ENCONTRADO,
     SIN_BOXSCORE,
@@ -47,7 +49,7 @@ from infraestructura.ui.flet.screens.partidos_screen import (
     crear_partidos_view,
     fila_partido,
     filtrar_partidos,
-    resultado_del_club,
+    gano_el_club,
 )
 
 LIGA = CompetenciaDTO(idCompetencia=10, nombre="Liga Provincial", anio=2026, tipo="PROVINCIAL")
@@ -220,12 +222,12 @@ def test_fila_partido_y_fila_boxscore_formatean_sin_ids():
     assert celdas_bs[:6] == ("Pepe Argento", "20", "10", "2/5", "2/5", "0/4")
 
 
-def test_resultado_del_club_dice_ganado_o_perdido_desde_su_lado():
-    assert resultado_del_club(PARTIDO_1, "Atenas") == "G"  # local, 72 - 65
-    assert resultado_del_club(PARTIDO_1, "Universitario") == "P"
+def test_gano_el_club_mira_el_resultado_desde_su_lado():
+    assert gano_el_club(PARTIDO_1, "Atenas") is True  # local, 72 - 65
+    assert gano_el_club(PARTIDO_1, "Universitario") is False
     visitante_gana = PartidoResumenDTO(3, "2026-07-01", None, "Liga", 2026, "Instituto", "Atenas", None, 60, 70)
-    assert resultado_del_club(visitante_gana, "Atenas") == "G"
-    assert resultado_del_club(PARTIDO_2, "Atenas") is None  # sin puntos
+    assert gano_el_club(visitante_gana, "Atenas") is True
+    assert gano_el_club(PARTIDO_2, "Atenas") is None  # sin puntos
 
 
 def test_filas_cuartos_arma_una_columna_por_periodo_y_el_total():
@@ -305,8 +307,18 @@ def test_la_tabla_muestra_categoria_y_ganado_perdido(armar):
 
     contenido = textos(tabla)
     assert "U21" in contenido
-    assert "G" in contenido  # PARTIDO_1: Atenas gano 72 - 65; PARTIDO_2 no tiene puntos
-    assert "P" not in contenido
+    # PARTIDO_1: Atenas gano 72 - 65, con la pastilla al lado del resultado; PARTIDO_2 no tiene puntos
+    assert contenido[contenido.index("72 - 65") + 1] == "Victoria"
+    assert "Derrota" not in contenido
+
+
+@pytest.mark.parametrize(
+    ("gano", "texto", "fondo"), [(True, "Victoria", COLOR_EXITO_FONDO), (False, "Derrota", ft.Colors.ERROR_CONTAINER)]
+)
+def test_la_pastilla_dice_el_resultado_en_texto_ademas_del_color(gano, texto, fondo):
+    pastilla = crear_pastilla_resultado(gano)
+
+    assert (pastilla.content.value, pastilla.bgcolor) == (texto, fondo)
 
 
 def test_ver_abre_el_detalle_en_otra_pantalla(armar, page):
