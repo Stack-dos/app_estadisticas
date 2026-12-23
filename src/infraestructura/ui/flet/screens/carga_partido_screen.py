@@ -164,6 +164,7 @@ def crear_carga_partido_view(
             )
             for i in inscripciones_propias.values()
         ],
+        expand=True,  # dentro de una Row: ocupa toda su columna, no lo que mide su texto
     )
     campo_fecha = ft.TextField(label="Fecha (AAAA-MM-DD)", value=date.today().isoformat())
 
@@ -188,6 +189,7 @@ def crear_carga_partido_view(
         editable=True,
         enable_filter=True,
         helper_text="Elegilo o escribí uno nuevo",
+        expand=True,
     )
     seg_condicion = ft.SegmentedButton(
         segments=[
@@ -733,11 +735,13 @@ def crear_carga_partido_view(
                     run_spacing=ESPACIO,
                     vertical_alignment=ft.CrossAxisAlignment.START,
                     controls=[
-                        ft.Container(dd_torneo, col={"sm": 12, "md": 6, "xl": 4}),
-                        ft.Container(campo_fecha, col={"sm": 6, "md": 3, "xl": 2}),
-                        ft.Container(campo_estadio, col={"sm": 6, "md": 3, "xl": 2}),
-                        ft.Container(dd_rival, col={"sm": 12, "md": 6, "xl": 2}),
-                        ft.Container(seg_condicion, col={"sm": 12, "md": 6, "xl": 2}),
+                        # Dos filas de 12 columnas: con las cinco en una, a 1280 px el texto se cortaba (F14).
+                        # La competencia lleva mas ancho: su texto junta nombre, año y categoria.
+                        ft.Row([dd_torneo], col={"sm": 12, "md": 8}),
+                        ft.Row([dd_rival], col={"sm": 12, "md": 4}),
+                        ft.Container(campo_fecha, col={"sm": 6, "md": 4}),
+                        ft.Container(campo_estadio, col={"sm": 6, "md": 3}),
+                        ft.Container(seg_condicion, col={"sm": 12, "md": 5}),
                     ],
                 ),
                 aviso,
