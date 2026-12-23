@@ -23,6 +23,7 @@ from infraestructura.persistencia.sync_helpers import (
     leer_estado_sync,
     registrar_outbox,
 )
+from infraestructura.persistencia.unidad_de_trabajo import SqliteUnidadDeTrabajo
 from infraestructura.repositorios.sqlite_club_repositorio import SqliteClubRepositorio
 from infraestructura.repositorios.sqlite_competencia_repositorio import SqliteCompetenciaRepositorio
 from infraestructura.repositorios.sqlite_jugador_repositorio import SqliteJugadorRepositorio
@@ -182,25 +183,26 @@ def test_outbox_hace_rollback_si_falla_la_transaccion(db_conexion: sqlite3.Conne
     """AC2: si falla una transaccion, no queda ni el cambio de negocio ni su evento en sync_outbox."""
     club_repo = SqliteClubRepositorio(db_conexion)
     partido_repo = SqlitePartidoRepositorio(db_conexion)
+    uow = SqliteUnidadDeTrabajo(db_conexion)  # F08: los repositorios no confirman; confirma o deshace la unidad
 
     outbox_antes = db_conexion.execute("SELECT COUNT(*) FROM sync_outbox;").fetchone()[0]
 
     # 1. Fallo por FK al crear club con usuario inexistente: rollback de club y de su evento outbox
-    with pytest.raises(PersistenciaError):
+    with pytest.raises(PersistenciaError), uow.transaccion():
         club_repo.guardar_con_entrenador(Club(nombre="Club Rollback"), id_usuario=999999, rol="DT")
     assert db_conexion.execute("SELECT COUNT(*) FROM club WHERE nombre = 'Club Rollback';").fetchone()[0] == 0
     assert db_conexion.execute("SELECT COUNT(*) FROM sync_outbox;").fetchone()[0] == outbox_antes
 
-    # 2. Fallo en save_with_boxscore (jugador inexistente): rollback de club rival nuevo, partido y outbox
-    partido_roto = Partido("2026-10-01", None, 1, 1, 1, -1)
+    # 2. Fallo en save_with_boxscore (jugador inexistente): rollback del partido y de su outbox
+    partido_roto = Partido("2026-10-01", None, 1, 1, 1, 2)
     fila_rota = JugadorPartido(idJugador=999999, idPartido=0, idClub=1)
-    with pytest.raises(PersistenciaError):
-        partido_repo.save_with_boxscore(partido_roto, [fila_rota], club_rival_nuevo=Club("Rival Roto"))
-    assert db_conexion.execute("SELECT COUNT(*) FROM club WHERE nombre = 'Rival Roto';").fetchone()[0] == 0
+    with pytest.raises(PersistenciaError), uow.transaccion():
+        partido_repo.save_with_boxscore(partido_roto, [fila_rota])
     assert db_conexion.execute("SELECT COUNT(*) FROM sync_outbox;").fetchone()[0] == outbox_antes
 
     # 3. Reintento valido registra correctamente el evento
-    club_ok = club_repo.guardar(Club(nombre="Club Reintento"))
+    with uow.transaccion():
+        club_ok = club_repo.guardar(Club(nombre="Club Reintento"))
     assert club_ok is not None
     assert db_conexion.execute("SELECT COUNT(*) FROM sync_outbox;").fetchone()[0] == outbox_antes + 1
 

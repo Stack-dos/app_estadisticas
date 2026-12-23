@@ -1,12 +1,13 @@
 import logging
-from dataclasses import fields
+from dataclasses import fields, replace
 from datetime import date
 
 from aplicacion.dtos.partido_dto import BoxscoreDTO, CuartoDTO, EstadisticaInputDTO, PartidoDTO, TotalesEquipoDTO
 from aplicacion.servicios.identificador_jugadores import Ambiguo, Existente, IdentificadorJugadores, clave_nombre
+from aplicacion.servicios.unidad_de_trabajo import UnidadDeTrabajo
 from dominio.entidades.club import Club
 from dominio.entidades.competencia import Inscripcion
-from dominio.entidades.jugador import Jugador
+from dominio.entidades.jugador import Jugador, JugadorClub
 from dominio.entidades.partido import (
     ID_CLUB_NUEVO,
     MAX_JUGADORES_PARTIDO,
@@ -26,6 +27,7 @@ from dominio.exceptions import (
     JugadorNoPerteneceAlClubError,
     ListaBuenaFeNoEncontradaError,
 )
+from dominio.repositorios.club_repositorio import ClubRepositorio
 from dominio.repositorios.competencia_repositorio import CompetenciaRepositorio
 from dominio.repositorios.jugador_repositorio import JugadorRepositorio
 from dominio.repositorios.partido_repositorio import PartidoRepositorio
@@ -41,6 +43,35 @@ _CAMPOS_ESTADISTICA = tuple(f.name for f in fields(EstadisticaInputDTO) if f.nam
 logger = logging.getLogger(__name__)
 
 
+def _guardado[T](resultado: T | None, que: str) -> T:
+    """Un repositorio que devuelve None no guardo nada: se corta la unidad de trabajo para no dejar nada a medias."""
+    if resultado is None:
+        raise PersistenciaError(f"No se pudo guardar {que}.")
+    return resultado
+
+
+def _con_club_nuevo(
+    id_nuevo: int,
+    partido: Partido,
+    boxscore: list[JugadorPartido],
+    cuartos: list[PartidoCuarto],
+    totales: list[EstadisticaEquipo],
+    alta_rival: AltaPlantelRival | None,
+) -> tuple[Partido, list[JugadorPartido], list[PartidoCuarto], list[EstadisticaEquipo], AltaPlantelRival | None]:
+    """Cambia `ID_CLUB_NUEVO` por el id real del club rival recien creado."""
+
+    def real(id_club: int) -> int:
+        return id_nuevo if id_club == ID_CLUB_NUEVO else id_club
+
+    return (
+        replace(partido, idClubLocal=real(partido.idClubLocal), idClubVisitante=real(partido.idClubVisitante)),
+        [replace(b, idClub=real(b.idClub)) for b in boxscore],
+        [replace(c, idClub=real(c.idClub)) for c in cuartos],
+        [replace(t, idClub=real(t.idClub)) for t in totales],
+        replace(alta_rival, idClub=real(alta_rival.idClub)) if alta_rival is not None else None,
+    )
+
+
 class CargarPartidoUseCase:
     """Registra un partido del club propio contra un rival, de forma atomica (US-108, rediseñado en US-113).
 
@@ -54,6 +85,7 @@ class CargarPartidoUseCase:
     - Con `partido_dto.idPartido` reemplaza ese partido (edicion) con las mismas validaciones.
     - Con `nombre_rival_nuevo` el rival no existe todavia: su id en el partido y en `rival` es `ID_CLUB_NUEVO`
       y el club se crea en la misma transaccion del partido (si algo falla, no queda un club suelto).
+    - F08: todo (club rival, su inscripcion, sus jugadores nuevos y el partido) va en una unidad de trabajo.
     - Hasta `MAX_JUGADORES_PARTIDO` jugadores por equipo, y no hay empates.
     """
 
@@ -62,11 +94,15 @@ class CargarPartidoUseCase:
         repo_partido: PartidoRepositorio,
         repo_competencia: CompetenciaRepositorio,
         repo_jugador: JugadorRepositorio,
+        repo_club: ClubRepositorio,
+        unidad_de_trabajo: UnidadDeTrabajo,
     ):
         self.repo_partido = repo_partido
         self.repo_competencia = repo_competencia
         self.repo_jugador = repo_jugador
+        self.repo_club = repo_club
         self.identificador = IdentificadorJugadores(repo_jugador)
+        self._unidad_de_trabajo = unidad_de_trabajo
 
     def ejecutar(
         self,
@@ -155,17 +191,22 @@ class CargarPartidoUseCase:
         logger.info(
             "Inicio de la transaccion del partido", extra={"evento": "partido_transaccion_inicio", "edicion": edicion}
         )
-        guardado = self.repo_partido.save_with_boxscore(
-            partido=partido,
-            boxscore=[*filas_propias, *filas_rival],
-            cuartos=cuartos or None,
-            totales=totales or None,
-            alta_rival=alta_rival,
-            club_rival_nuevo=club_nuevo,
-        )
-        if guardado is None:
-            # Si la base falla, el repositorio ya lanza PersistenciaError (F09); None seria un contrato roto.
-            raise PersistenciaError("No se pudo guardar el partido.")
+        with self._unidad_de_trabajo.transaccion():
+            boxscore = [*filas_propias, *filas_rival]
+            if club_nuevo is not None:
+                club = _guardado(self.repo_club.guardar(club_nuevo), "el club rival")
+                partido, boxscore, cuartos, totales, alta_rival = _con_club_nuevo(
+                    id_persistido(club.idClub, "Club"), partido, boxscore, cuartos, totales, alta_rival
+                )
+            # US-113: el alta del rival va antes del partido, porque su boxscore referencia a los jugadores.
+            if alta_rival is not None:
+                boxscore += self._dar_de_alta_plantel_rival(alta_rival)
+            guardado = _guardado(
+                self.repo_partido.save_with_boxscore(
+                    partido=partido, boxscore=boxscore, cuartos=cuartos or None, totales=totales or None
+                ),
+                "el partido",
+            )
 
         partido_guardado, _ = guardado
         logger.info(
@@ -349,6 +390,37 @@ class CargarPartidoUseCase:
             nuevos=nuevos,
         )
         return filas, alta
+
+    def _dar_de_alta_plantel_rival(self, alta: AltaPlantelRival) -> list[JugadorPartido]:
+        """Da de alta lo que falta del plantel rival con sus repositorios (US-113, F08).
+
+        Va dentro de la unidad de trabajo del partido: si algo falla despues, no queda nada de esto.
+
+        Returns:
+            list[JugadorPartido]: Las estadisticas de los jugadores nuevos, ya con su id real.
+        """
+        id_lista = alta.idListaBuenaFe
+        if id_lista is None:
+            inscripcion = Inscripcion(
+                idClub=alta.idClub, idCategoria=alta.idCategoria, idCompetencia=alta.idCompetencia
+            )
+            _, lista = _guardado(
+                self.repo_competencia.inscribir_con_lista(inscripcion, alta.fecha), "la inscripcion del rival"
+            )
+            id_lista = id_persistido(lista.idListaBuenaFe, "ListaBuenaFe")
+
+        for id_jugador in alta.habilitar:
+            _guardado(self.repo_competencia.agregar_jugador_lista(id_jugador, id_lista), "la lista del rival")
+
+        filas_nuevas: list[JugadorPartido] = []
+        for nuevo in alta.nuevos:
+            jugador = _guardado(self.repo_jugador.guardar(nuevo.jugador), "un jugador nuevo del rival")
+            id_jugador = id_persistido(jugador.idJugador, "Jugador")
+            vinculo = JugadorClub(fechaDesde=alta.fecha, fechaHasta=None, idJugador=id_jugador, idClub=alta.idClub)
+            _guardado(self.repo_jugador.link_to_club(vinculo), "el vinculo de un jugador nuevo del rival")
+            _guardado(self.repo_competencia.agregar_jugador_lista(id_jugador, id_lista), "la lista del rival")
+            filas_nuevas.append(replace(nuevo.estadistica, idJugador=id_jugador, idClub=alta.idClub))
+        return filas_nuevas
 
     def _validar_y_construir_cuartos(
         self,

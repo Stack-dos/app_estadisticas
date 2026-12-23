@@ -1,6 +1,7 @@
 import logging
 
 from aplicacion.dtos.club_dto import ClubDTO, CrearClubDTO
+from aplicacion.servicios.unidad_de_trabajo import UnidadDeTrabajo
 from dominio.entidades.club import Club
 from dominio.exceptions import ClubYaExisteError
 from dominio.repositorios.club_repositorio import ClubRepositorio
@@ -15,13 +16,15 @@ logger = logging.getLogger(__name__)
 
 
 class CrearClubUseCase:
-    def __init__(self, repo: ClubRepositorio):
+    def __init__(self, repo: ClubRepositorio, unidad_de_trabajo: UnidadDeTrabajo):
         """
         Funcion que permite inicializar el caso de uso de crear un club
         Args:
             repo (ClubRepositorio): Repositorio de clubes
+            unidad_de_trabajo (UnidadDeTrabajo): Transaccion de las escrituras (F08).
         """
         self.repo = repo
+        self._unidad_de_trabajo = unidad_de_trabajo
 
     def ejecutar(self, dto: CrearClubDTO, idUsuario: int | None = None) -> ClubDTO | None:
         """
@@ -42,17 +45,18 @@ class CrearClubUseCase:
         Returns:
             ClubDTO | None: DTO con el club creado, o None si no se pudo guardar
         """
-        club = Club(nombre=dto.nombre)
-        # buscar_por_nombre es parcial (LIKE '%x%'): se filtra por igualdad, sin distinguir mayusculas
-        # ("atenas" y "Atenas" son el mismo club para el usuario, aunque la base los aceptaria a los dos).
-        existentes = self.repo.buscar_por_nombre(club.nombre) or []
-        if any(c.nombre.casefold() == club.nombre.casefold() for c in existentes):
-            raise ClubYaExisteError(f"Ya existe un club llamado '{club.nombre}'")
-        if idUsuario is None:
-            resultado = self.repo.guardar(club=club)
-        else:
-            resultado = self.repo.guardar_con_entrenador(club=club, id_usuario=idUsuario, rol=ROL_CREADOR)
-        if resultado is None:
-            return None
-        logger.info("Club creado", extra={"evento": "club_creado", "id_club": resultado.idClub})
-        return ClubDTO(idClub=id_persistido(resultado.idClub, "Club"), nombre=resultado.nombre)
+        with self._unidad_de_trabajo.transaccion():
+            club = Club(nombre=dto.nombre)
+            # buscar_por_nombre es parcial (LIKE '%x%'): se filtra por igualdad, sin distinguir mayusculas
+            # ("atenas" y "Atenas" son el mismo club para el usuario, aunque la base los aceptaria a los dos).
+            existentes = self.repo.buscar_por_nombre(club.nombre) or []
+            if any(c.nombre.casefold() == club.nombre.casefold() for c in existentes):
+                raise ClubYaExisteError(f"Ya existe un club llamado '{club.nombre}'")
+            if idUsuario is None:
+                resultado = self.repo.guardar(club=club)
+            else:
+                resultado = self.repo.guardar_con_entrenador(club=club, id_usuario=idUsuario, rol=ROL_CREADOR)
+            if resultado is None:
+                return None
+            logger.info("Club creado", extra={"evento": "club_creado", "id_club": resultado.idClub})
+            return ClubDTO(idClub=id_persistido(resultado.idClub, "Club"), nombre=resultado.nombre)

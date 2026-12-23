@@ -3,6 +3,7 @@
 from unittest.mock import MagicMock
 
 import pytest
+from dobles_prueba import UnidadDeTrabajoFalsa
 
 from aplicacion.casos_uso.crear_competencia import CrearCompetenciaUseCase
 from aplicacion.casos_uso.inscribir_club_competencia import InscribirClubEnCompetenciaUseCase
@@ -38,7 +39,7 @@ def test_crear_competencia_devuelve_el_dto_con_el_id_asignado(repo_competencia):
         "Liga", 2026, "PROVINCIAL", idCompetencia=4
     )
 
-    resultado = CrearCompetenciaUseCase(repo_competencia).ejecutar(
+    resultado = CrearCompetenciaUseCase(repo_competencia, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
         CrearCompetenciaDTO(nombre="Liga", anio=2026, tipo="PROVINCIAL")
     )
 
@@ -55,7 +56,7 @@ def test_crear_competencia_con_categorias_las_valida_y_deduplica(repo_competenci
     ]
     repo_competencia.guardar_competencia_con_categorias.return_value = Competencia("Liga", 2026, idCompetencia=4)
 
-    resultado = CrearCompetenciaUseCase(repo_competencia).ejecutar(
+    resultado = CrearCompetenciaUseCase(repo_competencia, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
         CrearCompetenciaDTO(nombre="Liga", anio=2026, idCategorias=[1, 2, 1])
     )
 
@@ -69,7 +70,7 @@ def test_crear_competencia_con_categoria_inexistente_lanza_excepcion(repo_compet
     repo_competencia.obtener_categorias.return_value = [Categoria("U17", idCategoria=1)]
 
     with pytest.raises(CategoriaNoEncontradaError, match="idCategoria=99"):
-        CrearCompetenciaUseCase(repo_competencia).ejecutar(
+        CrearCompetenciaUseCase(repo_competencia, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
             CrearCompetenciaDTO(nombre="Liga", anio=2026, idCategorias=[1, 99])
         )
 
@@ -79,7 +80,9 @@ def test_crear_competencia_con_categoria_inexistente_lanza_excepcion(repo_compet
 def test_crear_competencia_sin_tipo_es_valido(repo_competencia):
     repo_competencia.guardar_competencia_con_categorias.return_value = Competencia("Liga", 2026, idCompetencia=4)
 
-    resultado = CrearCompetenciaUseCase(repo_competencia).ejecutar(CrearCompetenciaDTO(nombre="Liga", anio=2026))
+    resultado = CrearCompetenciaUseCase(repo_competencia, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+        CrearCompetenciaDTO(nombre="Liga", anio=2026)
+    )
 
     assert resultado is not None
     assert resultado.tipo is None
@@ -88,13 +91,20 @@ def test_crear_competencia_sin_tipo_es_valido(repo_competencia):
 def test_crear_competencia_devuelve_none_si_el_repositorio_no_pudo_guardar(repo_competencia):
     repo_competencia.guardar_competencia_con_categorias.return_value = None
 
-    assert CrearCompetenciaUseCase(repo_competencia).ejecutar(CrearCompetenciaDTO("Liga", 2026)) is None
+    assert (
+        CrearCompetenciaUseCase(repo_competencia, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+            CrearCompetenciaDTO("Liga", 2026)
+        )
+        is None
+    )
 
 
 @pytest.mark.parametrize("anio", [1900, 1850, 0])
 def test_crear_competencia_con_anio_invalido_lanza_value_error_y_no_guarda(repo_competencia, anio):
     with pytest.raises(ValueError, match="1900"):
-        CrearCompetenciaUseCase(repo_competencia).ejecutar(CrearCompetenciaDTO("Liga", anio))
+        CrearCompetenciaUseCase(repo_competencia, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+            CrearCompetenciaDTO("Liga", anio)
+        )
 
     repo_competencia.guardar_competencia_con_categorias.assert_not_called()
 
@@ -132,7 +142,9 @@ def test_inscribir_club_devuelve_la_inscripcion_con_el_id_de_su_lista(repo_compe
         ListaBuenaFe("2026-03-01", 10, idListaBuenaFe=20),
     )
 
-    resultado = InscribirClubEnCompetenciaUseCase(repo_competencia, repo_club).ejecutar(_dto_inscripcion())
+    resultado = InscribirClubEnCompetenciaUseCase(
+        repo_competencia, repo_club, unidad_de_trabajo=UnidadDeTrabajoFalsa()
+    ).ejecutar(_dto_inscripcion())
 
     assert resultado == InscripcionDTO(idInscripcion=10, idClub=1, idCategoria=2, idCompetencia=3, idListaBuenaFe=20)
     # Un unico metodo del repositorio guarda la inscripcion y la lista juntas (atomicidad, AC5)
@@ -176,7 +188,9 @@ def test_inscribir_club_que_rompe_una_regla_lanza_excepcion_y_no_guarda(
     _preparar_inscripcion(repo_competencia, repo_club, **overrides)
 
     with pytest.raises(excepcion, match=fragmento):
-        InscribirClubEnCompetenciaUseCase(repo_competencia, repo_club).ejecutar(_dto_inscripcion())
+        InscribirClubEnCompetenciaUseCase(
+            repo_competencia, repo_club, unidad_de_trabajo=UnidadDeTrabajoFalsa()
+        ).ejecutar(_dto_inscripcion())
 
     repo_competencia.inscribir_con_lista.assert_not_called()
 
@@ -197,7 +211,9 @@ def test_inscribir_club_en_otra_categoria_o_competencia_no_es_duplicado(
         ListaBuenaFe("2026-03-01", 10, idListaBuenaFe=20),
     )
 
-    resultado = InscribirClubEnCompetenciaUseCase(repo_competencia, repo_club).ejecutar(_dto_inscripcion())
+    resultado = InscribirClubEnCompetenciaUseCase(
+        repo_competencia, repo_club, unidad_de_trabajo=UnidadDeTrabajoFalsa()
+    ).ejecutar(_dto_inscripcion())
 
     assert resultado is not None
 
@@ -206,4 +222,9 @@ def test_inscribir_club_devuelve_none_si_el_repositorio_no_pudo_guardar(repo_com
     _preparar_inscripcion(repo_competencia, repo_club)
     repo_competencia.inscribir_con_lista.return_value = None
 
-    assert InscribirClubEnCompetenciaUseCase(repo_competencia, repo_club).ejecutar(_dto_inscripcion()) is None
+    assert (
+        InscribirClubEnCompetenciaUseCase(
+            repo_competencia, repo_club, unidad_de_trabajo=UnidadDeTrabajoFalsa()
+        ).ejecutar(_dto_inscripcion())
+        is None
+    )

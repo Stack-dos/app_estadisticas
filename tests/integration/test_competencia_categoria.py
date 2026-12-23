@@ -10,6 +10,7 @@ import pytest
 
 from dominio.entidades.competencia import Competencia
 from dominio.repositorios.persistencia_error import PersistenciaError
+from infraestructura.persistencia.unidad_de_trabajo import SqliteUnidadDeTrabajo
 from infraestructura.repositorios.sqlite_competencia_repositorio import SqliteCompetenciaRepositorio
 
 
@@ -161,7 +162,8 @@ def test_repo_guardar_competencia_con_categorias_es_atomica(db_conexion, id_cate
     competencias_antes = _contar(db_conexion, "SELECT COUNT(*) FROM competencia")
     habilitadas_antes = _contar(db_conexion, "SELECT COUNT(*) FROM competenciaCategoria")
 
-    with pytest.raises(PersistenciaError):
+    # Como en un caso de uso (F08): el repositorio no confirma, deshace la unidad de trabajo
+    with pytest.raises(PersistenciaError), SqliteUnidadDeTrabajo(db_conexion).transaccion():
         repo.guardar_competencia_con_categorias(
             Competencia(nombre="Torneo Rollback", anio=2027, tipo="ASOCIATIVO"), id_categorias
         )

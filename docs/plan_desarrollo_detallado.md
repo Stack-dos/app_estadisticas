@@ -2004,8 +2004,8 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
 #### US-216 — Caso de Uso para Importar una Planilla de Partido
 
 - **Esfuerzo:** M (3-5 días) · **Prioridad:** Urgente (bloquea el análisis con datos reales) ·
-  **Depende de:** US-201, US-211, US-215 · **Toca la base:** no (inserta datos con los métodos
-  existentes)
+  **Depende de:** US-201, US-211, US-215, F08 (#134) · **Toca la base:** no (inserta datos con los
+  métodos existentes, dentro de una unidad de trabajo)
 - **Objetivo:** convertir un `PlanillaPartidoDTO` en un partido con el boxscore de los dos equipos,
   con vista previa sin efectos y un reporte de lo hecho. De paso crea o completa las listas de buena
   fe de los dos clubes para esa competencia y categoría.
@@ -2037,16 +2037,21 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
     inscripciones) y las diferencias de `validar_totales`, sin persistir nada.
   - **AC2 — Consistencia:** con diferencias contra `TOTALES` el partido se rechaza indicando la
     columna.
-  - **AC3 — Transacción:** partido y boxscore se guardan en una sola transacción
-    (`save_with_boxscore`). Lo que se crea antes (clubes, jugadores, inscripciones) queda aunque el
-    partido falle, y reimportar no lo duplica.
+  - **AC3 — Transacción:** todo se guarda en una sola unidad de trabajo (F08): clubes, jugadores,
+    habilitaciones, inscripciones, partido y boxscore. Si algo falla no queda nada guardado, así que
+    reimportar no encuentra restos ni duplica.
   - **AC4 — Sin duplicados:** importar de nuevo un partido ya cargado (misma competencia, categoría,
     fecha, local y visitante) se rechaza con un aviso.
   - **AC5 — Reporte y log:** `IngestReportDTO` con registros procesados, jugadores
     creados/existentes/ambiguos y errores; el mismo detalle queda en el log (US-110).
-- **Decisión tomada (2026-10-31):** lo que se crea antes del partido se guarda con otros métodos,
-  cada uno con su propio commit. Se descartó una unidad de trabajo que abarque todo: hoy cada método
-  del repositorio hace su propio commit, y cambiarlo es más trabajo del que ahorra.
+- **Decisión tomada (2026-10-31), reemplazada el 2026-12-20 (D2, F08):** ~~lo que se crea antes del
+  partido se guarda con otros métodos, cada uno con su propio commit~~. Ahora `confirmar()` corre dentro
+  de `UnidadDeTrabajo.transaccion()` (`src/aplicacion/servicios/unidad_de_trabajo.py`), igual que
+  `ImportarListaBuenaFeUseCase.confirmar()`, `CargarPartidoUseCase` y todo caso de uso que escribe.
+  Regla: los repositorios escriben pero **no confirman** (sin `commit()` ni `with conexion:`); confirma
+  la unidad de trabajo, una sola vez, al terminar el caso de uso. Si un caso de uso usa a otro, solo
+  confirma la transacción de afuera. Motivo: con un commit por método, un corte a la mitad dejaba
+  jugadores sin vínculo que la reimportación no veía y duplicaba.
 - **Testing Mínimo:** _unitarias_ con repositorios falsos (club nuevo, jugador ambiguo, lista
   inexistente, totales que no coinciden, local invertido); _integración_: importar el fixture a
   SQLite en memoria, `preview` no cambia nada, reimportar se rechaza.

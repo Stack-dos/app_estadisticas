@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 import flet as ft
 import pytest
 from ayudantes_flet import boton, casilla, controles, desplegable, por_clave, textos
+from dobles_prueba import UnidadDeTrabajoFalsa
 
 from aplicacion.casos_uso.agregar_jugador_lista import AgregarJugadorAListaBuenaFeUseCase
 from aplicacion.casos_uso.agregar_jugadores_lista import AgregarJugadoresAListaBuenaFeUseCase
@@ -49,6 +50,7 @@ from aplicacion.servicios.sesion_almacen import SesionAlmacen
 from aplicacion.servicios.session_manager import SessionManager
 from dominio.exceptions import DatoInvalidoError
 from infraestructura.ingest import lectores
+from infraestructura.persistencia.unidad_de_trabajo import SqliteUnidadDeTrabajo
 from infraestructura.repositorios.sqlite_club_repositorio import SqliteClubRepositorio
 from infraestructura.repositorios.sqlite_competencia_repositorio import SqliteCompetenciaRepositorio
 from infraestructura.repositorios.sqlite_jugador_repositorio import SqliteJugadorRepositorio
@@ -565,9 +567,13 @@ def test_flujo_completo_sin_ventana_importar_fixture_resolver_ambiguo_y_reimport
     repo_comp = SqliteCompetenciaRepositorio(db_conexion_sin_seed)
     repo_jug = SqliteJugadorRepositorio(db_conexion_sin_seed)
 
-    club = CrearClubUseCase(repo_club).ejecutar(CrearClubDTO(nombre="UNIVERSITARIO"), idUsuario=None)
-    cat = CrearCategoriaUseCase(repo_comp).ejecutar(CrearCategoriaDTO(nombre="U13"))
-    comp = CrearCompetenciaUseCase(repo_comp).ejecutar(
+    club = CrearClubUseCase(repo_club, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+        CrearClubDTO(nombre="UNIVERSITARIO"), idUsuario=None
+    )
+    cat = CrearCategoriaUseCase(repo_comp, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+        CrearCategoriaDTO(nombre="U13")
+    )
+    comp = CrearCompetenciaUseCase(repo_comp, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
         CrearCompetenciaDTO(nombre="Asociativo", anio=2026, idCategorias=[cat.idCategoria])
     )
     assert club is not None and cat is not None and comp is not None
@@ -575,14 +581,14 @@ def test_flujo_completo_sin_ventana_importar_fixture_resolver_ambiguo_y_reimport
     # Creamos dos homonimos con el primer nombre del fixture para forzar un ambiguo real.
     listado_fixture = lectores.leer_listado(FIXTURE_EXCEL)
     apellido_amb, _, nombre_amb = listado_fixture.nombres[0].partition(",")
-    j1 = RegistrarJugadorUseCase(repo_jug).ejecutar(
+    j1 = RegistrarJugadorUseCase(repo_jug, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
         CrearJugadorDTO(nombre=nombre_amb.strip(), apellido=apellido_amb.strip(), anioNacimiento=2012)
     )
-    j2 = RegistrarJugadorUseCase(repo_jug).ejecutar(
+    j2 = RegistrarJugadorUseCase(repo_jug, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
         CrearJugadorDTO(nombre=nombre_amb.strip(), apellido=apellido_amb.strip(), anioNacimiento=2013)
     )
     assert j1 is not None and j2 is not None
-    vincular = VincularJugadorAClubUseCase(repo_jug, repo_club)
+    vincular = VincularJugadorAClubUseCase(repo_jug, repo_club, unidad_de_trabajo=UnidadDeTrabajoFalsa())
     vincular.ejecutar(VincularJugadorClubDTO(idJugador=j1.id, idClub=club.idClub, fechaDesde="2025-01-01"))
     vincular.ejecutar(VincularJugadorClubDTO(idJugador=j2.id, idClub=club.idClub, fechaDesde="2025-01-01"))
 
@@ -592,7 +598,7 @@ def test_flujo_completo_sin_ventana_importar_fixture_resolver_ambiguo_y_reimport
 
     selector = MagicMock(spec=ft.FilePicker)
     selector.pick_files = AsyncMock(return_value=_archivo_elegido(FIXTURE_EXCEL))
-    agregar_uno = AgregarJugadorAListaBuenaFeUseCase(repo_comp, repo_jug)
+    agregar_uno = AgregarJugadorAListaBuenaFeUseCase(repo_comp, repo_jug, unidad_de_trabajo=UnidadDeTrabajoFalsa())
 
     vista = crear_lista_buena_fe_view(
         page,
@@ -602,10 +608,10 @@ def test_flujo_completo_sin_ventana_importar_fixture_resolver_ambiguo_y_reimport
         ListarListaBuenaFeUseCase(repo_comp, repo_jug),
         ListarJugadoresClubUseCase(repo_jug),
         AgregarJugadoresAListaBuenaFeUseCase(agregar_uno),
-        QuitarJugadorDeListaBuenaFeUseCase(repo_comp),
-        VaciarListaBuenaFeUseCase(repo_comp),
-        EliminarInscripcionUseCase(repo_comp),
-        ImportarListaBuenaFeUseCase(repo_club, repo_comp, repo_jug),
+        QuitarJugadorDeListaBuenaFeUseCase(repo_comp, unidad_de_trabajo=UnidadDeTrabajoFalsa()),
+        VaciarListaBuenaFeUseCase(repo_comp, unidad_de_trabajo=UnidadDeTrabajoFalsa()),
+        EliminarInscripcionUseCase(repo_comp, unidad_de_trabajo=UnidadDeTrabajoFalsa()),
+        ImportarListaBuenaFeUseCase(repo_club, repo_comp, repo_jug, SqliteUnidadDeTrabajo(db_conexion_sin_seed)),
         sesion_real,
         selector_archivo=selector,
     )

@@ -3,6 +3,7 @@
 from unittest.mock import MagicMock
 
 import pytest
+from dobles_prueba import UnidadDeTrabajoFalsa
 
 from aplicacion.casos_uso.habilitar_categoria_competencia import HabilitarCategoriaEnCompetenciaUseCase
 from aplicacion.casos_uso.listar_categorias_competencia import ListarCategoriasDeCompetenciaUseCase
@@ -46,7 +47,7 @@ def test_habilitar_categoria_en_competencia_devuelve_confirmacion(repo):
     _preparar(repo)
     repo.habilitar_categoria.return_value = True
 
-    resultado = HabilitarCategoriaEnCompetenciaUseCase(repo).ejecutar(
+    resultado = HabilitarCategoriaEnCompetenciaUseCase(repo, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
         CategoriaCompetenciaDTO(idCompetencia=1, idCategoria=2)
     )
 
@@ -59,7 +60,9 @@ def test_habilitar_categoria_devuelve_none_si_falla_el_repositorio(repo):
     repo.habilitar_categoria.return_value = False
 
     assert (
-        HabilitarCategoriaEnCompetenciaUseCase(repo).ejecutar(CategoriaCompetenciaDTO(idCompetencia=1, idCategoria=2))
+        HabilitarCategoriaEnCompetenciaUseCase(repo, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+            CategoriaCompetenciaDTO(idCompetencia=1, idCategoria=2)
+        )
         is None
     )
 
@@ -94,7 +97,7 @@ def test_habilitar_categoria_que_rompe_una_regla_lanza_excepcion(repo, overrides
     _preparar(repo, **overrides)
 
     with pytest.raises(excepcion, match=fragmento):
-        HabilitarCategoriaEnCompetenciaUseCase(repo).ejecutar(dto)
+        HabilitarCategoriaEnCompetenciaUseCase(repo, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(dto)
 
     repo.habilitar_categoria.assert_not_called()
 
@@ -133,7 +136,7 @@ def test_quitar_categoria_sin_inscripciones_devuelve_confirmacion(repo):
     _preparar(repo, tiene_inscripciones=False)
     repo.quitar_categoria.return_value = True
 
-    resultado = QuitarCategoriaDeCompetenciaUseCase(repo).ejecutar(
+    resultado = QuitarCategoriaDeCompetenciaUseCase(repo, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
         CategoriaCompetenciaDTO(idCompetencia=1, idCategoria=3)
     )
 
@@ -146,7 +149,9 @@ def test_quitar_categoria_devuelve_none_si_falla_el_repositorio(repo):
     repo.quitar_categoria.return_value = False
 
     assert (
-        QuitarCategoriaDeCompetenciaUseCase(repo).ejecutar(CategoriaCompetenciaDTO(idCompetencia=1, idCategoria=3))
+        QuitarCategoriaDeCompetenciaUseCase(repo, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+            CategoriaCompetenciaDTO(idCompetencia=1, idCategoria=3)
+        )
         is None
     )
 
@@ -188,6 +193,6 @@ def test_quitar_categoria_que_rompe_una_regla_lanza_excepcion(repo, overrides, d
     _preparar(repo, **overrides)
 
     with pytest.raises(excepcion, match=fragmento):
-        QuitarCategoriaDeCompetenciaUseCase(repo).ejecutar(dto)
+        QuitarCategoriaDeCompetenciaUseCase(repo, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(dto)
 
     repo.quitar_categoria.assert_not_called()

@@ -42,6 +42,7 @@ from aplicacion.servicios.identificador_jugadores import (
     clave_texto,
     separar_nombre,
 )
+from aplicacion.servicios.unidad_de_trabajo import UnidadDeTrabajo
 from dominio.entidades.club import Club
 from dominio.entidades.competencia import Inscripcion, ListaBuenaFe
 from dominio.entidades.jugador import Jugador
@@ -108,6 +109,7 @@ class ImportarListaBuenaFeUseCase:
         repo_club: ClubRepositorio,
         repo_competencia: CompetenciaRepositorio,
         repo_jugador: JugadorRepositorio,
+        unidad_de_trabajo: UnidadDeTrabajo,
         identificador: IdentificadorJugadores | None = None,
     ) -> None:
         """
@@ -117,20 +119,30 @@ class ImportarListaBuenaFeUseCase:
             repo_club (ClubRepositorio): Repositorio de clubes.
             repo_competencia (CompetenciaRepositorio): Repositorio de competencias, categorias e inscripciones.
             repo_jugador (JugadorRepositorio): Repositorio de jugadores y vinculos.
+            unidad_de_trabajo (UnidadDeTrabajo): Agrupa las escrituras de `confirmar` en una transaccion (F08).
             identificador (IdentificadorJugadores | None): Servicio de identificacion por nombre (US-211).
                 Si no se pasa, se construye con `repo_jugador`.
         """
         self.repo_club = repo_club
         self.repo_competencia = repo_competencia
         self.repo_jugador = repo_jugador
+        self._unidad_de_trabajo = unidad_de_trabajo
         self.identificador = identificador or IdentificadorJugadores(repo_jugador)
 
-        self._crear_club = CrearClubUseCase(repo_club)
-        self._habilitar_categoria = HabilitarCategoriaEnCompetenciaUseCase(repo_competencia)
-        self._inscribir_club = InscribirClubEnCompetenciaUseCase(repo_competencia, repo_club)
-        self._registrar_jugador = RegistrarJugadorUseCase(repo_jugador)
-        self._vincular_jugador = VincularJugadorAClubUseCase(repo_jugador, repo_club)
-        self._agregar_a_lista = AgregarJugadorAListaBuenaFeUseCase(repo_competencia, repo_jugador)
+        self._crear_club = CrearClubUseCase(repo_club, unidad_de_trabajo=unidad_de_trabajo)
+        self._habilitar_categoria = HabilitarCategoriaEnCompetenciaUseCase(
+            repo_competencia, unidad_de_trabajo=unidad_de_trabajo
+        )
+        self._inscribir_club = InscribirClubEnCompetenciaUseCase(
+            repo_competencia, repo_club, unidad_de_trabajo=unidad_de_trabajo
+        )
+        self._registrar_jugador = RegistrarJugadorUseCase(repo_jugador, unidad_de_trabajo=unidad_de_trabajo)
+        self._vincular_jugador = VincularJugadorAClubUseCase(
+            repo_jugador, repo_club, unidad_de_trabajo=unidad_de_trabajo
+        )
+        self._agregar_a_lista = AgregarJugadorAListaBuenaFeUseCase(
+            repo_competencia, repo_jugador, unidad_de_trabajo=unidad_de_trabajo
+        )
 
     def preview(
         self,
@@ -175,7 +187,8 @@ class ImportarListaBuenaFeUseCase:
         Ejecuta la importacion del listado en la lista de buena fe.
 
         Valida todo antes de escribir en la base: si falta resolver algun ambiguo (AC2) o hay un dato invalido,
-        lanza un `ErrorDeDominio` y no persiste nada.
+        lanza un `ErrorDeDominio` y no persiste nada. Todas las escrituras van en una sola transaccion (F08): si
+        una falla a la mitad, no queda nada guardado (ni el club, ni la inscripcion, ni jugadores sueltos).
 
         Args:
             listado (ListadoJugadoresDTO): Listado ya leido del Excel o PDF.
@@ -202,6 +215,28 @@ class ImportarListaBuenaFeUseCase:
         Returns:
             ResultadoImportacionListaDTO: Resumen de todo lo creado, revinculado, agregado e informado.
         """
+        with self._unidad_de_trabajo.transaccion():
+            return self._confirmar(
+                listado,
+                id_competencia,
+                id_categoria,
+                resoluciones_ambiguos,
+                id_club,
+                fecha_presentacion,
+                repetidos_son_otros,
+            )
+
+    def _confirmar(
+        self,
+        listado: ListadoJugadoresDTO,
+        id_competencia: int,
+        id_categoria: int,
+        resoluciones_ambiguos: Mapping[int, int | None] | None = None,
+        id_club: int | None = None,
+        fecha_presentacion: str | None = None,
+        repetidos_son_otros: Collection[int] = (),
+    ) -> ResultadoImportacionListaDTO:
+        """Hace la importacion de `confirmar`, que la envuelve en la transaccion."""
         fecha = _validar_fecha(fecha_presentacion)
         analisis = self._analizar(listado, id_competencia, id_categoria, id_club)
         preview = analisis.preview
