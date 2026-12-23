@@ -3,6 +3,7 @@
 pdfplumber devuelve el texto de cada pagina linea por linea. En el PDF real:
 - los guiones del titulo vienen como guion blando (U+00AD) y a veces sin el espacio de antes (`MIXTO­ CORDOBA`);
 - el titulo ocupa dos lineas: termina donde empieza el encabezado;
+- si hay mas de una pagina, lo que esta arriba del primer jugador se puede repetir en cada una (#158);
 - cada jugador es una linea `APELLIDOS, NOMBRES 25 21,2 3,6`: los tres numeros son las columnas de estadisticas.
 Lo que significan el titulo y los nombres lo resuelve `armar_listado`, igual que para el Excel (US-206).
 """
@@ -43,23 +44,34 @@ def leer_listado_pdf(ruta: Path) -> ListadoJugadoresDTO:
     """
     # Igual que en el Excel: un solo iterador, primero el titulo, despues el encabezado y el resto son jugadores
     lineas = lineas_de_pdf(ruta)
-    titulo = _leer_titulo(lineas)
+    titulo, encabezado = _leer_encabezado(lineas)
     # Los apellidos compuestos traen el guion blando: se guardan con "-", como en la planilla de partido (US-214)
-    nombres = (ESTADISTICAS.sub("", linea).replace(GUION_BLANDO, "-") for linea in lineas)
+    nombres = (
+        ESTADISTICAS.sub("", linea).replace(GUION_BLANDO, "-") for linea in lineas if linea.strip() not in encabezado
+    )
     return armar_listado(titulo, nombres)
 
 
-def _leer_titulo(lineas: Iterator[str]) -> str:
-    """Junta las lineas desde la que empieza con `Jugadores` hasta el encabezado, que queda consumido."""
+def _leer_encabezado(lineas: Iterator[str]) -> tuple[str, set[str]]:
+    """
+    Consume las lineas hasta la de `Apellidos y Nombre`, incluida.
+
+    Returns:
+        tuple[str, set[str]]: El titulo en una sola linea y todas las lineas leidas (membrete, titulo y
+            encabezado), para reconocerlas si otra pagina las repite.
+    """
+    leidas: set[str] = set()
     for linea in lineas:
+        leidas.add(linea.strip())
         if linea.strip().startswith(INICIO_TITULO):
             break
     else:
         raise FormatoArchivoInvalidoError(ERROR_SIN_TITULO)
     partes = [linea]
     for linea in lineas:
+        leidas.add(linea.strip())
         if linea.strip().startswith(ENCABEZADO_NOMBRES):
             # Los espacios de mas que deja el reemplazo los limpia armar_listado
-            return " ".join(partes).replace(GUION_BLANDO, SEPARADOR_TITULO)
+            return " ".join(partes).replace(GUION_BLANDO, SEPARADOR_TITULO), leidas
         partes.append(linea)
     raise FormatoArchivoInvalidoError(ERROR_SIN_ENCABEZADO)
