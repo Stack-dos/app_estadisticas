@@ -74,6 +74,7 @@ def crear_categorias_view(
                 "Eliminar categoría",
                 f"¿Querés eliminar la categoría '{cat.nombre}' del catálogo?",
                 al_confirmar,
+                peligroso=True,
             )
 
         return ft.TextButton("Eliminar", on_click=abrir_confirmacion)

@@ -235,6 +235,7 @@ def crear_detalle_partido_view(
             f"Se borra {resumen.clubLocal} {resumen.resultado} {resumen.clubVisitante} ({resumen.fecha}) con su "
             "boxscore y sus cuartos. No se puede deshacer.",
             al_confirmar,
+            peligroso=True,
         )
 
     acciones = ft.Row(

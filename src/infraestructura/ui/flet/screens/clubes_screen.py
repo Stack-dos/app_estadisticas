@@ -210,6 +210,7 @@ def crear_clubes_view(
             "Eliminar club rival",
             f"Se borra '{club.nombre}' con sus inscripciones y listas. Sus jugadores quedan cargados.",
             al_confirmar,
+            peligroso=True,
         )
 
     def renglon_rival(club: ClubDTO) -> ft.ListTile:

@@ -276,6 +276,7 @@ def crear_jugadores_view(
                 "Solo se puede eliminar si no tiene partidos ni figura en listas de buena fe.",
                 al_confirmar,
                 texto_confirmar="Eliminar",
+                peligroso=True,
             )
 
         return ft.IconButton(icon=ft.Icons.DELETE_OUTLINE, tooltip="Eliminar", on_click=abrir_confirmacion)

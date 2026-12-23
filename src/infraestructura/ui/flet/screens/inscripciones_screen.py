@@ -164,6 +164,7 @@ def crear_inscripciones_view(
                 "Esto también eliminará su lista de buena fe asociada.",
                 al_confirmar,
                 texto_confirmar="Dar de baja",
+                peligroso=True,
             )
 
         return ft.TextButton("Dar de baja", on_click=abrir_confirmacion)

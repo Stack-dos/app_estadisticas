@@ -129,6 +129,7 @@ def crear_competencias_view(
                 "Eliminar competencia",
                 f"¿Querés eliminar la competencia '{comp.nombre} ({comp.anio})'?",
                 al_confirmar,
+                peligroso=True,
             )
 
         return ft.TextButton("Eliminar", on_click=abrir_confirmacion)

@@ -12,6 +12,7 @@ def pedir_confirmacion(
     al_confirmar: Callable[[], None],
     *,
     texto_confirmar: str = "Eliminar",
+    peligroso: bool = False,
 ) -> None:
     """
     Muestra un dialogo modal pidiendo confirmacion antes de ejecutar una accion irreversible.
@@ -22,6 +23,7 @@ def pedir_confirmacion(
         mensaje (str): Explicacion clara de lo que se va a borrar o dar de baja.
         al_confirmar (Callable[[], None]): Accion a ejecutar si el usuario confirma.
         texto_confirmar (str): Texto del boton de confirmacion.
+        peligroso (bool): Si la accion borra datos: el boton de confirmar va en el color de error (F15).
     """
 
     def cancelar() -> None:
@@ -37,7 +39,12 @@ def pedir_confirmacion(
         content=ft.Text(mensaje),
         actions=[
             ft.TextButton("Cancelar", on_click=cancelar),
-            ft.FilledButton(texto_confirmar, on_click=confirmar),
+            ft.FilledButton(
+                texto_confirmar,
+                on_click=confirmar,
+                bgcolor=ft.Colors.ERROR if peligroso else None,
+                color=ft.Colors.ON_ERROR if peligroso else None,
+            ),
         ],
     )
     page.show_dialog(dialogo)

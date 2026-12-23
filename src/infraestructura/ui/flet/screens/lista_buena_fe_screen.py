@@ -214,6 +214,7 @@ def crear_lista_buena_fe_view(
             "¿Querés quitar a todos los jugadores habilitados de esta lista?",
             al_confirmar,
             texto_confirmar="Vaciar lista",
+            peligroso=True,
         )
 
     def dar_de_baja_inscripcion() -> None:
@@ -237,6 +238,7 @@ def crear_lista_buena_fe_view(
             "¿Querés dar de baja esta inscripción y eliminar su lista de buena fe?",
             al_confirmar,
             texto_confirmar="Dar de baja",
+            peligroso=True,
         )
 
     def refrescar_lista() -> None:
