@@ -305,7 +305,6 @@ def crear_competencias_view(
             contenedor_tabla_comp,
             error_tabla_comp,
         ],
-        subtitulo=f"Club activo: {club.nombre}",
         lateral=lateral,
     )
     return crear_vista_interna(page, sesion, "/competencias", contenido)

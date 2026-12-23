@@ -126,6 +126,5 @@ def crear_inicio_view(
                 ],
             ),
         ]
-    subtitulo = f"Club activo: {club.nombre}." if club is not None else None
-    contenido = crear_pagina(f"Hola, {usuario.nombre}", controles, subtitulo=subtitulo)
+    contenido = crear_pagina(f"Hola, {usuario.nombre}", controles)
     return crear_vista_interna(page, sesion, "/inicio", contenido)

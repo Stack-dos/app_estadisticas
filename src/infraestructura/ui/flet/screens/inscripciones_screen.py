@@ -314,7 +314,6 @@ def crear_inscripciones_view(
             contenedor_tabla,
             error_tabla,
         ],
-        subtitulo=f"Club activo: {club.nombre}",
         lateral=lateral,
     )
     return crear_vista_interna(page, sesion, "/inscripciones", contenido)

@@ -436,6 +436,5 @@ def crear_jugadores_view(
             error_tabla,
             contenedor_tabla,
         ],
-        subtitulo=f"Club activo: {club.nombre}",
     )
     return crear_vista_interna(page, sesion, "/jugadores", contenido)

@@ -225,6 +225,5 @@ def crear_partidos_view(
             error,
             contenedor_tabla,
         ],
-        subtitulo=f"Club activo: {club.nombre}",
     )
     return crear_vista_interna(page, sesion, "/partidos", contenido)

@@ -814,6 +814,6 @@ def crear_carga_partido_view(
     contenido = crear_pagina(
         "Editar partido" if editando else "Cargar partido",
         controles,
-        subtitulo=f"{club.nombre}: tu boxscore completo; del rival, sus totales o su boxscore.",
+        subtitulo="Tu boxscore completo; del rival, sus totales o su boxscore.",
     )
     return crear_vista_interna(page, sesion, ruta, contenido)
