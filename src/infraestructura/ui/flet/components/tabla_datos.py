@@ -6,7 +6,7 @@ la maqueta), que en modo oscuro separa bien los titulos de los datos.
 La usan las pantallas de gestion (US-107, US-112) y los reportes/tablas de estadisticas (Hito 2 y 3).
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
 import flet as ft
 
@@ -19,6 +19,7 @@ def crear_tabla_datos(
     columnas: Sequence[str],
     filas: Sequence[Sequence[Celda]],
     *,
+    numericas: Collection[str] = (),
     mensaje_vacio: str = "Sin datos para mostrar.",
     clave: str | None = None,
 ) -> ft.Control:
@@ -29,6 +30,8 @@ def crear_tabla_datos(
         columnas (Sequence[str]): Nombres de las columnas.
         filas (Sequence[Sequence[Celda]]): Filas de la tabla. Cada celda puede ser texto o un `ft.Control`
             (por ejemplo, un boton de accion).
+        numericas (Collection[str]): Nombres de las columnas con numeros: se alinean a la derecha, asi las
+            unidades quedan una debajo de la otra (F16).
         mensaje_vacio (str): Texto a mostrar cuando `filas` esta vacia.
         clave (str | None): `key` opcional del control devuelto para localizarlo en tests.
 
@@ -44,7 +47,10 @@ def crear_tabla_datos(
         )
 
     columnas_dt = [
-        ft.DataColumn(label=ft.Text(nombre, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SECONDARY_CONTAINER))
+        ft.DataColumn(
+            label=ft.Text(nombre, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SECONDARY_CONTAINER),
+            numeric=nombre in numericas,
+        )
         for nombre in columnas
     ]
     filas_dt = [

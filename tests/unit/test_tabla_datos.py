@@ -37,6 +37,12 @@ def test_tabla_con_filas_alterna_color_en_filas_impares_y_envuelve_textos():
     assert isinstance(tabla.rows[0].cells[1].content, ft.TextButton)
 
 
+def test_solo_las_columnas_numericas_se_alinean_a_la_derecha():
+    tabla = por_clave(crear_tabla_datos(("Jugador", "PTS"), [("Ana", "10")], numericas=("PTS",), clave="t"), "t")
+
+    assert [c.numeric for c in tabla.columns] == [False, True]
+
+
 # ----------------------------------------------------------------------------- funciones puras DTO -> fila
 
 
