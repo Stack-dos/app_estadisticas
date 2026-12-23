@@ -167,6 +167,7 @@ def crear_partidos_view(
             crear_tabla_datos(
                 COLUMNAS_PARTIDOS,
                 filas,
+                numericas=("Resultado",),
                 mensaje_vacio=SIN_PARTIDOS,
                 clave=TABLA_PARTIDOS,
             )
