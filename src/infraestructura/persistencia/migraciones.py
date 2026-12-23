@@ -49,7 +49,17 @@ _TABLAS_INTERNAS = frozenset({"sqlite_sequence", "yoyo_lock"})
 
 
 class MigracionError(RuntimeError):
-    """Error al verificar o aplicar migraciones de esquema sobre la base SQLite."""
+    """Error al verificar o aplicar migraciones de esquema sobre la base SQLite.
+
+    Attributes:
+        copia (Path | None): La copia de la base hecha antes de migrar (US-208), o None si no se llego a hacer.
+            Si hay copia, la base pudo quedar a medias: cada migracion es una transaccion, y las anteriores a
+            la que fallo ya quedaron aplicadas (F11).
+    """
+
+    def __init__(self, mensaje: str, copia: Path | None = None) -> None:
+        super().__init__(mensaje)
+        self.copia = copia
 
 
 def _inspeccionar_tablas(ruta_db: Path) -> set[str]:
@@ -183,13 +193,15 @@ def aplicar_migraciones(
         MigracionError: si la carpeta de migraciones no existe, si el esquema previo
             no es reconocible, si la base fue migrada por una version mas nueva (no se
             toca el archivo), si no se pudo copiar la base (no se migra) o si falla
-            alguna migracion (su transaccion se revierte).
+            alguna migracion (se revierte solo esa; las anteriores quedan aplicadas).
+            Si ya se habia copiado la base, la ruta viaja en ``MigracionError.copia``.
     """
     ruta = Path(ruta_db)
     carpeta = Path(migrations_dir)
     if not carpeta.is_dir():
         raise MigracionError(f"No existe la carpeta de migraciones: {carpeta}")
 
+    copia: Path | None = None
     try:
         tablas_previas = _inspeccionar_tablas(ruta)
         es_baseline_v1 = _detectar_baseline_v1_0_0(tablas_previas)
@@ -204,7 +216,7 @@ def aplicar_migraciones(
             aplicadas = {ID_MIGRACION_BASE} if es_baseline_v1 else set()
         # Base vacia (instalacion nueva): no hay datos que proteger
         if aplicadas and ids_conocidos - aplicadas:
-            _copiar_antes_de_migrar(ruta, Path(backups_dir or r.BACKUPS_DIR))
+            copia = _copiar_antes_de_migrar(ruta, Path(backups_dir or r.BACKUPS_DIR))
 
         url_sqlite = f"sqlite:///{ruta.resolve().as_posix()}"
         backend = get_backend(url_sqlite)
@@ -225,11 +237,12 @@ def aplicar_migraciones(
                 return ids_pendientes
         finally:
             backend.connection.close()
-    except MigracionError:
+    except MigracionError as err:
+        err.copia = err.copia or copia
         raise
     except Exception as exc:
         logger.exception("Error al aplicar migraciones de esquema")
-        raise MigracionError(f"No se pudo migrar la base de datos: {exc}") from exc
+        raise MigracionError(f"No se pudo migrar la base de datos: {exc}", copia=copia) from exc
 
 
 def aplicar_migraciones_en_memoria(

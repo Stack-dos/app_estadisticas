@@ -70,6 +70,7 @@ from infraestructura.persistencia.database_manager import SQLiteManager
 from infraestructura.persistencia.json_estado_aviso_almacen import JsonEstadoAvisoAlmacen
 from infraestructura.persistencia.json_sesion_almacen import JsonSesionAlmacen
 from infraestructura.persistencia.migraciones import MigracionError
+from infraestructura.persistencia.unidad_de_trabajo import SqliteUnidadDeTrabajo
 from infraestructura.repositorios.sqlite_club_repositorio import SqliteClubRepositorio
 from infraestructura.repositorios.sqlite_competencia_repositorio import SqliteCompetenciaRepositorio
 from infraestructura.repositorios.sqlite_jugador_repositorio import SqliteJugadorRepositorio
@@ -202,55 +203,66 @@ def construir_dependencias(
     repo_competencia = SqliteCompetenciaRepositorio(conexion)
     repo_jugador = SqliteJugadorRepositorio(conexion)
     repo_partido = SqlitePartidoRepositorio(conexion)
+    unidad_de_trabajo = SqliteUnidadDeTrabajo(conexion)
     sesion = SessionManager(almacen)
     cambiar_club_uc = CambiarClubActivoUseCase(repo_club)
-    agregar_jugador_lista_uc = AgregarJugadorAListaBuenaFeUseCase(repo_competencia, repo_jugador)
+    agregar_jugador_lista_uc = AgregarJugadorAListaBuenaFeUseCase(
+        repo_competencia, repo_jugador, unidad_de_trabajo=unidad_de_trabajo
+    )
     # RestaurarSesionUseCase no va en Dependencias: lo usa el arranque, no una pantalla.
     RestaurarSesionUseCase(almacen, repo_usuario, cambiar_club_uc, sesion).ejecutar()
     return Dependencias(
         sesion=sesion,
-        registrar_uc=RegistrarEntrenadorUseCase(repo_usuario, hasher),
+        registrar_uc=RegistrarEntrenadorUseCase(repo_usuario, hasher, unidad_de_trabajo=unidad_de_trabajo),
         login_uc=LoginLocalUseCase(repo_usuario, hasher),
-        crear_club_uc=CrearClubUseCase(repo_club),
+        crear_club_uc=CrearClubUseCase(repo_club, unidad_de_trabajo=unidad_de_trabajo),
         listar_clubes_uc=ListarClubesUsuarioUseCase(repo_club),
         listar_clubes_todos_uc=ListarClubesUseCase(repo_club),
         cambiar_club_uc=cambiar_club_uc,
-        crear_competencia_uc=CrearCompetenciaUseCase(repo_competencia),
+        crear_competencia_uc=CrearCompetenciaUseCase(repo_competencia, unidad_de_trabajo=unidad_de_trabajo),
         listar_competencias_uc=ListarCompetenciasUseCase(repo_competencia),
-        crear_categoria_uc=CrearCategoriaUseCase(repo_competencia),
+        crear_categoria_uc=CrearCategoriaUseCase(repo_competencia, unidad_de_trabajo=unidad_de_trabajo),
         listar_categorias_uc=ListarCategoriasUseCase(repo_competencia),
-        habilitar_categoria_uc=HabilitarCategoriaEnCompetenciaUseCase(repo_competencia),
+        habilitar_categoria_uc=HabilitarCategoriaEnCompetenciaUseCase(
+            repo_competencia, unidad_de_trabajo=unidad_de_trabajo
+        ),
         listar_categorias_comp_uc=ListarCategoriasDeCompetenciaUseCase(repo_competencia),
-        quitar_categoria_uc=QuitarCategoriaDeCompetenciaUseCase(repo_competencia),
-        eliminar_competencia_uc=EliminarCompetenciaUseCase(repo_competencia),
-        eliminar_categoria_uc=EliminarCategoriaUseCase(repo_competencia),
-        inscribir_club_uc=InscribirClubEnCompetenciaUseCase(repo_competencia, repo_club),
+        quitar_categoria_uc=QuitarCategoriaDeCompetenciaUseCase(repo_competencia, unidad_de_trabajo=unidad_de_trabajo),
+        eliminar_competencia_uc=EliminarCompetenciaUseCase(repo_competencia, unidad_de_trabajo=unidad_de_trabajo),
+        eliminar_categoria_uc=EliminarCategoriaUseCase(repo_competencia, unidad_de_trabajo=unidad_de_trabajo),
+        inscribir_club_uc=InscribirClubEnCompetenciaUseCase(
+            repo_competencia, repo_club, unidad_de_trabajo=unidad_de_trabajo
+        ),
         listar_inscripciones_uc=ListarInscripcionesClubUseCase(repo_competencia),
-        eliminar_inscripcion_uc=EliminarInscripcionUseCase(repo_competencia),
+        eliminar_inscripcion_uc=EliminarInscripcionUseCase(repo_competencia, unidad_de_trabajo=unidad_de_trabajo),
         agregar_jugador_lista_uc=agregar_jugador_lista_uc,
         agregar_jugadores_lista_uc=AgregarJugadoresAListaBuenaFeUseCase(agregar_jugador_lista_uc),
-        quitar_jugador_lista_uc=QuitarJugadorDeListaBuenaFeUseCase(repo_competencia),
-        vaciar_lista_uc=VaciarListaBuenaFeUseCase(repo_competencia),
-        importar_lista_uc=ImportarListaBuenaFeUseCase(repo_club, repo_competencia, repo_jugador),
+        quitar_jugador_lista_uc=QuitarJugadorDeListaBuenaFeUseCase(
+            repo_competencia, unidad_de_trabajo=unidad_de_trabajo
+        ),
+        vaciar_lista_uc=VaciarListaBuenaFeUseCase(repo_competencia, unidad_de_trabajo=unidad_de_trabajo),
+        importar_lista_uc=ImportarListaBuenaFeUseCase(repo_club, repo_competencia, repo_jugador, unidad_de_trabajo),
         listar_lista_uc=ListarListaBuenaFeUseCase(repo_competencia, repo_jugador),
         listar_jugadores_club_uc=ListarJugadoresClubUseCase(repo_jugador),
-        registrar_jugador_uc=RegistrarJugadorUseCase(repo_jugador),
-        vincular_jugador_uc=VincularJugadorAClubUseCase(repo_jugador, repo_club),
-        desvincular_jugador_uc=DesvincularJugadorDeClubUseCase(repo_jugador),
+        registrar_jugador_uc=RegistrarJugadorUseCase(repo_jugador, unidad_de_trabajo=unidad_de_trabajo),
+        vincular_jugador_uc=VincularJugadorAClubUseCase(repo_jugador, repo_club, unidad_de_trabajo=unidad_de_trabajo),
+        desvincular_jugador_uc=DesvincularJugadorDeClubUseCase(repo_jugador, unidad_de_trabajo=unidad_de_trabajo),
         buscar_jugadores_uc=BuscarJugadoresPorNombreUseCase(repo_jugador),
         listar_jugadores_todos_uc=ListarJugadoresTodosUseCase(repo_jugador),
-        editar_jugador_uc=EditarJugadorUseCase(repo_jugador),
-        eliminar_jugador_uc=EliminarJugadorUseCase(repo_jugador),
+        editar_jugador_uc=EditarJugadorUseCase(repo_jugador, unidad_de_trabajo=unidad_de_trabajo),
+        eliminar_jugador_uc=EliminarJugadorUseCase(repo_jugador, unidad_de_trabajo=unidad_de_trabajo),
         listar_partidos_uc=ListarPartidosPorClubUseCase(repo_partido),
         obtener_boxscore_uc=ObtenerBoxscorePartidoUseCase(repo_partido),
         obtener_totales_uc=ObtenerTotalesPartidoUseCase(repo_partido),
         listar_lideres_uc=ListarLideresClubUseCase(repo_partido),
-        cargar_partido_uc=CargarPartidoUseCase(repo_partido, repo_competencia, repo_jugador),
+        cargar_partido_uc=CargarPartidoUseCase(
+            repo_partido, repo_competencia, repo_jugador, repo_club, unidad_de_trabajo
+        ),
         obtener_partido_uc=ObtenerPartidoUseCase(repo_partido),
-        eliminar_partido_uc=EliminarPartidoUseCase(repo_partido),
+        eliminar_partido_uc=EliminarPartidoUseCase(repo_partido, unidad_de_trabajo=unidad_de_trabajo),
         listar_clubes_rivales_uc=ListarClubesRivalesUseCase(repo_club),
-        renombrar_club_uc=RenombrarClubUseCase(repo_club),
-        eliminar_club_uc=EliminarClubUseCase(repo_club),
+        renombrar_club_uc=RenombrarClubUseCase(repo_club, unidad_de_trabajo=unidad_de_trabajo),
+        eliminar_club_uc=EliminarClubUseCase(repo_club, unidad_de_trabajo=unidad_de_trabajo),
     )
 
 
@@ -539,6 +551,22 @@ def _main(page: ft.Page, deps: Dependencias, aviso_version: Callable[[ft.Page], 
         aviso_version(page)  # despues de dibujar: la consulta a GitHub nunca demora la primera pantalla
 
 
+def texto_error_migracion(err: MigracionError) -> str:
+    """El texto que ve el usuario cuando falla la migracion (F11).
+
+    No promete que los datos quedaron intactos: si ya se habia copiado la base, una migracion pudo haberse
+    aplicado antes de la que fallo. En ese caso dice donde esta la copia.
+    """
+    partes = [f"No se pudo iniciar StatsPro porque falló la actualización de la base de datos.\n\nDetalle: {err}"]
+    if err.copia is not None:
+        partes.append(
+            f"Antes de actualizar se guardó una copia de tus datos en:\n{err.copia}\n"
+            "Si la base quedó a medias, se puede volver a esa copia."
+        )
+    partes.append(f"Revisá el log en:\n{r.APP_LOG_FILE}")
+    return "\n\n".join(partes)
+
+
 def _mostrar_error_arranque(titulo: str, detalle: str) -> None:
     """Muestra por que no arranco la app (por ej., una migracion) en una ventana chica, sin abrir la app."""
     print(detalle, file=sys.stderr)
@@ -582,12 +610,7 @@ def ejecutar() -> None:
                 deps = construir_dependencias(conexion, Pbkdf2PasswordHasher(), JsonSesionAlmacen(Path(r.SESSION_FILE)))
             except MigracionError as err:
                 logger.error("Arranque abortado por fallo de migracion", extra={"error": str(err)})
-                _mostrar_error_arranque(
-                    "Error al actualizar la base de datos",
-                    f"No se pudo iniciar StatsPro porque fallo la actualizacion de la base de datos.\n\n"
-                    f"Detalle: {err}\n\n"
-                    f"Tus datos anteriores no fueron modificados. Revisa el log en:\n{r.APP_LOG_FILE}",
-                )
+                _mostrar_error_arranque("Error al actualizar la base de datos", texto_error_migracion(err))
                 return
             except Exception:
                 # Red de seguridad: en el .exe no hay consola, lo que no quede en el log no se ve en ningun lado

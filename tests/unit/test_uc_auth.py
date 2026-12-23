@@ -3,6 +3,7 @@
 from unittest.mock import MagicMock
 
 import pytest
+from dobles_prueba import UnidadDeTrabajoFalsa
 
 from aplicacion.casos_uso.login_local import LoginLocalUseCase
 from aplicacion.casos_uso.registrar_entrenador import RegistrarEntrenadorUseCase
@@ -37,7 +38,7 @@ def test_registrar_entrenador_exitoso_devuelve_dto_y_hashea_contrasenia(repo_usu
     )
 
     dto = RegistrarDTO(nombre="Profesor", email="profe@test.com", password="secreta123")
-    resultado = RegistrarEntrenadorUseCase(repo_usuario, hasher).ejecutar(dto)
+    resultado = RegistrarEntrenadorUseCase(repo_usuario, hasher, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(dto)
 
     assert resultado == UsuarioDTO(idUsuario=1, nombre="Profesor", email="profe@test.com")
     repo_usuario.encontrar_por_mail.assert_called_once_with("profe@test.com")
@@ -55,7 +56,7 @@ def test_registrar_entrenador_con_password_corta_lanza_dato_invalido_y_no_guarda
     dto = RegistrarDTO(nombre="Profesor", email="profe@test.com", password=password_corta)
 
     with pytest.raises(DatoInvalidoError, match="al menos 6 caracteres"):
-        RegistrarEntrenadorUseCase(repo_usuario, hasher).ejecutar(dto)
+        RegistrarEntrenadorUseCase(repo_usuario, hasher, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(dto)
 
     repo_usuario.encontrar_por_mail.assert_not_called()
     hasher.hash.assert_not_called()
@@ -67,7 +68,7 @@ def test_registrar_entrenador_con_email_duplicado_lanza_email_ya_registrado(repo
     dto = RegistrarDTO(nombre="Profesor", email="profe@test.com", password="secreta123")
 
     with pytest.raises(EmailYaRegistradoError, match="ya esta registrado"):
-        RegistrarEntrenadorUseCase(repo_usuario, hasher).ejecutar(dto)
+        RegistrarEntrenadorUseCase(repo_usuario, hasher, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(dto)
 
     hasher.hash.assert_not_called()
     repo_usuario.guardar.assert_not_called()
@@ -84,7 +85,7 @@ def test_registrar_entrenador_normaliza_email_antes_de_buscar_y_guardar(repo_usu
     )
 
     dto = RegistrarDTO(nombre="Profesor", email="  Profe@Test.COM  ", password="secreta123")
-    resultado = RegistrarEntrenadorUseCase(repo_usuario, hasher).ejecutar(dto)
+    resultado = RegistrarEntrenadorUseCase(repo_usuario, hasher, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(dto)
 
     assert resultado == UsuarioDTO(idUsuario=1, nombre="Profesor", email="profe@test.com")
     repo_usuario.encontrar_por_mail.assert_called_once_with("profe@test.com")
@@ -104,7 +105,7 @@ def test_registrar_entrenador_con_datos_invalidos_lanza_dato_invalido(repo_usuar
     dto = RegistrarDTO(nombre=nombre, email=email, password="secreta123")
 
     with pytest.raises(DatoInvalidoError):
-        RegistrarEntrenadorUseCase(repo_usuario, hasher).ejecutar(dto)
+        RegistrarEntrenadorUseCase(repo_usuario, hasher, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(dto)
 
     hasher.hash.assert_not_called()
     repo_usuario.guardar.assert_not_called()
@@ -120,7 +121,7 @@ def test_registrar_entrenador_con_datos_invalidos_lanza_dato_invalido(repo_usuar
 )
 def test_registrar_entrenador_con_tipos_invalidos_lanza_type_error(repo_usuario, hasher, dto):
     with pytest.raises(TypeError):
-        RegistrarEntrenadorUseCase(repo_usuario, hasher).ejecutar(dto)
+        RegistrarEntrenadorUseCase(repo_usuario, hasher, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(dto)
 
 
 def test_registrar_entrenador_devuelve_none_si_repo_no_pudo_guardar(repo_usuario, hasher):
@@ -129,7 +130,7 @@ def test_registrar_entrenador_devuelve_none_si_repo_no_pudo_guardar(repo_usuario
     repo_usuario.guardar.return_value = None
 
     dto = RegistrarDTO(nombre="Profesor", email="profe@test.com", password="secreta123")
-    resultado = RegistrarEntrenadorUseCase(repo_usuario, hasher).ejecutar(dto)
+    resultado = RegistrarEntrenadorUseCase(repo_usuario, hasher, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(dto)
 
     assert resultado is None
 

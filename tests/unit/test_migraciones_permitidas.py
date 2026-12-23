@@ -1,5 +1,7 @@
 """US-209, AC1: las migraciones solo pueden agregar, nunca borrar ni cambiar datos.
 
+Unica excepcion estructural: reconstruir una tabla completa para cambiar un CHECK (ADR-013).
+
 Recorre la carpeta de migraciones y falla si alguna tiene una sentencia destructiva,
 diciendo archivo y linea. La otra mitad de la guardia (no editar migraciones que ya
 estan en la rama base) es un paso del CI: job "guardia-migraciones" de MainAction.yml.
@@ -81,17 +83,48 @@ def _es_backfill_sync_permitido(sentencia: str) -> bool:
     return "sync_id" in columnas
 
 
+def _tablas_reconstruidas(sql: str) -> set[str]:
+    """Tablas que ``sql`` reconstruye completas (ADR-013), unico caso en que se permite DROP TABLE y RENAME.
+
+    Una reconstruccion de ``X`` tiene las tres piezas: ``CREATE TABLE X_nueva``, ``INSERT INTO X_nueva ...
+    SELECT ... FROM X`` (copia los datos) y ``ALTER TABLE X_nueva RENAME TO X``. Sin la copia, borrar
+    la tabla perderia datos, asi que falta una pieza y sigue prohibido.
+    """
+    renombradas = re.findall(r"ALTER\s+TABLE\s+(\w+)_nueva\s+RENAME\s+TO\s+(\w+)\s*;", sql, re.IGNORECASE)
+    return {
+        tabla
+        for origen, tabla in renombradas
+        if origen == tabla
+        and re.search(rf"CREATE\s+TABLE\s+{tabla}_nueva\b", sql, re.IGNORECASE)
+        and re.search(rf"INSERT\s+INTO\s+{tabla}_nueva\b[^;]*\bSELECT\b[^;]*\bFROM\s+{tabla}\b", sql, re.IGNORECASE)
+    }
+
+
+def _es_parte_de_reconstruccion(sentencia: str, reconstruidas: set[str]) -> bool:
+    """True si ``sentencia`` es el DROP TABLE X o el RENAME de X_nueva de una reconstruccion completa."""
+    match = re.fullmatch(
+        r"DROP\s+TABLE\s+(\w+)\s*|ALTER\s+TABLE\s+(\w+)_nueva\s+RENAME\s+TO\s+(\w+)\s*", sentencia, re.IGNORECASE
+    )
+    if match is None:
+        return False
+    if match.group(1):
+        return match.group(1) in reconstruidas
+    return match.group(2) == match.group(3) and match.group(2) in reconstruidas
+
+
 def sentencias_prohibidas(sql: str) -> list[tuple[int, str]]:
     """Devuelve (linea, sentencia) por cada sentencia destructiva de ``sql``."""
     limpio = _COMENTARIO_O_STRING.sub(lambda m: re.sub(r"[^\n]", " ", m.group()), sql)
+    reconstruidas = _tablas_reconstruidas(limpio)
     violaciones: list[tuple[int, str]] = []
     for match in _PROHIBIDA.finditer(limpio):
         sentencia_keyword = " ".join(match.group(1).split())
-        if sentencia_keyword.upper() == "UPDATE":
-            fin_sentencia = limpio.find(";", match.start(1))
-            sentencia_completa = limpio[match.start(1) : fin_sentencia if fin_sentencia != -1 else len(limpio)]
-            if _es_backfill_sync_permitido(sentencia_completa):
-                continue
+        fin_sentencia = limpio.find(";", match.start(1))
+        sentencia_completa = limpio[match.start(1) : fin_sentencia if fin_sentencia != -1 else len(limpio)]
+        if _es_parte_de_reconstruccion(sentencia_completa, reconstruidas):
+            continue
+        if sentencia_keyword.upper() == "UPDATE" and _es_backfill_sync_permitido(sentencia_completa):
+            continue
         linea = limpio.count("\n", 0, match.start(1)) + 1
         violaciones.append((linea, sentencia_keyword))
     return violaciones
@@ -158,6 +191,33 @@ def test_detecta_sentencias_destructivas(sql: str):
 )
 def test_permite_sentencias_aditivas(sql: str):
     assert sentencias_prohibidas(sql) == []
+
+
+_CREAR_NUEVA = "CREATE TABLE t_nueva (a integer);\n"
+_COPIAR = "INSERT INTO t_nueva (a) SELECT a FROM t;\n"
+_BORRAR_Y_RENOMBRAR = "DROP TABLE t;\nALTER TABLE t_nueva RENAME TO t;\n"
+
+
+def test_permite_reconstruir_una_tabla_completa():
+    """ADR-013: crear la nueva, copiar, borrar la vieja y renombrar es la unica forma de cambiar un CHECK."""
+    assert sentencias_prohibidas(_CREAR_NUEVA + _COPIAR + _BORRAR_Y_RENOMBRAR) == []
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        pytest.param(_CREAR_NUEVA + _BORRAR_Y_RENOMBRAR, id="sin-copiar-los-datos"),
+        pytest.param(_COPIAR + _BORRAR_Y_RENOMBRAR, id="sin-crear-la-nueva"),
+        pytest.param(_CREAR_NUEVA + _COPIAR + "DROP TABLE t;\n", id="sin-renombrar"),
+        pytest.param(_CREAR_NUEVA + "-- " + _COPIAR + _BORRAR_Y_RENOMBRAR, id="copia-comentada"),
+        pytest.param(_CREAR_NUEVA + _COPIAR + _BORRAR_Y_RENOMBRAR + "DROP TABLE otra;", id="borra-otra-tabla"),
+        pytest.param(
+            _CREAR_NUEVA + _COPIAR + "DROP TABLE t;\nALTER TABLE t_nueva RENAME TO otra;", id="renombra-a-otro-nombre"
+        ),
+    ],
+)
+def test_reconstruccion_incompleta_sigue_prohibida(sql: str):
+    assert sentencias_prohibidas(sql)
 
 
 def test_informa_la_linea_de_la_sentencia():

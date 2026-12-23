@@ -3,6 +3,7 @@
 from unittest.mock import MagicMock
 
 import pytest
+from dobles_prueba import UnidadDeTrabajoFalsa
 
 from aplicacion.casos_uso.agregar_jugador_lista import AgregarJugadorAListaBuenaFeUseCase
 from aplicacion.casos_uso.listar_lista_buena_fe import ListarListaBuenaFeUseCase
@@ -65,7 +66,9 @@ def test_agregar_jugador_a_la_lista_devuelve_la_confirmacion(repo_competencia, r
     _preparar(repo_competencia, repo_jugador)
     repo_competencia.agregar_jugador_lista.return_value = JugadorListaBuenaFe(idJugador=3, idListaBuenaFe=7)
 
-    resultado = AgregarJugadorAListaBuenaFeUseCase(repo_competencia, repo_jugador).ejecutar(_dto())
+    resultado = AgregarJugadorAListaBuenaFeUseCase(
+        repo_competencia, repo_jugador, unidad_de_trabajo=UnidadDeTrabajoFalsa()
+    ).ejecutar(_dto())
 
     assert resultado == JugadorEnListaDTO(idListaBuenaFe=7, idInscripcion=5, idJugador=3)
     repo_competencia.agregar_jugador_lista.assert_called_once_with(3, 7)
@@ -100,7 +103,9 @@ def test_agregar_jugador_que_rompe_una_regla_lanza_excepcion_y_no_guarda(
     _preparar(repo_competencia, repo_jugador, **overrides)
 
     with pytest.raises(excepcion, match=fragmento):
-        AgregarJugadorAListaBuenaFeUseCase(repo_competencia, repo_jugador).ejecutar(_dto())
+        AgregarJugadorAListaBuenaFeUseCase(
+            repo_competencia, repo_jugador, unidad_de_trabajo=UnidadDeTrabajoFalsa()
+        ).ejecutar(_dto())
 
     repo_competencia.agregar_jugador_lista.assert_not_called()
 
@@ -110,7 +115,9 @@ def test_agregar_jugador_con_otros_jugadores_ya_en_la_lista_es_valido(repo_compe
     _preparar(repo_competencia, repo_jugador, habilitados=[JugadorListaBuenaFe(idJugador=99, idListaBuenaFe=7)])
     repo_competencia.agregar_jugador_lista.return_value = JugadorListaBuenaFe(idJugador=3, idListaBuenaFe=7)
 
-    resultado = AgregarJugadorAListaBuenaFeUseCase(repo_competencia, repo_jugador).ejecutar(_dto())
+    resultado = AgregarJugadorAListaBuenaFeUseCase(
+        repo_competencia, repo_jugador, unidad_de_trabajo=UnidadDeTrabajoFalsa()
+    ).ejecutar(_dto())
 
     assert resultado is not None
 
@@ -119,7 +126,12 @@ def test_agregar_jugador_devuelve_none_si_el_repositorio_no_pudo_guardar(repo_co
     _preparar(repo_competencia, repo_jugador)
     repo_competencia.agregar_jugador_lista.return_value = None
 
-    assert AgregarJugadorAListaBuenaFeUseCase(repo_competencia, repo_jugador).ejecutar(_dto()) is None
+    assert (
+        AgregarJugadorAListaBuenaFeUseCase(
+            repo_competencia, repo_jugador, unidad_de_trabajo=UnidadDeTrabajoFalsa()
+        ).ejecutar(_dto())
+        is None
+    )
 
 
 # ------------------------------------------------------------------ ListarListaBuenaFe
@@ -181,7 +193,9 @@ def test_quitar_jugador_de_la_lista_devuelve_la_confirmacion(repo_competencia, r
     _preparar(repo_competencia, repo_jugador, habilitados=[JugadorListaBuenaFe(3, 7)])
     repo_competencia.quitar_jugador_lista.return_value = True
 
-    resultado = QuitarJugadorDeListaBuenaFeUseCase(repo_competencia).ejecutar(_dto_quitar())
+    resultado = QuitarJugadorDeListaBuenaFeUseCase(repo_competencia, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+        _dto_quitar()
+    )
 
     assert resultado == JugadorEnListaDTO(idListaBuenaFe=7, idInscripcion=5, idJugador=3)
     repo_competencia.quitar_jugador_lista.assert_called_once_with(3, 7)
@@ -209,7 +223,9 @@ def test_quitar_jugador_que_rompe_una_regla_lanza_excepcion_y_no_borra(
     _preparar(repo_competencia, repo_jugador, **overrides)
 
     with pytest.raises(excepcion, match=fragmento):
-        QuitarJugadorDeListaBuenaFeUseCase(repo_competencia).ejecutar(_dto_quitar())
+        QuitarJugadorDeListaBuenaFeUseCase(repo_competencia, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+            _dto_quitar()
+        )
 
     repo_competencia.quitar_jugador_lista.assert_not_called()
 
@@ -218,4 +234,9 @@ def test_quitar_jugador_devuelve_none_si_el_repositorio_no_pudo_borrar(repo_comp
     _preparar(repo_competencia, repo_jugador, habilitados=[JugadorListaBuenaFe(3, 7)])
     repo_competencia.quitar_jugador_lista.return_value = False
 
-    assert QuitarJugadorDeListaBuenaFeUseCase(repo_competencia).ejecutar(_dto_quitar()) is None
+    assert (
+        QuitarJugadorDeListaBuenaFeUseCase(repo_competencia, unidad_de_trabajo=UnidadDeTrabajoFalsa()).ejecutar(
+            _dto_quitar()
+        )
+        is None
+    )

@@ -1,8 +1,6 @@
 from abc import ABC, abstractmethod
 
-from dominio.entidades.club import Club
 from dominio.entidades.partido import (
-    AltaPlantelRival,
     BoxscoreFila,
     EstadisticaEquipo,
     JugadorPartido,
@@ -34,15 +32,13 @@ class PartidoRepositorio(ABC):
         boxscore: list[JugadorPartido],
         cuartos: list[PartidoCuarto] | None = None,
         totales: list[EstadisticaEquipo] | None = None,
-        alta_rival: AltaPlantelRival | None = None,
-        club_rival_nuevo: Club | None = None,
     ) -> tuple[Partido, list[JugadorPartido]] | None:
-        """Guarda el partido, su boxscore y opcionalmente los cuartos en una única transacción atómica.
+        """Guarda el partido, su boxscore y opcionalmente los cuartos, sin confirmar (F08).
 
-        US-113: tambien puede guardar los totales de un equipo sin boxscore (`totales`) y dar de alta lo que
-        falte del plantel rival (`alta_rival`: inscripcion, lista, jugadores nuevos) en la misma transaccion.
-        US-114: si `partido.idPartido` tiene valor, reemplaza ese partido (edicion) en vez de crear otro; si
-        viene `club_rival_nuevo`, lo crea en la misma transaccion y usa su id donde aparezca `ID_CLUB_NUEVO`.
+        US-113: tambien puede guardar los totales de un equipo sin boxscore (`totales`).
+        US-114: si `partido.idPartido` tiene valor, reemplaza ese partido (edicion) en vez de crear otro.
+        El club, la inscripcion y los jugadores nuevos del rival los da de alta el caso de uso con sus
+        repositorios, en la misma unidad de trabajo (F08).
         """
         pass
 

@@ -522,7 +522,7 @@ Centraliza las reglas obligatorias del dominio para que desarrollo y testing sea
 - Toda carga de partido y boxscore es atómica (todo o nada).
 - Estadísticas de tiro: convertidos ≤ lanzados; todos los valores no negativos.
 - Puntos de jugador = T1C + T2C×2 + T3C×3 (coherencia verificada).
-- Minutos por jugador no pueden exceder el máximo reglamentario (hoy fijo en 48 en `JugadorPartido` y en el `CHECK` de la base; un máximo por competencia no está implementado).
+- Minutos por jugador no pueden exceder el máximo reglamentario (fijo en 50 —40 de juego más dos prórrogas de 5— en `JugadorPartido` y en el `CHECK` de la base desde la migración 0003, F10/ADR-013; un máximo por competencia no está implementado).
 
 **Analítica y Reporting**:
 
@@ -602,6 +602,7 @@ Centraliza las reglas obligatorias del dominio para que desarrollo y testing sea
 | ADR-010 | Carga del rival            | Aprobado, ya implementado (`docs/adr/ADR-010-carga-rival-y-totales.md`)                                              | Boxscore completo solo del club propio; del rival, totales en `estadisticaEquipoPartido` o boxscore con alta automática en la misma transacción    | US-113          |
 | ADR-011 | Logs estructurados         | Aprobado, ya implementado (`docs/adr/ADR-011-logs-estructurados.md`)                                                 | `logging` de la biblioteca estándar con formatter JSON propio y `ContextVar` para el `correlation_id`; sin structlog ni servicio externo           | US-110          |
 | ADR-012 | Sincronización local-first | Aprobado para la preparación local; proveedor pendiente del spike (`docs/adr/ADR-012-sincronizacion-local-first.md`) | SQLite local + UUID de sincronización, outbox transaccional y tombstones; Supabase candidato para Hito 5                                           | US-231 / Hito 5 |
+| ADR-013 | Reconstrucción de tablas en migraciones | Aprobado (`docs/adr/ADR-013-reconstruccion-de-tablas.md`) | Única excepción a la regla aditiva: crear `X_nueva`, copiar, borrar y renombrar, con las tres piezas en el mismo archivo | F10 (#136) |
 
 Estructura canónica de un ADR (ver `docs/documentacion_app_estadistica/ADR/template_adr.md`): Contexto → Alternativas Consideradas → Decisión Tomada → Ventajas y Desventajas. Los ADR escritos viven en `docs/adr/` (no en el submódulo de documentación, que es de otro repositorio). ADR-006 conserva preguntas para el Hito 4; ADR-012 deja pendiente la validación del proveedor y del protocolo remoto hasta completar el spike.
 
@@ -663,7 +664,7 @@ en las PR de cada una.
 
 - **AC1.** Schema idempotente: `CREATE TABLE IF NOT EXISTS` en toda la DDL.
 - **AC2.** FKs activas con reglas `ON DELETE/UPDATE CASCADE` en relaciones críticas.
-- **AC3.** `CHECK` constraints en métricas numéricas (ej. `puntos >= 0`, `minutosJugados BETWEEN 0 AND 48`) y en integridad lógica (ej. `idClubLocal != idClubVisitante`).
+- **AC3.** `CHECK` constraints en métricas numéricas (ej. `puntos >= 0`, `minutosJugados BETWEEN 0 AND 50` desde la migración 0003) y en integridad lógica (ej. `idClubLocal != idClubVisitante`).
 - **AC4.** El campo `dni` en `jugador` es `UNIQUE` pero permite `NULL`. _(se quita en el ajuste previo a la US-105)_
 - **AC5.** Las 4 vistas exponen columnas con nombres y tipos estables, documentados; todas las divisiones usan `NULLIF`/`CASE` para nunca fallar por división por cero.
 - **AC6.** `seed.sql` se ejecuta limpiamente sobre un schema vacío y puebla todas las tablas con datos significativos para las vistas.
@@ -1200,7 +1201,7 @@ Se revisó en modo oscuro. Login y registro usan el formato del muestrario para 
   - `(T1C×1) + (T2C×2) + (T3C×3)` = puntos totales.
   - `convertidos ≤ lanzados` para T1, T2, T3.
   - Todos los campos numéricos `≥ 0`.
-  - `minutosJugados` entre 0 y 48.
+  - `minutosJugados` entre 0 y 50 (F10).
   - No se puede cargar un partido si los clubes involucrados no existen en la DB (ya lo valida `save_with_boxscore`).
   - **En el boxscore de cada equipo solo figuran jugadores de la lista de buena fe de ese club para la competencia y categoría del partido** (regla de la sección 6). Las listas se cargan desde `ListaBuenaFeScreen` (US-107) o se importan (US-206, US-201); si un jugador no está, se lanza una excepción de dominio.
   - **Nota (campo propuesto, no implementado todavía):** si se agrega a `Partido` un resultado final (`puntosLocalFinal`/`puntosVisitanteFinal`, ver sección 20 y el DER en `docs/diagramas/diagramas.md`), esta US sería el lugar natural para completarlo, con una regla que valide que la suma de puntos del boxscore por club coincide con ese resultado. La importación (US-201) ya no lo necesita: valida contra la fila `TOTALES` del archivo.
@@ -1597,7 +1598,7 @@ US-210 (pdfplumber). ADR-004 (versionado de la base) elige **yoyo-migrations** (
 - El **PDF** tiene lo mismo y además marca titulares (`*`), capitán (`(CAP)`) y entrenador; el
   Excel no.
 - En el ejemplo, `TOTALES` de minutos es `200:00` por equipo: partido de 40 minutos (U13). El
-  máximo de 48 minutos por jugador del esquema no choca.
+  máximo de 50 minutos por jugador del esquema (F10) no choca, ni siquiera con dos prórrogas.
 
 Mapeo a `jugadorPartido`:
 
@@ -2004,8 +2005,8 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
 #### US-216 — Caso de Uso para Importar una Planilla de Partido
 
 - **Esfuerzo:** M (3-5 días) · **Prioridad:** Urgente (bloquea el análisis con datos reales) ·
-  **Depende de:** US-201, US-211, US-215 · **Toca la base:** no (inserta datos con los métodos
-  existentes)
+  **Depende de:** US-201, US-211, US-215, F08 (#134) · **Toca la base:** no (inserta datos con los
+  métodos existentes, dentro de una unidad de trabajo)
 - **Objetivo:** convertir un `PlanillaPartidoDTO` en un partido con el boxscore de los dos equipos,
   con vista previa sin efectos y un reporte de lo hecho. De paso crea o completa las listas de buena
   fe de los dos clubes para esa competencia y categoría.
@@ -2037,16 +2038,21 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
     inscripciones) y las diferencias de `validar_totales`, sin persistir nada.
   - **AC2 — Consistencia:** con diferencias contra `TOTALES` el partido se rechaza indicando la
     columna.
-  - **AC3 — Transacción:** partido y boxscore se guardan en una sola transacción
-    (`save_with_boxscore`). Lo que se crea antes (clubes, jugadores, inscripciones) queda aunque el
-    partido falle, y reimportar no lo duplica.
+  - **AC3 — Transacción:** todo se guarda en una sola unidad de trabajo (F08): clubes, jugadores,
+    habilitaciones, inscripciones, partido y boxscore. Si algo falla no queda nada guardado, así que
+    reimportar no encuentra restos ni duplica.
   - **AC4 — Sin duplicados:** importar de nuevo un partido ya cargado (misma competencia, categoría,
     fecha, local y visitante) se rechaza con un aviso.
   - **AC5 — Reporte y log:** `IngestReportDTO` con registros procesados, jugadores
     creados/existentes/ambiguos y errores; el mismo detalle queda en el log (US-110).
-- **Decisión tomada (2026-10-31):** lo que se crea antes del partido se guarda con otros métodos,
-  cada uno con su propio commit. Se descartó una unidad de trabajo que abarque todo: hoy cada método
-  del repositorio hace su propio commit, y cambiarlo es más trabajo del que ahorra.
+- **Decisión tomada (2026-10-31), reemplazada el 2026-12-20 (D2, F08):** ~~lo que se crea antes del
+  partido se guarda con otros métodos, cada uno con su propio commit~~. Ahora `confirmar()` corre dentro
+  de `UnidadDeTrabajo.transaccion()` (`src/aplicacion/servicios/unidad_de_trabajo.py`), igual que
+  `ImportarListaBuenaFeUseCase.confirmar()`, `CargarPartidoUseCase` y todo caso de uso que escribe.
+  Regla: los repositorios escriben pero **no confirman** (sin `commit()` ni `with conexion:`); confirma
+  la unidad de trabajo, una sola vez, al terminar el caso de uso. Si un caso de uso usa a otro, solo
+  confirma la transacción de afuera. Motivo: con un commit por método, un corte a la mitad dejaba
+  jugadores sin vínculo que la reimportación no veía y duplicaba.
 - **Testing Mínimo:** _unitarias_ con repositorios falsos (club nuevo, jugador ambiguo, lista
   inexistente, totales que no coinciden, local invertido); _integración_: importar el fixture a
   SQLite en memoria, `preview` no cambia nada, reimportar se rechaza.
@@ -3101,6 +3107,7 @@ fuentes, por si se prefiere consultar esta vista en vez de la de "Registro de De
 | ADR-003 | Protocolo de Ingesta       | US-210/US-214   | ✅ openpyxl directo para el Excel (US-206) y pdfplumber para el PDF (US-210) (ver `docs/adr/ADR-003`)                                   |
 | ADR-004 | Versionado de DB           | US-204          | ✅ `yoyo-migrations` por API Python; migraciones aditivas y backfills explícitos de metadatos técnicos                                  |
 | ADR-012 | Sincronización Local-First | US-231 / Hito 5 | ✅ Preparar UUID/outbox/tombstones en Hito 2; Supabase y protocolo remoto sujetos al spike                                              |
+| ADR-013 | Reconstrucción de tablas | F10 (#136) | ✅ Excepción acotada a la guardia; primera aplicación en la migración 0003 (tope de 50 minutos) |
 | ADR-005 | Reportes PDF               | US-302          | ✅ `reportlab` (ya definido, ver `docs/adr/ADR-005`)                                                                                    |
 | ADR-006 | Seguridad y Cifrado        | US-413/414/416  | ✅ v1.0.0: `pbkdf2_hmac` con salt **dinámico**. Hito 4: SQLCipher + bcrypt/argon2, con preguntas abiertas de viabilidad multiplataforma |
 | ADR-007 | Motor de Visualización     | US-301          | ✅ `matplotlib` (ya definido, ver `docs/adr/ADR-007`)                                                                                   |

@@ -1,10 +1,6 @@
 import sqlite3
-from dataclasses import replace
 
-from dominio.entidades.club import Club
 from dominio.entidades.partido import (
-    ID_CLUB_NUEVO,
-    AltaPlantelRival,
     BoxscoreFila,
     EstadisticaEquipo,
     JugadorPartido,
@@ -98,202 +94,185 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
         boxscore: list[JugadorPartido],
         cuartos: list[PartidoCuarto] | None = None,
         totales: list[EstadisticaEquipo] | None = None,
-        alta_rival: AltaPlantelRival | None = None,
-        club_rival_nuevo: Club | None = None,
     ) -> tuple[Partido, list[JugadorPartido]] | None:
         """
             Función que se encarga de guardar el partido, el boxscore de todos los jugadores y
-            opcionalmente los puntos por cuarto en una única transacción atómica.
+            opcionalmente los puntos por cuarto.
 
-        US-113: en la misma transaccion guarda los totales de los equipos sin boxscore (`totales`) y da de
-        alta lo que falte del plantel rival (`alta_rival`): su inscripcion y lista si no las tenia, los
-        jugadores existentes que hay que habilitar y los jugadores nuevos (con su vinculo al club).
+        US-113: en la misma transaccion guarda los totales de los equipos sin boxscore (`totales`).
 
         US-114: con `partido.idPartido` actualiza ese partido y reemplaza su boxscore, cuartos y totales
-        (edicion). Con `club_rival_nuevo` crea el club rival primero, en la misma transaccion: si algo falla
-        despues, tampoco queda el club.
+        (edicion).
 
-        Utiliza el context manager de sqlite3 que realiza
-        COMMIT automático al salir sin error o ROLLBACK ante cualquier excepción.
-        Si falla cualquier fila del boxscore o de los cuartos, el partido tampoco queda guardado.
+        F08: este repositorio solo escribe en las tablas del partido. El alta del club, la inscripcion y los
+        jugadores del rival la hace el caso de uso con los otros repositorios, en la misma unidad de trabajo.
+
+        No confirma (F08): si falla cualquier fila del boxscore o de los cuartos, lanza `PersistenciaError`
+        y la unidad de trabajo del caso de uso deshace tambien el partido.
 
         Args:
             partido (Partido): Entidad Partido a guardar.
             boxscore (list[JugadorPartido]): Filas de estadísticas individuales a guardar.
             cuartos (list[PartidoCuarto] | None): Puntos por cuarto/prórroga opcionales.
             totales (list[EstadisticaEquipo] | None): Totales de los equipos que no tienen boxscore por jugador.
-            alta_rival (AltaPlantelRival | None): Inscripcion, lista y jugadores del rival a dar de alta.
-            club_rival_nuevo (Club | None): Club rival a crear; donde aparece `ID_CLUB_NUEVO` va su id real.
 
         Returns:
-            tuple[Partido, list[JugadorPartido]] | None: Partido y boxscore guardados (los jugadores nuevos
-            ya con su id real). Si falla la base, lanza `PersistenciaError`.
+            tuple[Partido, list[JugadorPartido]] | None: Partido y boxscore guardados.
+                Si falla la base, lanza `PersistenciaError`.
         """
         try:
-            with self.conexion:
-                cursor = self.conexion.cursor()
-                ahora = ahora_utc()
+            cursor = self.conexion.cursor()
+            ahora = ahora_utc()
 
-                if club_rival_nuevo is not None:
-                    id_club_rival = self._insertar_o_reactivar_club(cursor, club_rival_nuevo.nombre, ahora)
-                    partido, boxscore, cuartos, totales, alta_rival = self._con_club_nuevo(
-                        id_club_rival, partido, boxscore, cuartos, totales, alta_rival
-                    )
+            # Validar que la competencia, la categoría y los clubes del partido existan activos.
+            cursor.execute(
+                "SELECT 1 FROM competencia WHERE idCompetencia = ? AND deleted_at IS NULL;",
+                (partido.idCompetencia,),
+            )
+            if cursor.fetchone() is None:
+                raise sqlite3.IntegrityError(f"La competencia con id {partido.idCompetencia} no existe.")
 
-                # Validar que la competencia, la categoría y los clubes del partido existan activos.
+            cursor.execute(
+                "SELECT 1 FROM categoria WHERE idCategoria = ? AND deleted_at IS NULL;",
+                (partido.idCategoria,),
+            )
+            if cursor.fetchone() is None:
+                raise sqlite3.IntegrityError(f"La categoria con id {partido.idCategoria} no existe.")
+
+            cursor.execute(
+                "SELECT COUNT(*) FROM club WHERE deleted_at IS NULL AND idClub IN (?, ?);",
+                (partido.idClubLocal, partido.idClubVisitante),
+            )
+            if cursor.fetchone()[0] < 2:
+                raise sqlite3.IntegrityError("El club local o visitante no existe.")
+
+            # 2. Validar que todos los jugadores y clubes del boxscore existan activos.
+            jugadores_ids = {bs.idJugador for bs in boxscore}
+
+            if jugadores_ids:  # Solo validar si la lista no está vacía
+                placeholders = ",".join("?" for _ in jugadores_ids)
+                # El f-string solo arma los "?"; los valores van aparte, como parametros
                 cursor.execute(
-                    "SELECT 1 FROM competencia WHERE idCompetencia = ? AND deleted_at IS NULL;",
-                    (partido.idCompetencia,),
+                    f"SELECT idJugador FROM jugador WHERE deleted_at IS NULL AND idJugador IN ({placeholders})",  # noqa: S608
+                    tuple(jugadores_ids),
                 )
-                if cursor.fetchone() is None:
-                    raise sqlite3.IntegrityError(f"La competencia con id {partido.idCompetencia} no existe.")
+                jugadores_existentes_ids = {row[0] for row in cursor.fetchall()}
 
+                jugadores_faltantes = sorted(jugadores_ids - jugadores_existentes_ids)
+
+                if jugadores_faltantes:
+                    raise sqlite3.IntegrityError(f"Jugadores faltantes en boxscore (idJugador): {jugadores_faltantes}")
+
+            # --- Fin Validación ---
+
+            filas_a_insertar = list(boxscore)
+
+            datos_partido = (
+                partido.fecha,
+                partido.estadio,
+                partido.idCompetencia,
+                partido.idCategoria,
+                partido.idClubLocal,
+                partido.idClubVisitante,
+            )
+            if partido.idPartido is None:
+                es_edicion = False
+                sync_id_partido = nuevo_sync_id()
                 cursor.execute(
-                    "SELECT 1 FROM categoria WHERE idCategoria = ? AND deleted_at IS NULL;",
-                    (partido.idCategoria,),
+                    """
+                    INSERT INTO partido (
+                        fecha, estadio, idCompetencia, idCategoria, idClubLocal, idClubVisitante,
+                        sync_id, updated_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (*datos_partido, sync_id_partido, ahora),
                 )
-                if cursor.fetchone() is None:
-                    raise sqlite3.IntegrityError(f"La categoria con id {partido.idCategoria} no existe.")
-
+                id_partido_raw = cursor.lastrowid
+                if id_partido_raw is None:
+                    raise sqlite3.DatabaseError("SQLite no devolvio el id del partido recien insertado")
+                id_partido = id_partido_raw
+                registrar_outbox(cursor, "partido", sync_id_partido, "UPSERT", creado_en=ahora)
+            else:
+                # US-114 / US-231: edicion preservando sync_id del partido y sus filas hijas
+                es_edicion = True
+                id_partido = partido.idPartido
+                fila_partido = cursor.execute(
+                    "SELECT sync_id FROM partido WHERE idPartido = ? AND deleted_at IS NULL;",
+                    (id_partido,),
+                ).fetchone()
+                if fila_partido is None:
+                    raise sqlite3.IntegrityError(f"El partido con id {id_partido} no existe.")
+                sync_id_partido = (
+                    str(fila_partido["sync_id"]) if fila_partido["sync_id"] is not None else nuevo_sync_id()
+                )
                 cursor.execute(
-                    "SELECT COUNT(*) FROM club WHERE deleted_at IS NULL AND idClub IN (?, ?);",
-                    (partido.idClubLocal, partido.idClubVisitante),
+                    """
+                    UPDATE partido SET fecha = ?, estadio = ?, idCompetencia = ?, idCategoria = ?,
+                        idClubLocal = ?, idClubVisitante = ?, sync_id = ?, updated_at = ?
+                    WHERE idPartido = ? AND deleted_at IS NULL
+                    """,
+                    (*datos_partido, sync_id_partido, ahora, id_partido),
                 )
-                if cursor.fetchone()[0] < 2:
-                    raise sqlite3.IntegrityError("El club local o visitante no existe.")
+                registrar_outbox(cursor, "partido", sync_id_partido, "UPSERT", creado_en=ahora)
 
-                # 2. Validar que todos los jugadores y clubes del boxscore existan activos.
-                jugadores_ids = {bs.idJugador for bs in boxscore}
-
-                if jugadores_ids:  # Solo validar si la lista no está vacía
-                    placeholders = ",".join("?" for _ in jugadores_ids)
-                    # El f-string solo arma los "?"; los valores van aparte, como parametros
-                    cursor.execute(
-                        f"SELECT idJugador FROM jugador WHERE deleted_at IS NULL AND idJugador IN ({placeholders})",  # noqa: S608
-                        tuple(jugadores_ids),
-                    )
-                    jugadores_existentes_ids = {row[0] for row in cursor.fetchall()}
-
-                    jugadores_faltantes = sorted(jugadores_ids - jugadores_existentes_ids)
-
-                    if jugadores_faltantes:
-                        raise sqlite3.IntegrityError(
-                            f"Jugadores faltantes en boxscore (idJugador): {jugadores_faltantes}"
-                        )
-
-                # --- Fin Validación ---
-
-                # US-113: alta del plantel rival (antes del boxscore, que referencia a sus jugadores)
-                filas_a_insertar = list(boxscore)
-                if alta_rival is not None:
-                    filas_a_insertar += self._dar_de_alta_plantel_rival(cursor, alta_rival, ahora)
-
-                datos_partido = (
-                    partido.fecha,
-                    partido.estadio,
-                    partido.idCompetencia,
-                    partido.idCategoria,
-                    partido.idClubLocal,
-                    partido.idClubVisitante,
+            # Sincronizar filas del boxscore
+            ids_jugadores_nuevos = [bs.idJugador for bs in filas_a_insertar]
+            if len(set(ids_jugadores_nuevos)) != len(ids_jugadores_nuevos):
+                raise sqlite3.IntegrityError("Jugador duplicado en el boxscore del partido.")
+            if es_edicion:
+                self._marcar_eliminados_fuera_de_conjunto(
+                    cursor,
+                    "jugadorPartido",
+                    id_partido,
+                    "idJugador",
+                    set(ids_jugadores_nuevos),
+                    ahora,
                 )
-                if partido.idPartido is None:
-                    es_edicion = False
-                    sync_id_partido = nuevo_sync_id()
-                    cursor.execute(
-                        """
-                        INSERT INTO partido (
-                            fecha, estadio, idCompetencia, idCategoria, idClubLocal, idClubVisitante,
-                            sync_id, updated_at
-                        )
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                        """,
-                        (*datos_partido, sync_id_partido, ahora),
-                    )
-                    id_partido_raw = cursor.lastrowid
-                    if id_partido_raw is None:
-                        raise sqlite3.DatabaseError("SQLite no devolvio el id del partido recien insertado")
-                    id_partido = id_partido_raw
-                    registrar_outbox(cursor, "partido", sync_id_partido, "UPSERT", creado_en=ahora)
-                else:
-                    # US-114 / US-231: edicion preservando sync_id del partido y sus filas hijas
-                    es_edicion = True
-                    id_partido = partido.idPartido
-                    fila_partido = cursor.execute(
-                        "SELECT sync_id FROM partido WHERE idPartido = ? AND deleted_at IS NULL;",
-                        (id_partido,),
-                    ).fetchone()
-                    if fila_partido is None:
-                        raise sqlite3.IntegrityError(f"El partido con id {id_partido} no existe.")
-                    sync_id_partido = (
-                        str(fila_partido["sync_id"]) if fila_partido["sync_id"] is not None else nuevo_sync_id()
-                    )
-                    cursor.execute(
-                        """
-                        UPDATE partido SET fecha = ?, estadio = ?, idCompetencia = ?, idCategoria = ?,
-                            idClubLocal = ?, idClubVisitante = ?, sync_id = ?, updated_at = ?
-                        WHERE idPartido = ? AND deleted_at IS NULL
-                        """,
-                        (*datos_partido, sync_id_partido, ahora, id_partido),
-                    )
-                    registrar_outbox(cursor, "partido", sync_id_partido, "UPSERT", creado_en=ahora)
 
-                # Sincronizar filas del boxscore
-                ids_jugadores_nuevos = [bs.idJugador for bs in filas_a_insertar]
-                if len(set(ids_jugadores_nuevos)) != len(ids_jugadores_nuevos):
-                    raise sqlite3.IntegrityError("Jugador duplicado en el boxscore del partido.")
-                if es_edicion:
-                    self._marcar_eliminados_fuera_de_conjunto(
-                        cursor,
-                        "jugadorPartido",
-                        id_partido,
-                        "idJugador",
-                        set(ids_jugadores_nuevos),
-                        ahora,
-                    )
+            filas_guardadas = []
+            for bs in filas_a_insertar:
+                self._guardar_fila_boxscore(
+                    cursor,
+                    id_partido,
+                    bs,
+                    ahora,
+                    permitir_actualizar_activa=es_edicion,
+                )
+                filas_guardadas.append(bs)
 
-                filas_guardadas = []
-                for bs in filas_a_insertar:
-                    self._guardar_fila_boxscore(
-                        cursor,
-                        id_partido,
-                        bs,
-                        ahora,
-                        permitir_actualizar_activa=es_edicion,
-                    )
-                    filas_guardadas.append(bs)
+            # Sincronizar puntos por cuarto
+            lista_cuartos = list(cuartos or [])
+            claves_cuartos = [(c.idClub, c.nroCuarto) for c in lista_cuartos]
+            if len(set(claves_cuartos)) != len(claves_cuartos):
+                raise sqlite3.IntegrityError("Cuarto duplicado en el partido.")
+            if es_edicion:
+                self._marcar_cuartos_eliminados(cursor, id_partido, set(claves_cuartos), ahora)
+            for cuarto in lista_cuartos:
+                self._guardar_fila_cuarto(cursor, id_partido, cuarto, ahora, permitir_actualizar_activa=es_edicion)
 
-                # Sincronizar puntos por cuarto
-                lista_cuartos = list(cuartos or [])
-                claves_cuartos = [(c.idClub, c.nroCuarto) for c in lista_cuartos]
-                if len(set(claves_cuartos)) != len(claves_cuartos):
-                    raise sqlite3.IntegrityError("Cuarto duplicado en el partido.")
-                if es_edicion:
-                    self._marcar_cuartos_eliminados(cursor, id_partido, set(claves_cuartos), ahora)
-                for cuarto in lista_cuartos:
-                    self._guardar_fila_cuarto(cursor, id_partido, cuarto, ahora, permitir_actualizar_activa=es_edicion)
-
-                # Sincronizar totales por equipo
-                lista_totales = list(totales or [])
-                ids_clubes_totales = [tot.idClub for tot in lista_totales]
-                if len(set(ids_clubes_totales)) != len(ids_clubes_totales):
-                    raise sqlite3.IntegrityError("Club duplicado en los totales del partido.")
-                if es_edicion:
-                    self._marcar_eliminados_fuera_de_conjunto(
-                        cursor,
-                        "estadisticaEquipoPartido",
-                        id_partido,
-                        "idClub",
-                        set(ids_clubes_totales),
-                        ahora,
-                    )
-                for tot in lista_totales:
-                    self._guardar_fila_total_equipo(
-                        cursor,
-                        id_partido,
-                        tot,
-                        ahora,
-                        permitir_actualizar_activa=es_edicion,
-                    )
+            # Sincronizar totales por equipo
+            lista_totales = list(totales or [])
+            ids_clubes_totales = [tot.idClub for tot in lista_totales]
+            if len(set(ids_clubes_totales)) != len(ids_clubes_totales):
+                raise sqlite3.IntegrityError("Club duplicado en los totales del partido.")
+            if es_edicion:
+                self._marcar_eliminados_fuera_de_conjunto(
+                    cursor,
+                    "estadisticaEquipoPartido",
+                    id_partido,
+                    "idClub",
+                    set(ids_clubes_totales),
+                    ahora,
+                )
+            for tot in lista_totales:
+                self._guardar_fila_total_equipo(
+                    cursor,
+                    id_partido,
+                    tot,
+                    ahora,
+                    permitir_actualizar_activa=es_edicion,
+                )
 
             partido_guardado = Partido(
                 fecha=partido.fecha,
@@ -309,7 +288,7 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
         except sqlite3.Error as e:
             # Contexto sin nombres para el log; el traceback lo registra quien muestra el error.
             logger.error(
-                "save_with_boxscore revertido: partido(fecha=%s, competencia=%s, local=%s, visitante=%s) filas=%s",
+                "save_with_boxscore fallo: partido(fecha=%s, competencia=%s, local=%s, visitante=%s) filas=%s",
                 partido.fecha,
                 partido.idCompetencia,
                 partido.idClubLocal,
@@ -317,33 +296,6 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
                 len(boxscore),
             )
             raise PersistenciaError("No se pudo guardar el partido.") from e
-
-    @staticmethod
-    def _insertar_o_reactivar_club(cursor: sqlite3.Cursor, nombre: str, ahora: str) -> int:
-        borrado = cursor.execute(
-            "SELECT idClub, sync_id FROM club WHERE nombre = ? AND deleted_at IS NOT NULL;",
-            (nombre,),
-        ).fetchone()
-        if borrado is not None:
-            id_club = int(borrado["idClub"])
-            sync_id = str(borrado["sync_id"]) if borrado["sync_id"] is not None else nuevo_sync_id()
-            cursor.execute(
-                "UPDATE club SET sync_id = ?, updated_at = ?, deleted_at = NULL WHERE idClub = ?;",
-                (sync_id, ahora, id_club),
-            )
-            registrar_outbox(cursor, "club", sync_id, "UPSERT", creado_en=ahora)
-            return id_club
-
-        sync_id = nuevo_sync_id()
-        cursor.execute(
-            "INSERT INTO club (nombre, sync_id, updated_at) VALUES (?, ?, ?);",
-            (nombre, sync_id, ahora),
-        )
-        id_club_nuevo = cursor.lastrowid
-        if id_club_nuevo is None:
-            raise sqlite3.DatabaseError("SQLite no devolvio el id del club rival recien creado")
-        registrar_outbox(cursor, "club", sync_id, "UPSERT", creado_en=ahora)
-        return id_club_nuevo
 
     @staticmethod
     def _guardar_fila_boxscore(
@@ -616,34 +568,6 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
             cursor, "estadisticaEquipoPartido", id_partido, "idClub", set(), ahora
         )
 
-    @staticmethod
-    def _con_club_nuevo(
-        id_nuevo: int,
-        partido: Partido,
-        boxscore: list[JugadorPartido],
-        cuartos: list[PartidoCuarto] | None,
-        totales: list[EstadisticaEquipo] | None,
-        alta_rival: AltaPlantelRival | None,
-    ) -> tuple[
-        Partido,
-        list[JugadorPartido],
-        list[PartidoCuarto] | None,
-        list[EstadisticaEquipo] | None,
-        AltaPlantelRival | None,
-    ]:
-        """Cambia `ID_CLUB_NUEVO` por el id real del club rival recien creado."""
-
-        def real(id_club: int) -> int:
-            return id_nuevo if id_club == ID_CLUB_NUEVO else id_club
-
-        return (
-            replace(partido, idClubLocal=real(partido.idClubLocal), idClubVisitante=real(partido.idClubVisitante)),
-            [replace(b, idClub=real(b.idClub)) for b in boxscore],
-            [replace(c, idClub=real(c.idClub)) for c in cuartos] if cuartos else cuartos,
-            [replace(t, idClub=real(t.idClub)) for t in totales] if totales else totales,
-            replace(alta_rival, idClub=real(alta_rival.idClub)) if alta_rival is not None else None,
-        )
-
     def eliminar(self, id_partido: int) -> bool:
         """Marca el partido y sus filas hijas como eliminados (tombstone) en una transaccion (US-114, US-231).
 
@@ -654,24 +578,23 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
             bool: True si se elimino; False si no existia.
         """
         try:
-            with self.conexion:
-                cursor = self.conexion.cursor()
-                fila = cursor.execute(
-                    "SELECT sync_id FROM partido WHERE idPartido = ? AND deleted_at IS NULL;",
-                    (id_partido,),
-                ).fetchone()
-                if fila is None:
-                    return False
-                sync_id = str(fila["sync_id"]) if fila["sync_id"] is not None else nuevo_sync_id()
-                ahora = ahora_utc()
-                self._marcar_filas_del_partido_eliminadas(cursor, id_partido, ahora)
-                cursor.execute(
-                    "UPDATE partido SET sync_id = ?, updated_at = ?, deleted_at = ? "
-                    "WHERE idPartido = ? AND deleted_at IS NULL;",
-                    (sync_id, ahora, ahora, id_partido),
-                )
-                registrar_outbox(cursor, "partido", sync_id, "DELETE", creado_en=ahora)
-                return cursor.rowcount == 1
+            cursor = self.conexion.cursor()
+            fila = cursor.execute(
+                "SELECT sync_id FROM partido WHERE idPartido = ? AND deleted_at IS NULL;",
+                (id_partido,),
+            ).fetchone()
+            if fila is None:
+                return False
+            sync_id = str(fila["sync_id"]) if fila["sync_id"] is not None else nuevo_sync_id()
+            ahora = ahora_utc()
+            self._marcar_filas_del_partido_eliminadas(cursor, id_partido, ahora)
+            cursor.execute(
+                "UPDATE partido SET sync_id = ?, updated_at = ?, deleted_at = ? "
+                "WHERE idPartido = ? AND deleted_at IS NULL;",
+                (sync_id, ahora, ahora, id_partido),
+            )
+            registrar_outbox(cursor, "partido", sync_id, "DELETE", creado_en=ahora)
+            return cursor.rowcount == 1
         except sqlite3.Error as e:
             raise PersistenciaError("No se pudo eliminar el partido.") from e
 
@@ -686,61 +609,6 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
             PartidoCuarto(idClub=f["idClub"], nroCuarto=f["nroCuarto"], puntos=f["puntos"], idPartido=id_partido)
             for f in filas
         ]
-
-    @staticmethod
-    def _dar_de_alta_plantel_rival(cursor: sqlite3.Cursor, alta: AltaPlantelRival, ahora: str) -> list[JugadorPartido]:
-        """
-        Escribe, con el cursor de la transaccion en curso, lo que falta del plantel rival (US-113).
-
-        No hace commit: lo hace el `with self.conexion` de `save_with_boxscore`, junto con el partido.
-
-        Args:
-            cursor (sqlite3.Cursor): Cursor de la transaccion abierta.
-            alta (AltaPlantelRival): Que hay que crear o habilitar.
-            ahora (str): Timestamp UTC de la transaccion.
-
-        Returns:
-            list[JugadorPartido]: Las estadisticas de los jugadores nuevos, ya con su id real.
-        """
-        id_lista = alta.idListaBuenaFe
-        if id_lista is None:
-            cursor.execute(
-                "INSERT INTO inscripcion (idClub, idCategoria, idCompetencia) VALUES (?, ?, ?)",
-                (alta.idClub, alta.idCategoria, alta.idCompetencia),
-            )
-            cursor.execute(
-                "INSERT INTO listaBuenaFe (fechaPresentacion, idInscripcion) VALUES (?, ?)",
-                (alta.fecha, cursor.lastrowid),
-            )
-            id_lista = cursor.lastrowid
-
-        for id_jugador in alta.habilitar:
-            cursor.execute(
-                "INSERT OR IGNORE INTO jugadorListaBuenaFe (idJugador, idListaBuenaFe) VALUES (?, ?)",
-                (id_jugador, id_lista),
-            )
-
-        filas_nuevas: list[JugadorPartido] = []
-        for nuevo in alta.nuevos:
-            sync_id = nuevo_sync_id()
-            cursor.execute(
-                "INSERT INTO jugador (nombre, apellido, anioNacimiento, sync_id, updated_at) VALUES (?, ?, ?, ?, ?)",
-                (nuevo.jugador.nombre, nuevo.jugador.apellido, nuevo.jugador.anioNacimiento, sync_id, ahora),
-            )
-            id_nuevo = cursor.lastrowid
-            if id_nuevo is None:
-                raise sqlite3.DatabaseError("SQLite no devolvio el id del jugador rival recien insertado")
-            registrar_outbox(cursor, "jugador", sync_id, "UPSERT", creado_en=ahora)
-            cursor.execute(
-                "INSERT INTO jugadorClub (idJugador, idClub, fechaDesde, fechaHasta) VALUES (?, ?, ?, NULL)",
-                (id_nuevo, alta.idClub, alta.fecha),
-            )
-            cursor.execute(
-                "INSERT INTO jugadorListaBuenaFe (idJugador, idListaBuenaFe) VALUES (?, ?)",
-                (id_nuevo, id_lista),
-            )
-            filas_nuevas.append(replace(nuevo.estadistica, idJugador=id_nuevo, idClub=alta.idClub))
-        return filas_nuevas
 
     def resumen_por_club(self, id_club: int) -> list[PartidoResumen]:
         """

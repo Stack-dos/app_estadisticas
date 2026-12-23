@@ -83,16 +83,15 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
                 Si falla la base, lanza `PersistenciaError`.
         """
         try:
-            with self.conexion:
-                cursor = self.conexion.cursor()
-                sync_id = nuevo_sync_id()
-                ahora = ahora_utc()
-                cursor.execute(
-                    "INSERT INTO competencia (nombre, anio, tipo, sync_id, updated_at) VALUES (?, ?, ?, ?, ?);",
-                    (compe.nombre, compe.anio, compe.tipo, sync_id, ahora),
-                )
-                idCompetencia = cursor.lastrowid
-                registrar_outbox(cursor, "competencia", sync_id, "UPSERT", creado_en=ahora)
+            cursor = self.conexion.cursor()
+            sync_id = nuevo_sync_id()
+            ahora = ahora_utc()
+            cursor.execute(
+                "INSERT INTO competencia (nombre, anio, tipo, sync_id, updated_at) VALUES (?, ?, ?, ?, ?);",
+                (compe.nombre, compe.anio, compe.tipo, sync_id, ahora),
+            )
+            idCompetencia = cursor.lastrowid
+            registrar_outbox(cursor, "competencia", sync_id, "UPSERT", creado_en=ahora)
         except sqlite3.Error as e:
             raise PersistenciaError("No se pudo guardar la competencia.") from e
 
@@ -104,11 +103,11 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             raise
 
     def guardar_competencia_con_categorias(self, compe: Competencia, idCategorias: list[int]) -> Competencia | None:
-        """Guarda una competencia y habilita sus categorias en una unica transaccion atomica.
+        """Guarda una competencia y habilita sus categorias.
 
-        Utiliza el context manager de sqlite3 (COMMIT al salir sin error, ROLLBACK ante cualquier excepcion):
-        si una categoria no existe (la rechaza la FK) o esta repetida en la lista (la rechaza la PK compuesta),
-        la competencia tampoco queda guardada.
+        No confirma (F08): si una categoria no existe (la rechaza la FK) o esta repetida en la lista (la rechaza
+        la PK compuesta), lanza `PersistenciaError` y la unidad de trabajo del caso de uso deshace tambien la
+        competencia.
 
         Args:
             compe (Competencia): Entidad Competencia a guardar (sin ID).
@@ -118,23 +117,22 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             Competencia | None: La competencia guardada con su ID (si falla la base, lanza `PersistenciaError`).
         """
         try:
-            with self.conexion:
-                cursor = self.conexion.cursor()
-                sync_id = nuevo_sync_id()
-                ahora = ahora_utc()
-                cursor.execute(
-                    "INSERT INTO competencia (nombre, anio, tipo, sync_id, updated_at) VALUES (?, ?, ?, ?, ?);",
-                    (compe.nombre, compe.anio, compe.tipo, sync_id, ahora),
-                )
-                idCompetencia = cursor.lastrowid
-                if idCompetencia is None:
-                    raise sqlite3.DatabaseError("SQLite no devolvio el id de la competencia recien insertada")
-                # Un mismo INSERT, una fila por categoria: [(5, 2), (5, 3)] inserta (5, 2) y despues (5, 3)
-                cursor.executemany(
-                    "INSERT INTO competenciaCategoria (idCompetencia, idCategoria) VALUES (?, ?);",
-                    [(idCompetencia, idCategoria) for idCategoria in idCategorias],
-                )
-                registrar_outbox(cursor, "competencia", sync_id, "UPSERT", creado_en=ahora)
+            cursor = self.conexion.cursor()
+            sync_id = nuevo_sync_id()
+            ahora = ahora_utc()
+            cursor.execute(
+                "INSERT INTO competencia (nombre, anio, tipo, sync_id, updated_at) VALUES (?, ?, ?, ?, ?);",
+                (compe.nombre, compe.anio, compe.tipo, sync_id, ahora),
+            )
+            idCompetencia = cursor.lastrowid
+            if idCompetencia is None:
+                raise sqlite3.DatabaseError("SQLite no devolvio el id de la competencia recien insertada")
+            # Un mismo INSERT, una fila por categoria: [(5, 2), (5, 3)] inserta (5, 2) y despues (5, 3)
+            cursor.executemany(
+                "INSERT INTO competenciaCategoria (idCompetencia, idCategoria) VALUES (?, ?);",
+                [(idCompetencia, idCategoria) for idCategoria in idCategorias],
+            )
+            registrar_outbox(cursor, "competencia", sync_id, "UPSERT", creado_en=ahora)
         except sqlite3.Error as e:
             raise PersistenciaError("No se pudo guardar la competencia.") from e
 
@@ -189,16 +187,15 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
                 Si falla la base, lanza `PersistenciaError`.
         """
         try:
-            with self.conexion:
-                cursor = self.conexion.cursor()
-                sync_id = nuevo_sync_id()
-                ahora = ahora_utc()
-                cursor.execute(
-                    "INSERT INTO categoria (nombre, sync_id, updated_at) VALUES (?, ?, ?);",
-                    (cat.nombre, sync_id, ahora),
-                )
-                idCategoria = cursor.lastrowid
-                registrar_outbox(cursor, "categoria", sync_id, "UPSERT", creado_en=ahora)
+            cursor = self.conexion.cursor()
+            sync_id = nuevo_sync_id()
+            ahora = ahora_utc()
+            cursor.execute(
+                "INSERT INTO categoria (nombre, sync_id, updated_at) VALUES (?, ?, ?);",
+                (cat.nombre, sync_id, ahora),
+            )
+            idCategoria = cursor.lastrowid
+            registrar_outbox(cursor, "categoria", sync_id, "UPSERT", creado_en=ahora)
         except sqlite3.Error as e:
             raise PersistenciaError("No se pudo guardar la categoría.") from e
         try:
@@ -242,7 +239,6 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
                 "INSERT INTO competenciaCategoria (idCompetencia, idCategoria) VALUES (?, ?);",
                 (idCompetencia, idCategoria),
             )
-            self.conexion.commit()
         except sqlite3.Error as e:
             raise PersistenciaError("No se pudo habilitar la categoría en la competencia.") from e
         return True
@@ -286,7 +282,6 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
                 "DELETE FROM competenciaCategoria WHERE idCompetencia = ? AND idCategoria = ?;",
                 (idCompetencia, idCategoria),
             )
-            self.conexion.commit()
         except sqlite3.Error as e:
             raise PersistenciaError("No se pudo quitar la categoría de la competencia.") from e
         return cursor.rowcount > 0
@@ -323,7 +318,6 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             INSERT INTO inscripcion (idClub,idCategoria,idCompetencia) VALUES (?, ?, ?);
             """
             cursor.execute(query, (inscripcion.idClub, inscripcion.idCategoria, inscripcion.idCompetencia))
-            self.conexion.commit()
             idInscripcion = cursor.lastrowid
 
         except sqlite3.Error as e:
@@ -340,12 +334,10 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
     def inscribir_con_lista(
         self, inscripcion: Inscripcion, fecha_presentacion: str
     ) -> tuple[Inscripcion, ListaBuenaFe] | None:
-        """Funcion que se encarga de guardar una inscripcion y su lista de buena fe vacia (relacion 1:1)
-        en una unica transaccion atomica.
+        """Funcion que se encarga de guardar una inscripcion y su lista de buena fe vacia (relacion 1:1).
 
-        Utiliza el context manager de sqlite3, que realiza COMMIT automatico al salir sin error o
-        ROLLBACK ante cualquier excepcion. Si falla el guardado de la lista, la inscripcion tampoco
-        queda guardada (no pueden existir inscripciones huerfanas, sin su lista).
+        No confirma (F08): si falla el guardado de la lista, lanza `PersistenciaError` y la unidad de trabajo
+        del caso de uso deshace tambien la inscripcion (no pueden existir inscripciones huerfanas, sin su lista).
 
         Args:
             inscripcion (Inscripcion): Entidad Inscripcion a guardar (sin ID).
@@ -356,21 +348,20 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             ID asignado en la BD (si falla la base, lanza `PersistenciaError`).
         """
         try:
-            with self.conexion:
-                cursor = self.conexion.cursor()
-                cursor.execute(
-                    "INSERT INTO inscripcion (idClub,idCategoria,idCompetencia) VALUES (?, ?, ?);",
-                    (inscripcion.idClub, inscripcion.idCategoria, inscripcion.idCompetencia),
-                )
-                idInscripcion = cursor.lastrowid
-                if idInscripcion is None:
-                    raise sqlite3.DatabaseError("SQLite no devolvio el id de la inscripcion recien insertada")
+            cursor = self.conexion.cursor()
+            cursor.execute(
+                "INSERT INTO inscripcion (idClub,idCategoria,idCompetencia) VALUES (?, ?, ?);",
+                (inscripcion.idClub, inscripcion.idCategoria, inscripcion.idCompetencia),
+            )
+            idInscripcion = cursor.lastrowid
+            if idInscripcion is None:
+                raise sqlite3.DatabaseError("SQLite no devolvio el id de la inscripcion recien insertada")
 
-                cursor.execute(
-                    "INSERT INTO listaBuenaFe (fechaPresentacion,idInscripcion) VALUES (?,?);",
-                    (fecha_presentacion, idInscripcion),
-                )
-                idListaBuenaFe = cursor.lastrowid
+            cursor.execute(
+                "INSERT INTO listaBuenaFe (fechaPresentacion,idInscripcion) VALUES (?,?);",
+                (fecha_presentacion, idInscripcion),
+            )
+            idListaBuenaFe = cursor.lastrowid
         except sqlite3.Error as e:
             raise PersistenciaError("No se pudo guardar la inscripción con su lista de buena fe.") from e
 
@@ -454,7 +445,6 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             INSERT INTO listaBuenaFe (fechaPresentacion,idInscripcion) VALUES (?,?);
             """
             cursor.execute(query, (listaBF.fechaPresentacion, listaBF.idInscripcion))
-            self.conexion.commit()
             idListaBuenaFe = cursor.lastrowid
         except sqlite3.Error as e:
             raise PersistenciaError("No se pudo guardar la lista de buena fe.") from e
@@ -518,7 +508,6 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
             VALUES (?, ?);
             """
             cursor.execute(query, (idJugador, idListaBuenaFe))
-            self.conexion.commit()
 
         except sqlite3.Error as e:
             raise PersistenciaError("No se pudo agregar el jugador a la lista de buena fe.") from e
@@ -577,7 +566,6 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
                 "DELETE FROM jugadorListaBuenaFe WHERE idJugador = ? AND idListaBuenaFe = ?;",
                 (idJugador, idListaBuenaFe),
             )
-            self.conexion.commit()
         except sqlite3.Error as e:
             raise PersistenciaError("No se pudo quitar el jugador de la lista de buena fe.") from e
         return cursor.rowcount > 0
@@ -600,24 +588,23 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
     def eliminar_competencia(self, idCompetencia: int) -> bool:
         """Marca la competencia como eliminada (tombstone) y limpia sus categorias/inscripciones locales (US-231)."""
         try:
-            with self.conexion:
-                cursor = self.conexion.cursor()
-                fila = cursor.execute(
-                    "SELECT sync_id FROM competencia WHERE idCompetencia = ? AND deleted_at IS NULL;",
-                    (idCompetencia,),
-                ).fetchone()
-                if fila is None:
-                    return False
-                sync_id = str(fila["sync_id"]) if fila["sync_id"] is not None else nuevo_sync_id()
-                ahora = ahora_utc()
-                cursor.execute("DELETE FROM inscripcion WHERE idCompetencia = ?;", (idCompetencia,))
-                cursor.execute("DELETE FROM competenciaCategoria WHERE idCompetencia = ?;", (idCompetencia,))
-                cursor.execute(
-                    "UPDATE competencia SET sync_id = ?, updated_at = ?, deleted_at = ? "
-                    "WHERE idCompetencia = ? AND deleted_at IS NULL;",
-                    (sync_id, ahora, ahora, idCompetencia),
-                )
-                registrar_outbox(cursor, "competencia", sync_id, "DELETE", creado_en=ahora)
+            cursor = self.conexion.cursor()
+            fila = cursor.execute(
+                "SELECT sync_id FROM competencia WHERE idCompetencia = ? AND deleted_at IS NULL;",
+                (idCompetencia,),
+            ).fetchone()
+            if fila is None:
+                return False
+            sync_id = str(fila["sync_id"]) if fila["sync_id"] is not None else nuevo_sync_id()
+            ahora = ahora_utc()
+            cursor.execute("DELETE FROM inscripcion WHERE idCompetencia = ?;", (idCompetencia,))
+            cursor.execute("DELETE FROM competenciaCategoria WHERE idCompetencia = ?;", (idCompetencia,))
+            cursor.execute(
+                "UPDATE competencia SET sync_id = ?, updated_at = ?, deleted_at = ? "
+                "WHERE idCompetencia = ? AND deleted_at IS NULL;",
+                (sync_id, ahora, ahora, idCompetencia),
+            )
+            registrar_outbox(cursor, "competencia", sync_id, "DELETE", creado_en=ahora)
         except sqlite3.Error as e:
             raise PersistenciaError("No se pudo eliminar la competencia.") from e
         return cursor.rowcount > 0
@@ -637,24 +624,23 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
     def eliminar_categoria(self, idCategoria: int) -> bool:
         """Marca la categoria como eliminada (tombstone) y limpia sus relaciones locales (US-231)."""
         try:
-            with self.conexion:
-                cursor = self.conexion.cursor()
-                fila = cursor.execute(
-                    "SELECT sync_id FROM categoria WHERE idCategoria = ? AND deleted_at IS NULL;",
-                    (idCategoria,),
-                ).fetchone()
-                if fila is None:
-                    return False
-                sync_id = str(fila["sync_id"]) if fila["sync_id"] is not None else nuevo_sync_id()
-                ahora = ahora_utc()
-                cursor.execute("DELETE FROM inscripcion WHERE idCategoria = ?;", (idCategoria,))
-                cursor.execute("DELETE FROM competenciaCategoria WHERE idCategoria = ?;", (idCategoria,))
-                cursor.execute(
-                    "UPDATE categoria SET sync_id = ?, updated_at = ?, deleted_at = ? "
-                    "WHERE idCategoria = ? AND deleted_at IS NULL;",
-                    (sync_id, ahora, ahora, idCategoria),
-                )
-                registrar_outbox(cursor, "categoria", sync_id, "DELETE", creado_en=ahora)
+            cursor = self.conexion.cursor()
+            fila = cursor.execute(
+                "SELECT sync_id FROM categoria WHERE idCategoria = ? AND deleted_at IS NULL;",
+                (idCategoria,),
+            ).fetchone()
+            if fila is None:
+                return False
+            sync_id = str(fila["sync_id"]) if fila["sync_id"] is not None else nuevo_sync_id()
+            ahora = ahora_utc()
+            cursor.execute("DELETE FROM inscripcion WHERE idCategoria = ?;", (idCategoria,))
+            cursor.execute("DELETE FROM competenciaCategoria WHERE idCategoria = ?;", (idCategoria,))
+            cursor.execute(
+                "UPDATE categoria SET sync_id = ?, updated_at = ?, deleted_at = ? "
+                "WHERE idCategoria = ? AND deleted_at IS NULL;",
+                (sync_id, ahora, ahora, idCategoria),
+            )
+            registrar_outbox(cursor, "categoria", sync_id, "DELETE", creado_en=ahora)
         except sqlite3.Error as e:
             raise PersistenciaError("No se pudo eliminar la categoría.") from e
         return cursor.rowcount > 0
@@ -682,7 +668,6 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
         cursor = self.conexion.cursor()
         try:
             cursor.execute("DELETE FROM inscripcion WHERE idInscripcion = ?;", (idInscripcion,))
-            self.conexion.commit()
         except sqlite3.Error as e:
             raise PersistenciaError("No se pudo eliminar la inscripción.") from e
         return cursor.rowcount > 0
@@ -692,7 +677,6 @@ class SqliteCompetenciaRepositorio(CompetenciaRepositorio):
         cursor = self.conexion.cursor()
         try:
             cursor.execute("DELETE FROM jugadorListaBuenaFe WHERE idListaBuenaFe = ?;", (idListaBuenaFe,))
-            self.conexion.commit()
         except sqlite3.Error as e:
             raise PersistenciaError("No se pudo vaciar la lista de buena fe.") from e
         return True

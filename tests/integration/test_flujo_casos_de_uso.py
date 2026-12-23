@@ -45,6 +45,7 @@ from aplicacion.dtos.jugador_dto import CrearJugadorDTO
 from aplicacion.dtos.lista_buena_fe_dto import AgregarJugadorListaDTO, QuitarJugadorListaDTO
 from dominio.exceptions import ErrorDeDominio
 from infraestructura.persistencia.database_manager import SQLiteManager
+from infraestructura.persistencia.unidad_de_trabajo import SqliteUnidadDeTrabajo
 from infraestructura.repositorios.sqlite_club_repositorio import SqliteClubRepositorio
 from infraestructura.repositorios.sqlite_competencia_repositorio import SqliteCompetenciaRepositorio
 from infraestructura.repositorios.sqlite_jugador_repositorio import SqliteJugadorRepositorio
@@ -64,31 +65,32 @@ def _casos_de_uso(conexion: sqlite3.Connection) -> SimpleNamespace:
     club = SqliteClubRepositorio(conexion)
     jugador = SqliteJugadorRepositorio(conexion)
     competencia = SqliteCompetenciaRepositorio(conexion)
+    uow = SqliteUnidadDeTrabajo(conexion)  # una sola, compartida por todos los casos de uso (como en app.py)
     return SimpleNamespace(
-        crear_club=CrearClubUseCase(club),
+        crear_club=CrearClubUseCase(club, unidad_de_trabajo=uow),
         listar_clubes=ListarClubesUsuarioUseCase(club),
         cambiar_club_activo=CambiarClubActivoUseCase(club),
-        registrar_jugador=RegistrarJugadorUseCase(jugador),
-        vincular=VincularJugadorAClubUseCase(jugador, club),
-        desvincular=DesvincularJugadorDeClubUseCase(jugador),
+        registrar_jugador=RegistrarJugadorUseCase(jugador, unidad_de_trabajo=uow),
+        vincular=VincularJugadorAClubUseCase(jugador, club, unidad_de_trabajo=uow),
+        desvincular=DesvincularJugadorDeClubUseCase(jugador, unidad_de_trabajo=uow),
         listar_jugadores=ListarJugadoresClubUseCase(jugador),
-        crear_competencia=CrearCompetenciaUseCase(competencia),
-        crear_categoria=CrearCategoriaUseCase(competencia),
+        crear_competencia=CrearCompetenciaUseCase(competencia, unidad_de_trabajo=uow),
+        crear_categoria=CrearCategoriaUseCase(competencia, unidad_de_trabajo=uow),
         listar_categorias=ListarCategoriasUseCase(competencia),
         listar_competencias=ListarCompetenciasUseCase(competencia),
-        inscribir=InscribirClubEnCompetenciaUseCase(competencia, club),
+        inscribir=InscribirClubEnCompetenciaUseCase(competencia, club, unidad_de_trabajo=uow),
         listar_inscripciones=ListarInscripcionesClubUseCase(competencia),
-        agregar_a_lista=AgregarJugadorAListaBuenaFeUseCase(competencia, jugador),
+        agregar_a_lista=AgregarJugadorAListaBuenaFeUseCase(competencia, jugador, unidad_de_trabajo=uow),
         listar_lista=ListarListaBuenaFeUseCase(competencia, jugador),
-        quitar_de_lista=QuitarJugadorDeListaBuenaFeUseCase(competencia),
+        quitar_de_lista=QuitarJugadorDeListaBuenaFeUseCase(competencia, unidad_de_trabajo=uow),
         listar_partidos=ListarPartidosPorClubUseCase(SqlitePartidoRepositorio(conexion)),
-        habilitar_categoria=HabilitarCategoriaEnCompetenciaUseCase(competencia),
+        habilitar_categoria=HabilitarCategoriaEnCompetenciaUseCase(competencia, unidad_de_trabajo=uow),
         listar_categorias_comp=ListarCategoriasDeCompetenciaUseCase(competencia),
-        quitar_categoria_comp=QuitarCategoriaDeCompetenciaUseCase(competencia),
-        eliminar_competencia=EliminarCompetenciaUseCase(competencia),
-        eliminar_categoria=EliminarCategoriaUseCase(competencia),
-        eliminar_inscripcion=EliminarInscripcionUseCase(competencia),
-        vaciar_lista=VaciarListaBuenaFeUseCase(competencia),
+        quitar_categoria_comp=QuitarCategoriaDeCompetenciaUseCase(competencia, unidad_de_trabajo=uow),
+        eliminar_competencia=EliminarCompetenciaUseCase(competencia, unidad_de_trabajo=uow),
+        eliminar_categoria=EliminarCategoriaUseCase(competencia, unidad_de_trabajo=uow),
+        eliminar_inscripcion=EliminarInscripcionUseCase(competencia, unidad_de_trabajo=uow),
+        vaciar_lista=VaciarListaBuenaFeUseCase(competencia, unidad_de_trabajo=uow),
     )
 
 
