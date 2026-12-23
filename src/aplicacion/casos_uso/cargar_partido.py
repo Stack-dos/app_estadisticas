@@ -1,6 +1,5 @@
 import logging
 from dataclasses import fields, replace
-from datetime import date
 
 from aplicacion.dtos.partido_dto import BoxscoreDTO, CuartoDTO, EstadisticaInputDTO, PartidoDTO, TotalesEquipoDTO
 from aplicacion.servicios.identificador_jugadores import Ambiguo, Existente, IdentificadorJugadores, clave_nombre
@@ -32,7 +31,7 @@ from dominio.repositorios.competencia_repositorio import CompetenciaRepositorio
 from dominio.repositorios.jugador_repositorio import JugadorRepositorio
 from dominio.repositorios.partido_repositorio import PartidoRepositorio
 from dominio.repositorios.persistencia_error import PersistenciaError
-from utils import id_persistido
+from utils import fecha_iso, id_persistido
 
 # Campos numericos de EstadisticaInputDTO que pasan tal cual a JugadorPartido (todo menos la identidad).
 _CAMPOS_IDENTIDAD = {"idJugador", "nombre", "apellido"}
@@ -131,7 +130,10 @@ class CargarPartidoUseCase:
         Returns:
             PartidoDTO: DTO del partido guardado con su `idPartido`.
         """
-        self._validar_fecha(partido_dto.fecha)
+        if fecha_iso(partido_dto.fecha) is None:
+            raise DatoInvalidoError(
+                f"La fecha del partido tiene que tener formato AAAA-MM-DD (recibido: '{partido_dto.fecha}')."
+            )
         id_local, id_visitante = partido_dto.idClubLocal, partido_dto.idClubVisitante
         if id_local == id_visitante:
             raise DatoInvalidoError("El club local y el club visitante no pueden ser el mismo.")
@@ -247,15 +249,6 @@ class CargarPartidoUseCase:
                 f"En un partido entran hasta {MAX_JUGADORES_PARTIDO} jugadores por equipo: "
                 f"{equipo} tiene {len(estadisticas)} con estadísticas."
             )
-
-    @staticmethod
-    def _validar_fecha(fecha: str) -> None:
-        try:
-            date.fromisoformat(fecha.strip())
-        except ValueError as err:
-            raise DatoInvalidoError(
-                f"La fecha del partido tiene que tener formato AAAA-MM-DD (recibido: '{fecha}')."
-            ) from err
 
     @staticmethod
     def _fila(est: EstadisticaInputDTO, id_jugador: int, id_club: int) -> JugadorPartido:

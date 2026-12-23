@@ -26,14 +26,6 @@ class PartidoRepositorio(ABC):
         pass
 
     @abstractmethod
-    def guardar_partido(self, partido: Partido) -> Partido | None:
-        pass
-
-    @abstractmethod
-    def guardar_boxscore(self, boxscore: JugadorPartido) -> JugadorPartido | None:
-        pass
-
-    @abstractmethod
     def save_with_boxscore(
         self,
         partido: Partido,

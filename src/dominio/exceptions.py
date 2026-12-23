@@ -95,12 +95,6 @@ class DatoInvalidoError(ErrorDeDominio, ValueError):
     pass
 
 
-class UsuarioNoEncontradoError(ErrorDeDominio):
-    """Se lanza cuando se intenta usar un usuario inexistente"""
-
-    pass
-
-
 class CredencialesInvalidasError(ErrorDeDominio):
     """Se lanza cuando se intenta acceder con contraseña incorrecta"""
 

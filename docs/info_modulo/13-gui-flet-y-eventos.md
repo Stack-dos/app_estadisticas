@@ -1293,7 +1293,7 @@ build/linux/
 ├── StatsPro          ← el ejecutable (Flutter)
 ├── lib/  data/       ← bibliotecas y recursos de Flutter
 ├── python3.14/       ← el Python embebido
-├── site-packages/    ← flet, pandas... compilados
+├── site-packages/    ← flet, openpyxl... compilados
 └── app/              ← nuestro src/: main.pyc, aplicacion/, dominio/, infraestructura/, config/, assets/
 ```
 

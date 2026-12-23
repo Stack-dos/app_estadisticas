@@ -130,18 +130,6 @@ class SQLiteManager:
             logger.error(f"Error al cargar seed de datos: {e}")
             return
 
-    def get_connection(self) -> sqlite3.Connection | None:
-        """Devuelve la conexión activa o ``None`` si no fue abierta.
-
-        Returns:
-            sqlite3.Connection | None: conexión activa, o ``None`` si
-            :meth:`connect` no fue llamado previamente.
-        """
-        if self.conexion is not None:
-            return self.conexion
-        else:
-            return None
-
     def close_connection(self) -> None:
         """Cierra la conexión con la base de datos y libera el recurso.
 

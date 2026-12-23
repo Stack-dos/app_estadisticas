@@ -45,21 +45,6 @@ def test_buscar_por_id(db_conexion):
     assert juego_encontrado.idPartido == 1
 
 
-def test_guardar_partido(db_conexion, crear_partido):
-    """Funcion que guarda partido en la Base de Datos
-
-    Args:
-        db_conexion (_type_): Conexion a la base de datos
-    """
-    juego_rep = SqlitePartidoRepositorio(db_conexion)
-
-    nuevo_juego = juego_rep.guardar_partido(partido=crear_partido())
-
-    assert nuevo_juego is not None
-    assert nuevo_juego.idPartido is not None
-    assert nuevo_juego.fecha == "2023-01-01"
-
-
 @pytest.mark.parametrize(
     "overrides",
     [
@@ -69,32 +54,14 @@ def test_guardar_partido(db_conexion, crear_partido):
         pytest.param({"idCategoria": 999}, id="categoria-inexistente"),
     ],
 )
-def test_guardar_partido_con_referencia_inexistente_devuelve_none(db_conexion, crear_partido, overrides):
+def test_save_with_boxscore_con_referencia_inexistente_no_guarda(db_conexion, crear_partido, overrides):
     juego_rep = SqlitePartidoRepositorio(db_conexion)
+    partidos_antes = db_conexion.execute("SELECT COUNT(*) FROM partido").fetchone()[0]
 
-    assert juego_rep.guardar_partido(partido=crear_partido(**overrides)) is None
+    with pytest.raises(PersistenciaError):
+        juego_rep.save_with_boxscore(crear_partido(**overrides), [])
 
-
-def test_guardar_boxscore(db_conexion, crear_boxscore):
-    juego_rep = SqlitePartidoRepositorio(db_conexion)
-
-    nuevo_boxscore = juego_rep.guardar_boxscore(boxscore=crear_boxscore())
-
-    assert nuevo_boxscore is not None
-
-
-@pytest.mark.parametrize(
-    "overrides",
-    [
-        pytest.param({"idJugador": 40000, "idPartido": 1}, id="jugador-inexistente"),
-        pytest.param({"idPartido": 300}, id="partido-inexistente"),
-        pytest.param({"idPartido": 1, "idClub": 400}, id="club-inexistente"),
-    ],
-)
-def test_guardar_boxscore_con_referencia_inexistente_devuelve_none(db_conexion, crear_boxscore, overrides):
-    juego_rep = SqlitePartidoRepositorio(db_conexion)
-
-    assert juego_rep.guardar_boxscore(boxscore=crear_boxscore(**overrides)) is None
+    assert db_conexion.execute("SELECT COUNT(*) FROM partido").fetchone()[0] == partidos_antes
 
 
 def test_save_with_boxscore_rollback_no_deja_partido_huerfano(db_conexion, crear_partido, crear_boxscore):
