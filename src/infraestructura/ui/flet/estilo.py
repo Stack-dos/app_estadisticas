@@ -32,6 +32,7 @@ ESPACIO_GRANDE = 24
 # Tamaños de letra
 TAMANIO_TITULO = 24
 TAMANIO_MARCA = 32
+TAMANIO_MENU = 14  # etiquetas del menu lateral: las 12 px de Material no se leen a la distancia de una notebook (F17)
 
 # Esquinas suaves: botones, campos y tarjetas
 RADIO = 8
