@@ -227,3 +227,30 @@ def test_migrar_conserva_solo_las_ultimas_cinco_copias(tmp_path: Path, backups_e
     assert len(copias) == 5
     assert viejas[0] not in copias
     assert copias[:4] == viejas[1:]
+
+
+def test_si_falla_una_migracion_el_error_trae_la_copia(tmp_path: Path, backups_en_carpeta_temporal) -> None:
+    """F11: la 0002 se aplica, la 0003 falla; la base quedo a medias y el error dice donde esta la copia."""
+    db_path, carpeta = _base_v1_0_0_con_datos_y_una_pendiente(tmp_path)
+    (carpeta / "0003_rota.sql").write_text("ALTER TABLE tabla_que_no_existe ADD COLUMN x;", encoding="utf-8")
+
+    with pytest.raises(MigracionError) as error:
+        aplicar_migraciones(db_path, carpeta)
+
+    [copia] = _copias(backups_en_carpeta_temporal)
+    assert error.value.copia == copia
+    conexion = sqlite3.connect(db_path)
+    try:
+        columnas_club = {str(fila[1]) for fila in conexion.execute("PRAGMA table_info(club)")}
+    finally:
+        conexion.close()
+    assert "nota_migracion" in columnas_club  # la 0002 si quedo: por eso no se puede prometer "no se modifico nada"
+
+
+def test_si_falla_antes_de_copiar_el_error_no_trae_copia(tmp_path: Path) -> None:
+    db_path = _base_migrada_por_una_version_mas_nueva(tmp_path)
+
+    with pytest.raises(MigracionError) as error:
+        aplicar_migraciones(db_path, ruta.MIGRATIONS_DIR)
+
+    assert error.value.copia is None
