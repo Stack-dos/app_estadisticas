@@ -1,7 +1,9 @@
 """Tests unitarios de `tabla_datos` y de las funciones puras de conversion DTO -> fila (US-107)."""
 
+from unittest.mock import MagicMock
+
 import flet as ft
-from ayudantes_flet import controles, por_clave
+from ayudantes_flet import boton, controles, por_clave
 
 from aplicacion.dtos.categoria_dto import CategoriaDTO
 from aplicacion.dtos.competencia_dto import CompetenciaDTO, InscripcionDTO
@@ -18,6 +20,17 @@ def test_tabla_vacia_muestra_el_mensaje_sin_datos():
 
     assert tabla.key == "t"
     assert [c.value for c in controles(tabla) if isinstance(c, ft.Text)] == ["Nada por aca"]
+
+
+def test_tabla_vacia_ofrece_la_accion_que_la_llena():
+    al_tocar = MagicMock()
+
+    vacia = crear_tabla_datos(("A",), [], mensaje_vacio="Nada", accion_vacio=("Cargar", al_tocar))
+    con_filas = crear_tabla_datos(("A",), [("1",)], accion_vacio=("Cargar", al_tocar))
+
+    boton(vacia, "Cargar").on_click()
+    al_tocar.assert_called_once_with()
+    assert not any(isinstance(c, ft.FilledTonalButton) for c in controles(con_filas))
 
 
 def test_tabla_con_filas_alterna_color_en_filas_impares_y_envuelve_textos():

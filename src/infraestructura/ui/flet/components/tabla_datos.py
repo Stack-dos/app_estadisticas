@@ -6,13 +6,16 @@ la maqueta), que en modo oscuro separa bien los titulos de los datos.
 La usan las pantallas de gestion (US-107, US-112) y los reportes/tablas de estadisticas (Hito 2 y 3).
 """
 
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Coroutine, Sequence
+from typing import Any
 
 import flet as ft
 
 from infraestructura.ui.flet.estilo import ESPACIO, ESPACIO_CHICO, ESPACIO_GRANDE, RADIO
 
 Celda = str | ft.Control
+# Texto del boton y lo que hace al tocarlo (Flet tambien acepta una funcion async)
+Accion = tuple[str, Callable[[], None] | Callable[[], Coroutine[Any, Any, None]]]
 
 
 def crear_tabla_datos(
@@ -21,6 +24,7 @@ def crear_tabla_datos(
     *,
     numericas: Collection[str] = (),
     mensaje_vacio: str = "Sin datos para mostrar.",
+    accion_vacio: Accion | None = None,
     clave: str | None = None,
 ) -> ft.Control:
     """
@@ -33,15 +37,20 @@ def crear_tabla_datos(
         numericas (Collection[str]): Nombres de las columnas con numeros: se alinean a la derecha, asi las
             unidades quedan una debajo de la otra (F16).
         mensaje_vacio (str): Texto a mostrar cuando `filas` esta vacia.
+        accion_vacio (Accion | None): Boton debajo del `mensaje_vacio`, con el paso que llena la tabla (F16).
         clave (str | None): `key` opcional del control devuelto para localizarlo en tests.
 
     Returns:
         ft.Control: Una `ft.Row` con la `ft.DataTable` a todo el ancho cuando hay filas (la `clave` va en la
-            tabla), o un `ft.Container` con el `mensaje_vacio`.
+            tabla), o un `ft.Container` con el `mensaje_vacio` y su boton.
     """
     if not filas:
+        contenido: list[ft.Control] = [ft.Text(mensaje_vacio, color=ft.Colors.ON_SURFACE_VARIANT)]
+        if accion_vacio is not None:
+            texto, al_tocar = accion_vacio
+            contenido.append(ft.FilledTonalButton(texto, on_click=al_tocar))
         return ft.Container(
-            content=ft.Text(mensaje_vacio, color=ft.Colors.ON_SURFACE_VARIANT),
+            content=ft.Column(contenido, spacing=ESPACIO),
             padding=ESPACIO_CHICO,
             key=clave,
         )
