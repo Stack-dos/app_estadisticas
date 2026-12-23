@@ -1,5 +1,7 @@
 """Tests de la pantalla principal (US-105, AC3; club activo de la US-106; tablero de la US-113) sin ventana."""
 
+import ast
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import flet as ft
@@ -13,6 +15,7 @@ from aplicacion.dtos.club_dto import ClubDTO
 from aplicacion.dtos.partido_dto import LiderClubDTO, PartidoResumenDTO
 from aplicacion.servicios.sesion_almacen import SesionAlmacen
 from aplicacion.servicios.session_manager import SessionManager
+from infraestructura.ui.flet.estilo import COLOR_ACENTO, COLOR_SOBRE_ACENTO, LOGO
 from infraestructura.ui.flet.screens.inicio_screen import (
     SIN_LIDERES,
     SIN_PARTIDOS,
@@ -126,3 +129,24 @@ def test_sin_sesion_no_se_puede_construir(page, listar_partidos, listar_lideres)
     # La ruta protegida nunca deberia llegar aca sin sesion: si llega, es un bug y falla fuerte.
     with pytest.raises(RuntimeError):
         crear_inicio_view(page, SessionManager(MagicMock(spec=SesionAlmacen)), listar_partidos, listar_lideres)
+
+
+def test_el_acento_es_el_naranja_del_logo_y_se_usa_solo_en_cargar_partido():
+    src = Path(__file__).parents[2] / "src"
+    assert COLOR_ACENTO in (src / "assets" / LOGO).read_text(encoding="utf-8")
+
+    usos = [
+        archivo.name
+        for archivo in (src / "infraestructura" / "ui").rglob("*.py")
+        for nodo in ast.walk(ast.parse(archivo.read_text(encoding="utf-8")))
+        if isinstance(nodo, ast.keyword) and getattr(nodo.value, "id", None) == "COLOR_ACENTO"
+    ]
+    assert usos == ["inicio_screen.py"]
+
+
+def test_cargar_partido_lleva_el_color_de_acento(armar, sesion):
+    sesion.set_active_club(ClubDTO(idClub=7, nombre="Atenas"))
+
+    cargar = boton(armar(), "Cargar partido")
+
+    assert (cargar.bgcolor, cargar.color) == (COLOR_ACENTO, COLOR_SOBRE_ACENTO)

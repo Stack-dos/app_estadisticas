@@ -24,6 +24,11 @@ LOGO_BLANCO = "logo/statspro-isotipo-blanco.svg"
 NOMBRE_APP = "StatsPro"
 LEMA_APP = "Estadísticas de básquet para entrenadores"
 
+# Acento (F17): el naranja del logo. Va solo en "Cargar partido" de Inicio, para que se destaque; no es para estados.
+# El texto va oscuro: el blanco sobre este naranja no llega al contraste AA.
+COLOR_ACENTO = "#F26A2E"
+COLOR_SOBRE_ACENTO = "#2B1000"
+
 # Espaciados (densidad comoda): entre controles de un grupo, entre grupos y margen de la pagina.
 ESPACIO_CHICO = 8
 ESPACIO = 16
