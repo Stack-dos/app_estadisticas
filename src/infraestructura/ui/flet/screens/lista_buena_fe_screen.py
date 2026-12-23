@@ -53,8 +53,10 @@ TEXTO_BOTON_DESCARTAR_IMPORTACION = "Descartar"
 OPCION_OTRO_JUGADOR = "__otro__"
 OPCION_CLUB_ARCHIVO = "__archivo__"
 COLUMNAS_LISTA = ("Jugador", "Año nac.", "Acción")
-SIN_INSCRIPCIONES = "El club activo todavía no tiene inscripciones. Inscribilo primero en Inscripciones."
-LISTA_VACIA = "Esta lista de buena fe todavía no tiene jugadores habilitados."
+SIN_INSCRIPCIONES = "Tu club todavía no está inscripto en ningún torneo, y cada inscripción tiene su lista."
+LISTA_VACIA = (
+    "Esta lista todavía no tiene jugadores. Marcalos en el panel de la derecha o importá el archivo de la liga."
+)
 PLANTEL_COMPLETO = "Todo el plantel del club ya está en esta lista."
 PLANTEL_VACIO = "El club no tiene jugadores. Cargalos en Jugadores."
 
@@ -242,7 +244,15 @@ def crear_lista_buena_fe_view(
     def refrescar_lista() -> None:
         """Recarga la tabla de jugadores y las acciones para la inscripcion seleccionada."""
         if not dd_inscripcion.value:
-            contenedor_tabla.controls = [ft.Text(SIN_INSCRIPCIONES, color=ft.Colors.ON_SURFACE_VARIANT)]
+            contenedor_tabla.controls = [
+                crear_tabla_datos(
+                    COLUMNAS_LISTA,
+                    [],
+                    mensaje_vacio=SIN_INSCRIPCIONES,
+                    accion_vacio=("Ir a inscripciones", lambda: page.navigate("/inscripciones")),
+                    clave=TABLA_LISTA_BUENA_FE,
+                )
+            ]
             acciones_lista.controls = []
             _refrescar_casillas(set())
             return
@@ -254,6 +264,7 @@ def crear_lista_buena_fe_view(
                 COLUMNAS_LISTA,
                 filas,
                 mensaje_vacio=LISTA_VACIA,
+                accion_vacio=(TEXTO_BOTON_IMPORTAR, elegir_archivo),
                 clave=TABLA_LISTA_BUENA_FE,
             )
         ]
