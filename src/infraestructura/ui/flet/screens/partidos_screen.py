@@ -21,6 +21,7 @@ from infraestructura.ui.flet.errores import crear_etiqueta_error
 from infraestructura.ui.flet.estilo import ESPACIO
 from infraestructura.ui.flet.screens.detalle_partido_screen import ruta_detalle_partido
 
+NINGUN_PARTIDO_CARGADO = "Todavía no cargaste partidos de este club."
 TABLA_PARTIDOS = "tabla_partidos"
 COLUMNAS_PARTIDOS = ("Fecha", "Competencia", "Cat.", "Local", "Resultado", "Visitante", "", "")
 SIN_PARTIDOS = "No hay partidos para mostrar con los filtros elegidos."
@@ -141,6 +142,9 @@ def crear_partidos_view(
     def _boton_ver(partido: PartidoResumenDTO) -> ft.TextButton:
         return ft.TextButton("Ver", on_click=lambda: page.navigate(ruta_detalle_partido(partido.idPartido)))
 
+    def ir_a_cargar() -> None:
+        page.navigate("/partidos/cargar")
+
     def _redibujar_tabla() -> None:
         comp_sel = competencias_por_id.get(int(dd_competencia.value)) if dd_competencia.value else None
         cat_sel = categorias_por_id.get(int(dd_categoria.value)) if dd_categoria.value else None
@@ -168,7 +172,9 @@ def crear_partidos_view(
                 COLUMNAS_PARTIDOS,
                 filas,
                 numericas=("Resultado",),
-                mensaje_vacio=SIN_PARTIDOS,
+                # Con partidos cargados, si no se ve ninguno es por los filtros: ahi no hace falta cargar otro
+                mensaje_vacio=SIN_PARTIDOS if partidos_cache else NINGUN_PARTIDO_CARGADO,
+                accion_vacio=None if partidos_cache else ("Cargar partido", ir_a_cargar),
                 clave=TABLA_PARTIDOS,
             )
         ]
@@ -216,7 +222,7 @@ def crear_partidos_view(
                 [
                     dd_competencia,
                     dd_categoria,
-                    ft.FilledButton("Cargar partido", on_click=lambda: page.navigate("/partidos/cargar")),
+                    ft.FilledButton("Cargar partido", on_click=ir_a_cargar),
                 ],
                 spacing=ESPACIO,
                 wrap=True,

@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 
 import flet as ft
 import pytest
-from ayudantes_flet import boton, desplegable, por_clave, textos
+from ayudantes_flet import boton, controles, desplegable, por_clave, textos
 
 from aplicacion.casos_uso.eliminar_partido import EliminarPartidoUseCase
 from aplicacion.casos_uso.listar_categorias import ListarCategoriasUseCase
@@ -42,6 +42,7 @@ from infraestructura.ui.flet.screens.detalle_partido_screen import (
 )
 from infraestructura.ui.flet.screens.partidos_screen import (
     AVISO_CATEGORIA_PENDIENTE,
+    NINGUN_PARTIDO_CARGADO,
     SIN_PARTIDOS,
     TABLA_PARTIDOS,
     crear_partidos_view,
@@ -261,7 +262,7 @@ def test_exige_club_activo(page, mocks):
         )
 
 
-def test_lista_partidos_y_filtra_solo_competencias_con_inscripcion(armar, mocks):
+def test_lista_partidos_y_filtra_solo_competencias_con_inscripcion(armar, mocks, page):
     vista = armar()
 
     mocks["listar_partidos"].ejecutar.assert_called_once_with(7)
@@ -288,7 +289,23 @@ def test_lista_partidos_y_filtra_solo_competencias_con_inscripcion(armar, mocks)
     # Si no hay partidos, muestra estado vacio
     mocks["listar_partidos"].ejecutar.return_value = []
     vista_vacia = armar()
-    assert SIN_PARTIDOS in textos(por_clave(vista_vacia, TABLA_PARTIDOS))
+    tabla_vacia = por_clave(vista_vacia, TABLA_PARTIDOS)
+    assert NINGUN_PARTIDO_CARGADO in textos(tabla_vacia)
+    boton(tabla_vacia, "Cargar partido").on_click()
+    page.navigate.assert_called_once_with("/partidos/cargar")
+
+
+def test_si_los_filtros_no_dejan_ninguno_no_ofrece_cargar_un_partido(armar, mocks):
+    mocks["listar_partidos"].ejecutar.return_value = [PARTIDO_1]
+    vista = armar()
+
+    dd_cat = desplegable(vista, "Filtrar por categoría")
+    dd_cat.value = str(U17.idCategoria)
+    dd_cat.on_select()
+
+    tabla = por_clave(vista, TABLA_PARTIDOS)
+    assert textos(tabla) == [SIN_PARTIDOS]
+    assert not any(isinstance(c, ft.FilledTonalButton) for c in controles(tabla))
 
 
 def test_muestra_aviso_si_se_filtra_por_categoria_y_los_partidos_no_tienen_categoria(armar, mocks):
