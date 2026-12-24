@@ -179,6 +179,12 @@ class JugadorAmbiguoError(ErrorDeDominio):
     pass
 
 
+class PartidoYaCargadoError(ErrorDeDominio):
+    """Se lanza al importar un partido que ya esta en la base: misma competencia, categoria, fecha y clubes (US-216)."""
+
+    pass
+
+
 class FormatoArchivoInvalidoError(ErrorDeDominio):
     """Se lanza cuando un archivo a importar no tiene el formato esperado o su extension no se soporta (US-206).
 

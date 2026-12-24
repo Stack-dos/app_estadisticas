@@ -4,24 +4,14 @@
 exportada (p. ej. le falta un jugador) y la US-216 no la importa.
 """
 
-from dataclasses import dataclass, fields
+from dataclasses import fields
 
-from aplicacion.dtos.ingest_dto import EquipoPlanillaDTO, FilaPlanillaDTO, PlanillaPartidoDTO
+# Diferencia vive con los DTOs porque la vista previa de la US-216 la devuelve; se reexporta aca.
+from aplicacion.dtos.ingest_dto import Diferencia, EquipoPlanillaDTO, FilaPlanillaDTO, PlanillaPartidoDTO
+
+__all__ = ["COLUMNAS", "Diferencia", "validar_totales"]
 
 COLUMNAS = tuple(campo.name for campo in fields(FilaPlanillaDTO) if campo.name != "nombre")
-
-
-@dataclass(frozen=True)
-class Diferencia:
-    """Una columna de un equipo donde la suma de los jugadores no da lo que dice `TOTALES`.
-
-    `columna` es el nombre del campo en `FilaPlanillaDTO`, p. ej. `puntos` o `t2c`.
-    """
-
-    equipo: str
-    columna: str
-    suma: float
-    total: float
 
 
 def validar_totales(planilla: PlanillaPartidoDTO) -> list[Diferencia]:
