@@ -2019,9 +2019,12 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   club y de los demás) para no transcribir a mano y tener una base con partidos de toda la
   competencia.
 - **Entrega:** `ImportarPlanillaPartidoUseCase` con `preview()` y `confirmar()`, e
-  `IngestReportDTO` (`creados`, `existentes`, `ambiguos`, `rechazados` con causa, y totales). Los
-  usan la US-217 y la US-207. Para guardar reusa `CargarPartidoUseCase` (US-108) y, para los
-  jugadores, `IdentificadorJugadores` (US-211). Los dos equipos traen boxscore completo, así que se
+  `IngestReportDTO` (jugadores procesados, creados, existentes y ambiguos resueltos, y lo hecho en
+  cada club). Una planilla se importa entera o no se importa: un rechazo es una excepción con la
+  causa (`PartidoYaCargadoError`, `DatoInvalidoError`), y los rechazados de una tanda los junta la
+  US-207. Los usan la US-217 y la US-207. Para guardar reusa `CargarPartidoUseCase` (US-108) y, para
+  los clubes y los jugadores, `ImportarListaBuenaFeUseCase` (US-212, que usa `IdentificadorJugadores`
+  de la US-211). Los dos equipos traen boxscore completo, así que se
   guardan como boxscore (ADR-010).
 - **Reglas de Negocio:**
   - El primer club del título (`A vs B`) se toma como local. Es un **supuesto a confirmar** con más
@@ -2066,7 +2069,7 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   inexistente, totales que no coinciden, local invertido); _integración_: importar el fixture a
   SQLite en memoria, `preview` no cambia nada, reimportar se rechaza.
 - **Archivos:** `src/aplicacion/casos_uso/importar_planilla_partido.py`,
-  `src/aplicacion/dtos/ingest_dto.py` (+ `IngestReportDTO`), `tests/unit/test_importar_planilla_partido.py`,
+  `src/aplicacion/dtos/ingest_dto.py` (+ `IngestReportDTO`), `tests/unit/test_uc_importar_planilla_partido.py`,
   `tests/integration/test_importar_planilla_partido.py`.
 
 #### US-217 — Pantalla de Importación de una Planilla
