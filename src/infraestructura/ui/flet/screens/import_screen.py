@@ -444,6 +444,7 @@ def crear_import_view(
             aviso_totales_recalculados(planilla, validar_totales(planilla)),
             aceptar,
             texto_confirmar=TEXTO_CONFIRMAR_RECALCULAR,
+            peligroso=True,  # cambia lo que dice el archivo, y a veces el resultado (F15)
         )
 
     def cargar_tanda(rutas: list[Path]) -> None:
