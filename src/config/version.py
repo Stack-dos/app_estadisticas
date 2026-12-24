@@ -5,4 +5,4 @@ asi que la version vive aca. El job `version` de `release.yml` frena el release 
 Al sacar una version se sube aca y en `[project].version` de `pyproject.toml` (RUNBOOK, "Sacar una version").
 """
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"

@@ -6,6 +6,78 @@ La numeración es propia del proyecto: el primer número sube al cerrar cada eta
 grupo de funciones nuevas y el tercero con cada corrección. **Ninguna versión borra ni rompe los datos que ya
 cargaste**: actualizar es instalar la nueva encima de la anterior.
 
+## [1.1.0] - 2026-12-24
+
+Esta versión hace que dejes de tipear lo que la federación ya tiene. Los listados de jugadores y las planillas de partido
+que bajás de Gesdeportiva, en Excel o en PDF, se importan directamente: la app los lee, te muestra qué va a cargar y te
+deja revisar antes de guardar. Una fecha entera del torneo se carga en unos minutos, en vez de una tarde copiando
+boxscores. Tus datos de la 1.0.0 siguen intactos: la app actualiza la base sola al abrir y antes guarda una copia.
+
+### Importar la lista de buena fe
+
+En la lista de buena fe de una inscripción hay un botón **"Importar desde archivo"**. Elegís el listado de jugadores de
+la CAB y la app te muestra quiénes son nuevos, quiénes ya estaban en el club y quiénes podrían ser más de una persona.
+Para esos últimos elegís vos de un desplegable, y hasta que no los resolvés no se confirma nada. Importar dos veces el
+mismo listado no duplica a nadie, y si el archivo trae un nombre repetido, la app te lo muestra.
+
+### Importar planillas de partido
+
+En el menú aparece **"Importar planilla"**. Elegís uno o varios archivos, por ejemplo todas las planillas de una fecha,
+y completás una sola vez la fecha, la competencia y la categoría. Cada planilla se revisa por separado: ves el boxscore
+de los dos equipos, el resultado y los jugadores que hay que identificar. Las que están listas las podés tildar e
+importar juntas.
+
+La app te cuida de los errores comunes:
+
+- Si la suma de los jugadores no coincide con la fila de **TOTALES** del archivo, te avisa. Podés descartarla o
+  importarla con los totales recalculados, sabiendo lo que hacés.
+- Si dos archivos de la tanda son el mismo partido, o si el partido ya estaba cargado, no se carga dos veces.
+- Lee las planillas de la CABB de 2024 y las de 2026, y los PDF de varias páginas.
+- Al terminar ves un resumen con lo que se importó, lo que ya estaba y lo que se descartó.
+
+### Ver los partidos de todos los clubes
+
+Como al importar entran partidos entre otros clubes, en **"Partidos"** ahora elegís de qué club los querés ver, o
+"Todos los clubes". El detalle de cualquiera de ellos se abre igual que los tuyos, y se puede editar o borrar para
+corregir lo que se importó.
+
+### Más cómoda de usar
+
+- El club activo se cambia desde la barra de arriba, sin volver a Inicio.
+- "Victoria" se ve en verde y "Derrota" en rojo. Los botones que borran datos están en rojo y piden confirmación.
+- Los números de las tablas van alineados a la derecha. Una tabla vacía te dice qué hacer: cargar un partido, sumar
+  jugadores o inscribirte.
+- La carga de partido ya no corta textos, y la guía ya no pide un DNI que la app no usa.
+
+### Tus datos, más protegidos
+
+- **Copia antes de actualizar:** antes de cambiar la base para una versión nueva, la app guarda una copia en
+  `~/.statspro/backups` (quedan las últimas cinco). Si abrís una base de una versión más nueva con una más vieja, la
+  app no la toca y te avisa.
+- Un partido se guarda entero o no se guarda. Si algo falla a mitad de camino, no quedan jugadores ni partidos a medias.
+- No se puede cargar dos veces el mismo partido ni la misma inscripción, y un jugador puede tener hasta 50 minutos en
+  un partido, para contemplar las prórrogas.
+- Si el rival tiene dos jugadores con el mismo nombre, la app ya no le asigna las estadísticas a uno cualquiera: frena
+  la carga y te dice cuál es el problema. Los nombres se comparan igual en todos lados, sin que importen las mayúsculas, las tildes ni los espacios de más.
+- El archivo de registro ya no guarda nombres de jugadores, que en las formativas son menores de edad.
+- Si la app no puede arrancar o una pantalla falla al abrir, ves un mensaje claro en lugar de que se cierre, y el
+  motivo queda en el registro.
+- El instalador pesa menos: se sacó una librería que viajaba adentro sin usarse.
+
+### Lo que todavía no hace
+
+- Las estadísticas avanzadas (eficiencia, posesiones, líderes, comparativas) llegan en las próximas versiones.
+- A mano solo se cargan partidos de tus clubes. Los partidos entre otros clubes entran importando la planilla.
+- La sesión recordada no vence: cualquiera que use tu usuario de la computadora entra sin contraseña.
+- No se puede renombrar ni borrar un club propio.
+- El instalador de Windows no está firmado: la primera vez Windows muestra "Windows protegió su PC". Se abre con
+  _Más información → Ejecutar de todas formas_.
+
+### Quiénes la hicieron
+
+- Nicolas Piñera ([nicopinera](https://github.com/nicopinera))
+- Marcos Battigane ([marcosbattigane](https://github.com/marcosbattigane))
+
 ## [1.0.0] - 2026-11-28
 
 La primera versión de StatsPro. Es una aplicación de escritorio para que un entrenador de básquet registre los
