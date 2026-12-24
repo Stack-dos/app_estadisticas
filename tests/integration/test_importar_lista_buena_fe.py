@@ -276,6 +276,7 @@ def test_ambiguo_resuelto_eligiendo_candidato_y_eligiendo_otro_jugador(env: Simp
         fecha_presentacion="2026-03-01",
     )
     assert res_cand.jugadores_creados == ()
+    assert res_cand.ids_por_indice == (j2.id,)
     assert [j.id for j in res_cand.jugadores_revinculados] == [j2.id]
     assert [j.id for j in res_cand.jugadores_agregados_a_lista] == [j2.id]
     assert env.repo_jug.club_activo(j2.id) is not None
@@ -293,6 +294,7 @@ def test_ambiguo_resuelto_eligiendo_candidato_y_eligiendo_otro_jugador(env: Simp
     assert len(res_nuevo.jugadores_creados) == 1
     nuevo_id = res_nuevo.jugadores_creados[0].id
     assert nuevo_id not in {j1.id, j2.id}
+    assert res_nuevo.ids_por_indice == (nuevo_id,)
     assert [j.id for j in res_nuevo.jugadores_agregados_a_lista] == [nuevo_id]
 
 
@@ -343,6 +345,7 @@ def test_existente_sin_vinculo_vigente_se_revincula_al_confirmar(env: SimpleName
     assert res.jugadores_creados == ()
     assert [j.id for j in res.jugadores_revinculados] == [jug.id]
     assert [j.id for j in res.jugadores_agregados_a_lista] == [jug.id]
+    assert res.ids_por_indice == (jug.id,)
     club_activo = env.repo_jug.club_activo(jug.id)
     assert club_activo is not None and club_activo.idClub == club.idClub
 
@@ -395,6 +398,9 @@ def test_nombres_repetidos_en_mismo_archivo_no_duplican_ni_fallan(env: SimpleNam
     res = env.uc.confirmar(listado, env.id_comp, env.id_cat, fecha_presentacion="2026-04-01")
     assert len(res.jugadores_creados) == 2
     assert len(res.jugadores_agregados_a_lista) == 2
+    # US-216: el repetido apunta al mismo jugador que su primera aparicion
+    perez, gomez = (j.id for j in res.jugadores_creados)
+    assert res.ids_por_indice == (perez, perez, gomez)
 
 
 def test_repetido_marcado_como_otro_jugador_se_da_de_alta(env: SimpleNamespace) -> None:
@@ -404,6 +410,7 @@ def test_repetido_marcado_como_otro_jugador_se_da_de_alta(env: SimpleNamespace) 
     res = env.uc.confirmar(listado, env.id_comp, env.id_cat, fecha_presentacion="2026-04-01", repetidos_son_otros=[2])
 
     assert [j.nombre_completo for j in res.jugadores_creados] == ["TOMAS INVENTADO", "LUCAS GOMEZ", "TOMAS INVENTADO"]
+    assert res.ids_por_indice == tuple(j.id for j in res.jugadores_creados)
     assert len({j.id for j in res.jugadores_agregados_a_lista}) == 3
 
 

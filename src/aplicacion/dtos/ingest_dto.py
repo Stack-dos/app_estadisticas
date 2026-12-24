@@ -166,7 +166,10 @@ class PreviewImportacionListaDTO:
 
 @dataclass(frozen=True)
 class ResultadoImportacionListaDTO:
-    """Resumen de lo que persistio `ImportarListaBuenaFeUseCase.confirmar()` (US-212)."""
+    """Resumen de lo que persistio `ImportarListaBuenaFeUseCase.confirmar()` (US-212).
+
+    `ids_por_indice` tiene el `idJugador` de cada nombre del listado, en el orden del archivo (US-216).
+    """
 
     id_club: int
     nombre_club: str
@@ -180,3 +183,61 @@ class ResultadoImportacionListaDTO:
     jugadores_agregados_a_lista: tuple[JugadorDTO, ...]
     jugadores_ya_en_lista: tuple[JugadorDTO, ...]
     ausentes_en_archivo: tuple[JugadorDTO, ...]
+    ids_por_indice: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True)
+class Diferencia:
+    """Una columna de un equipo donde la suma de los jugadores no da lo que dice `TOTALES` (US-215).
+
+    `columna` es el nombre del campo en `FilaPlanillaDTO`, p. ej. `puntos` o `t2c`.
+    """
+
+    equipo: str
+    columna: str
+    suma: float
+    total: float
+
+
+@dataclass(frozen=True)
+class PreviewImportacionPartidoDTO:
+    """Resultado de `ImportarPlanillaPartidoUseCase.preview()`, sin efectos en la base (US-216 AC1).
+
+    `local` y `visitante` son las vistas previas de las listas de buena fe de cada club (que se crearia y que
+    jugadores son nuevos, existentes o ambiguos), ya con la inversion aplicada si se pidio. `ya_cargado` solo
+    puede ser verdadero si se paso la fecha y los dos clubes existen.
+    """
+
+    local: PreviewImportacionListaDTO
+    visitante: PreviewImportacionListaDTO
+    diferencias: tuple[Diferencia, ...]
+    ya_cargado: bool
+
+
+@dataclass(frozen=True)
+class IngestReportDTO:
+    """Resumen de lo que guardo `ImportarPlanillaPartidoUseCase.confirmar()` (US-216 AC5).
+
+    Una planilla se importa entera o no se importa: si se rechaza, `confirmar()` lanza el error con la causa y no
+    hay reporte. Los rechazados de una tanda los junta la pantalla de la US-207.
+    """
+
+    id_partido: int
+    local: ResultadoImportacionListaDTO
+    visitante: ResultadoImportacionListaDTO
+    ambiguos_resueltos: int
+
+    @property
+    def jugadores_procesados(self) -> int:
+        """Filas de jugadores de los dos equipos."""
+        return len(self.local.ids_por_indice) + len(self.visitante.ids_por_indice)
+
+    @property
+    def jugadores_creados(self) -> int:
+        """Jugadores dados de alta en los dos clubes."""
+        return len(self.local.jugadores_creados) + len(self.visitante.jugadores_creados)
+
+    @property
+    def jugadores_existentes(self) -> int:
+        """Filas que se reconocieron como jugadores que el club ya tenia."""
+        return self.jugadores_procesados - self.jugadores_creados
