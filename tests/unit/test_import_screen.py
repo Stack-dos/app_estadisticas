@@ -1,13 +1,15 @@
-"""Tests de la pantalla "Importar planilla" (US-217) sin ventana: con mocks y un flujo completo sobre SQLite."""
+"""Tests de la pantalla "Importar planilla" (US-217 y la tanda de la US-207) sin ventana: con mocks y sobre SQLite."""
 
 import asyncio
+from dataclasses import replace
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, call
 
 import flet as ft
 import pytest
 from ayudantes_flet import boton, campo, casilla, controles, desplegable, por_clave, textos
 
+import infraestructura.ui.flet.screens.import_screen as pantalla
 from aplicacion.casos_uso.cargar_partido import CargarPartidoUseCase
 from aplicacion.casos_uso.crear_categoria import CrearCategoriaUseCase
 from aplicacion.casos_uso.crear_competencia import CrearCompetenciaUseCase
@@ -19,11 +21,15 @@ from aplicacion.dtos.auth_dto import UsuarioDTO
 from aplicacion.dtos.categoria_dto import CategoriaDTO, CrearCategoriaDTO
 from aplicacion.dtos.competencia_dto import CompetenciaDTO, CrearCompetenciaDTO
 from aplicacion.dtos.ingest_dto import (
+    CandidatoAmbiguoDTO,
+    Diferencia,
     IngestReportDTO,
+    JugadorAmbiguoImportacionDTO,
     PreviewImportacionListaDTO,
     PreviewImportacionPartidoDTO,
     ResultadoImportacionListaDTO,
 )
+from aplicacion.dtos.jugador_dto import JugadorDTO
 from aplicacion.dtos.partido_dto import CuartoDTO
 from aplicacion.servicios.sesion_almacen import SesionAlmacen
 from aplicacion.servicios.session_manager import SessionManager
@@ -40,8 +46,17 @@ from infraestructura.ui.flet.components.vista_previa_planilla import (
     TEXTO_BOTON_DESCARTAR_PLANILLA,
 )
 from infraestructura.ui.flet.screens.import_screen import (
+    ESTADO_AMBIGUOS,
+    ESTADO_DESCARTADO,
+    ESTADO_IMPORTADO,
+    ESTADO_LISTO,
+    ESTADO_RECHAZADO,
+    ESTADO_REPETIDO,
+    ESTADO_YA_CARGADO,
     PANEL_REVISION,
+    TABLA_TANDA,
     TEXTO_BOTON_ELEGIR,
+    TEXTO_BOTON_REVISAR,
     TEXTO_INVERTIR,
     crear_import_view,
     extensiones_planilla,
@@ -121,10 +136,10 @@ def test_el_selector_filtra_por_las_extensiones_de_leer_planilla_y_va_en_los_ser
 
     assert extensiones_planilla() == [ext.lstrip(".") for ext in LECTORES_PLANILLA]
     mocks["selector"].pick_files.assert_awaited_once_with(
-        dialog_title="Importar planilla de partido",
+        dialog_title="Importar planillas de partido",
         file_type=ft.FilePickerFileType.CUSTOM,
         allowed_extensions=extensiones_planilla(),
-        allow_multiple=False,
+        allow_multiple=True,
     )
     assert mocks["selector"] in vista.services
 
@@ -154,7 +169,11 @@ def test_al_elegir_el_archivo_sugiere_el_destino_y_muestra_la_vista_previa_sin_f
     assert revisando(vista)
     assert desplegable(vista, "Competencia").value == "10"
     assert desplegable(vista, "Categoría").value == "2"
-    mocks["importar"].preview.assert_called_once_with(PLANILLA, 10, 2, fecha=None, invertir=False)
+    # La primera vista previa clasifica el archivo en la tanda (US-207); la segunda es la de la revision
+    assert mocks["importar"].preview.call_args_list == [
+        call(PLANILLA, 10, 2),
+        call(PLANILLA, 10, 2, fecha=None, invertir=False),
+    ]
     assert any("todavía no se guardó nada" in t for t in textos(vista))
 
 
@@ -171,7 +190,7 @@ def test_cargar_la_fecha_o_invertir_vuelve_a_pedir_la_vista_previa(armar, mocks)
     invertir.value = True
     invertir.on_change()
 
-    llamadas = [(c.kwargs["fecha"], c.kwargs["invertir"]) for c in mocks["importar"].preview.call_args_list]
+    llamadas = [(c.kwargs["fecha"], c.kwargs["invertir"]) for c in mocks["importar"].preview.call_args_list[1:]]
     assert llamadas == [(None, False), (None, False), ("2026-05-10", False), ("2026-05-10", True)]
 
 
@@ -215,14 +234,8 @@ def test_confirmar_envia_lo_elegido_con_los_cuartos_y_muestra_el_resumen(armar, 
     )
 
 
-@pytest.mark.parametrize(
-    "error",
-    [
-        PartidoYaCargadoError("El partido A vs B del 2026-05-10 ya está cargado en esa competencia y categoría."),
-        DatoInvalidoError("La planilla no coincide con su fila TOTALES y no se importa (A, columna puntos)."),
-    ],
-)
-def test_un_rechazo_al_confirmar_se_muestra_y_deja_la_revision_abierta(armar, mocks, error):
+def test_un_rechazo_al_confirmar_se_muestra_y_deja_la_revision_abierta(armar, mocks):
+    error = DatoInvalidoError("La planilla no coincide con su fila TOTALES y no se importa (A, columna puntos).")
     mocks["importar"].confirmar.side_effect = error
     vista = armar()
     elegir(vista)
@@ -314,3 +327,178 @@ def test_flujo_completo_importar_el_excel_y_rechazar_el_pdf_del_mismo_partido(db
     assert "Este partido ya está cargado: mismos clubes, fecha, competencia y categoría." in textos(vista)
     assert boton(vista, TEXTO_BOTON_CONFIRMAR_PLANILLA).disabled is True
     assert conn.execute("SELECT COUNT(*) FROM partido").fetchone()[0] == 1
+
+
+# ----------------------------------------------------------------------------- tanda de archivos (US-207)
+
+
+def archivos(*rutas: Path) -> AsyncMock:
+    return AsyncMock(
+        return_value=[ft.FilePickerFile(id=i, name=r.name, size=1, path=str(r)) for i, r in enumerate(rutas)]
+    )
+
+
+def estados(vista: ft.View) -> list[tuple[str, str]]:
+    """`(estado, detalle)` de cada archivo de la tabla de la tanda."""
+    tabla = por_clave(vista, TABLA_TANDA)
+    assert isinstance(tabla, ft.DataTable)
+    return [(fila.cells[2].content.value, fila.cells[3].content.value) for fila in tabla.rows]
+
+
+def revisar(vista: ft.View, n: int) -> None:
+    [c for c in controles(vista) if isinstance(c, ft.TextButton) and c.content == TEXTO_BOTON_REVISAR][n].on_click()
+
+
+def test_cada_archivo_aparece_con_su_estado_y_solo_los_pendientes_se_revisan(armar, mocks, tmp_path):
+    roto = tmp_path / "roto.xlsx"
+    roto.write_bytes(b"no es un excel")
+    con_ambiguos = PreviewImportacionPartidoDTO(
+        replace(
+            lado("A"),
+            ambiguos=(
+                JugadorAmbiguoImportacionDTO(
+                    0,
+                    "PAZ, ANA",
+                    "Ana",
+                    "Paz",
+                    (CandidatoAmbiguoDTO(JugadorDTO("Ana Paz", 4, 2012), False, True),),
+                ),
+            ),
+        ),
+        lado("B"),
+        (),
+        False,
+    )
+    mocks["importar"].preview.return_value = con_ambiguos
+    mocks["selector"].pick_files = archivos(FIXTURE_EXCEL, roto, FIXTURE_PDF)
+    vista = armar()
+    elegir(vista)
+
+    [(ambiguos, _), (rechazado, causa), (repetido, de_cual)] = estados(vista)
+    assert (ambiguos, rechazado, repetido) == (ESTADO_AMBIGUOS, ESTADO_RECHAZADO, ESTADO_REPETIDO)
+    assert causa and "Traceback" not in causa
+    assert de_cual == f"Es el mismo partido que {FIXTURE_EXCEL.name}."
+    assert not revisando(vista)  # con varios archivos no se abre ninguno solo
+    assert len([c for c in controles(vista) if isinstance(c, ft.TextButton) and c.content == TEXTO_BOTON_REVISAR]) == 1
+    mocks["importar"].preview.assert_called_once()  # el repetido y el roto no llegan al caso de uso
+
+
+def test_una_planilla_que_no_coincide_con_totales_queda_rechazada(armar, mocks):
+    mocks["importar"].preview.return_value = replace(PREVIEW, diferencias=(Diferencia("A", "puntos", 30, 35),))
+    vista = armar()
+    elegir(vista)
+
+    assert estados(vista) == [(ESTADO_RECHAZADO, "La planilla no coincide con su fila TOTALES.")]
+    assert errores(vista) == ["La planilla no coincide con su fila TOTALES."]
+    assert not revisando(vista)
+
+
+def test_ya_cargado_al_confirmar_marca_el_archivo_y_vuelve_a_la_tanda(armar, mocks):
+    error = PartidoYaCargadoError("El partido A vs B del 2026-05-10 ya está cargado en esa competencia y categoría.")
+    mocks["importar"].confirmar.side_effect = error
+    vista = armar()
+    elegir(vista)
+    campo(vista, CAMPO_FECHA).value = "2026-05-10"
+
+    boton(vista, TEXTO_BOTON_CONFIRMAR_PLANILLA).on_click()
+
+    assert estados(vista) == [(ESTADO_YA_CARGADO, str(error))]
+    assert not revisando(vista)
+
+
+def test_descartar_lo_que_la_vista_previa_dio_como_ya_cargado_cuenta_como_ya_cargado(armar, mocks):
+    mocks["importar"].preview.return_value = replace(PREVIEW, ya_cargado=True)
+    vista = armar()
+    elegir(vista)
+
+    boton(vista, TEXTO_BOTON_DESCARTAR_PLANILLA).on_click()
+
+    assert estados(vista) == [(ESTADO_YA_CARGADO, "Ya estaba en la base.")]
+
+
+def test_al_terminar_la_tanda_muestra_el_resumen_y_lo_deja_en_el_log_sin_nombres(
+    armar, mocks, registros_log, monkeypatch
+):
+    otra = replace(PLANILLA, competencia="OTRA")
+    mocks["importar"].confirmar.return_value = IngestReportDTO(
+        7, resultado_lista("AROMOS", 12), resultado_lista("RIBERA", 12), 0
+    )
+    mocks["selector"].pick_files = archivos(FIXTURE_EXCEL, FIXTURE_PDF, FIXTURE_EXCEL.with_name("otra.xlsx"))
+    monkeypatch.setattr(
+        pantalla, "leer_planilla", lambda ruta: otra if ruta.name == "otra.xlsx" else leer_planilla(ruta)
+    )
+    vista = armar()
+    elegir(vista)
+    assert [e for e, _ in estados(vista)] == [ESTADO_LISTO, ESTADO_REPETIDO, ESTADO_LISTO]
+
+    revisar(vista, 0)
+    campo(vista, CAMPO_FECHA).value = "2026-05-10"
+    boton(vista, TEXTO_BOTON_CONFIRMAR_PLANILLA).on_click()
+    assert not any(t.startswith("Tanda terminada") for t in textos(vista))  # falta el tercero
+    revisar(vista, 0)  # el unico "Revisar" que queda es el del tercero
+    boton(vista, TEXTO_BOTON_DESCARTAR_PLANILLA).on_click()
+
+    assert [e for e, _ in estados(vista)] == [ESTADO_IMPORTADO, ESTADO_REPETIDO, ESTADO_DESCARTADO]
+    assert "Tanda terminada: 1 importados, 0 ya cargados, 1 descartados y 1 rechazados." in textos(vista)
+    [registro] = [r for r in registros_log if getattr(r, "evento", None) == "tanda_planillas_terminada"]
+    assert (registro.archivos, registro.importados, registro.descartados, registro.rechazados) == (3, 1, 1, 1)
+    assert registro.causas == ["repetido"]
+    assert "AROMOS" not in registro.getMessage() and FIXTURE_EXCEL.name not in str(registro.__dict__)
+
+
+def test_tanda_de_cuatro_archivos_contra_sqlite_importa_solo_el_valido(db_conexion_sin_seed, page, sesion, monkeypatch):
+    """Testing minimo de la US-207: uno valido, uno ya cargado, uno que no coincide con TOTALES y el PDF del valido."""
+    conn = db_conexion_sin_seed
+    repo_club, repo_comp = SqliteClubRepositorio(conn), SqliteCompetenciaRepositorio(conn)
+    repo_jug, repo_partido = SqliteJugadorRepositorio(conn), SqlitePartidoRepositorio(conn)
+    uow = SqliteUnidadDeTrabajo(conn)
+    cat = CrearCategoriaUseCase(repo_comp, unidad_de_trabajo=uow).ejecutar(CrearCategoriaDTO(nombre="U13MX"))
+    comp = CrearCompetenciaUseCase(repo_comp, unidad_de_trabajo=uow).ejecutar(
+        CrearCompetenciaDTO(nombre="Asociación", anio=2026, idCategorias=[])
+    )
+    assert cat is not None and comp is not None
+    uc = ImportarPlanillaPartidoUseCase(
+        ImportarListaBuenaFeUseCase(repo_club, repo_comp, repo_jug, uow),
+        CargarPartidoUseCase(repo_partido, repo_comp, repo_jug, repo_club, uow),
+        repo_partido,
+        uow,
+    )
+    # Otro partido de la misma fecha (otros clubes), ya guardado antes de la tanda
+    ya_cargada = replace(
+        PLANILLA,
+        local=replace(PLANILLA.local, club="CLUB EL OMBU"),
+        visitante=replace(PLANILLA.visitante, club="ATLETICO SAN MARTIN"),
+    )
+    uc.confirmar(ya_cargada, comp.idCompetencia, cat.idCategoria, "2026-05-10")
+    totales_mal = replace(
+        PLANILLA,
+        local=replace(PLANILLA.local, club="CLUB LAS TALAS", totales=replace(PLANILLA.local.totales, puntos=99)),
+    )
+    falsos = {"ya_cargada.xlsx": ya_cargada, "totales_mal.xlsx": totales_mal}
+    monkeypatch.setattr(pantalla, "leer_planilla", lambda ruta: falsos.get(ruta.name) or leer_planilla(ruta))
+    selector = MagicMock(spec=ft.FilePicker)
+    selector.pick_files = archivos(
+        FIXTURE_EXCEL, FIXTURES / "ya_cargada.xlsx", FIXTURES / "totales_mal.xlsx", FIXTURE_PDF
+    )
+    vista = crear_import_view(
+        page,
+        uc,
+        ListarCompetenciasUseCase(repo_comp),
+        ListarCategoriasUseCase(repo_comp),
+        sesion,
+        selector_archivo=selector,
+    )
+
+    elegir(vista)
+    assert [e for e, _ in estados(vista)] == [ESTADO_LISTO, ESTADO_LISTO, ESTADO_RECHAZADO, ESTADO_REPETIDO]
+
+    revisar(vista, 0)
+    campo(vista, CAMPO_FECHA).value = "2026-05-10"
+    boton(vista, TEXTO_BOTON_CONFIRMAR_PLANILLA).on_click()
+    revisar(vista, 0)  # el ya cargado: la fecha se conserva entre archivos y la vista previa lo detecta
+    assert boton(vista, TEXTO_BOTON_CONFIRMAR_PLANILLA).disabled is True
+    boton(vista, TEXTO_BOTON_DESCARTAR_PLANILLA).on_click()
+
+    assert [e for e, _ in estados(vista)] == [ESTADO_IMPORTADO, ESTADO_YA_CARGADO, ESTADO_RECHAZADO, ESTADO_REPETIDO]
+    assert "Tanda terminada: 1 importados, 1 ya cargados, 0 descartados y 2 rechazados." in textos(vista)
+    assert conn.execute("SELECT COUNT(*) FROM partido").fetchone()[0] == 2  # el de antes y el valido
