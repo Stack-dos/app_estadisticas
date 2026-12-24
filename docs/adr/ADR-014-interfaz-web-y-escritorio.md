@@ -1,6 +1,6 @@
 # ADR-014: Una Interfaz Web para Escritorio y Navegador (pywebview + Next.js + FastAPI)
 
-- **Estado**: Aprobado. El spike (US-235) confirma la viabilidad antes de migrar pantallas.
+- **Estado**: Aprobado y confirmado por el spike de la US-235 (`docs/spike/spike_interfaz_web.md`).
 - **Fecha**: 2026-12-24
 - **Reemplaza en parte a**: ADR-002 (Flet deja de ser el framework de UI a partir de la v1.1.0)
 
@@ -67,7 +67,7 @@ Flet.
   web, repositorios Postgres nuevos. La interfaz solo cambia la URL base.
 - **Escritorio:** un proceso Python que levanta la API en `127.0.0.1` en un puerto libre y abre
   la ventana con pywebview (WebView2 en Windows, WebKitGTK en Linux). Se empaqueta con
-  PyInstaller en lugar de `flet build`. El aviso de versión nueva y la copia antes de migrar se
+  PyInstaller (`onedir` más un instalador; `onefile` no cumple el NFR-5, ver el spike) en lugar de `flet build`. El aviso de versión nueva y la copia antes de migrar se
   conservan.
 - **Seguridad de la API local:** escucha solo en `127.0.0.1` y exige un token aleatorio que se
   genera en cada arranque y se le pasa a la ventana. Así otro programa de la PC no puede llamarla.

@@ -604,7 +604,7 @@ Centraliza las reglas obligatorias del dominio para que desarrollo y testing sea
 | ADR-011 | Logs estructurados         | Aprobado, ya implementado (`docs/adr/ADR-011-logs-estructurados.md`)                                                 | `logging` de la biblioteca estándar con formatter JSON propio y `ContextVar` para el `correlation_id`; sin structlog ni servicio externo           | US-110          |
 | ADR-012 | Sincronización local-first | Aprobado para la preparación local; proveedor pendiente del spike (`docs/adr/ADR-012-sincronizacion-local-first.md`) | SQLite local + UUID de sincronización, outbox transaccional y tombstones; Supabase candidato para Hito 5                                           | US-231 / Hito 5 |
 | ADR-013 | Reconstrucción de tablas en migraciones | Aprobado (`docs/adr/ADR-013-reconstruccion-de-tablas.md`) | Única excepción a la regla aditiva: crear `X_nueva`, copiar, borrar y renombrar, con las tres piezas en el mismo archivo | F10 (#136) |
-| ADR-014 | Interfaz web para escritorio y navegador | Aprobado; lo confirma el spike de la US-235 (`docs/adr/ADR-014-interfaz-web-y-escritorio.md`) | Next.js (static export) + API FastAPI; en el escritorio, ventana pywebview y repos SQLite; en la web (Hito 5), Vercel + Supabase. Flet queda congelado en la v1.1.0 | H2-E4 |
+| ADR-014 | Interfaz web para escritorio y navegador | Aprobado y confirmado por el spike de la US-235 (`docs/adr/ADR-014-interfaz-web-y-escritorio.md`, `docs/spike/spike_interfaz_web.md`) | Next.js (static export) + API FastAPI; en el escritorio, ventana pywebview y repos SQLite; en la web (Hito 5), Vercel + Supabase. Flet queda congelado en la v1.1.0 | H2-E4 |
 
 Estructura canónica de un ADR (ver `docs/documentacion_app_estadistica/ADR/template_adr.md`): Contexto → Alternativas Consideradas → Decisión Tomada → Ventajas y Desventajas. Los ADR escritos viven en `docs/adr/` (no en el submódulo de documentación, que es de otro repositorio). ADR-006 conserva preguntas para el Hito 4; ADR-012 deja pendiente la validación del proveedor y del protocolo remoto hasta completar el spike.
 
@@ -2251,6 +2251,11 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
     y lee un fixture de planilla. Si no puede, el informe dice cómo empaquetar el código
     compartido.
   - **AC5 — Decisión:** el informe dice si se sigue con la épica o se vuelve a Flet.
+- **Cómo quedó:** pasaron los cinco criterios y **se sigue con la épica**. El `.exe` `onedir` muestra
+  la lista en 1,3 s; `onefile` tarda 3,7 s la primera vez y se descarta. La API no dispara el
+  firewall, y Vercel (Hobby) lee planillas con `ingest` sin cambios. Lo que hay que llevar a la
+  US-236, la US-237 y el empaquetado está en la sección 5 del informe. El prototipo quedó en la rama
+  `spike/us-235`.
 - **Archivos:** `docs/spike/spike_interfaz_web.md`; el prototipo no entra a `main`.
 
 #### US-236 — API Local con FastAPI
@@ -3451,7 +3456,7 @@ fuentes, por si se prefiere consultar esta vista en vez de la de "Registro de De
 | ADR-004 | Versionado de DB           | US-204          | ✅ `yoyo-migrations` por API Python; migraciones aditivas y backfills explícitos de metadatos técnicos                                  |
 | ADR-012 | Sincronización Local-First | US-231 / Hito 5 | ✅ Preparar UUID/outbox/tombstones en Hito 2; Supabase y protocolo remoto sujetos al spike                                              |
 | ADR-013 | Reconstrucción de tablas | F10 (#136) | ✅ Excepción acotada a la guardia; primera aplicación en la migración 0003 (tope de 50 minutos) |
-| ADR-014 | Interfaz web para escritorio y navegador | H2-E4 / Hito 5 | ✅ Next.js + FastAPI en una ventana pywebview; la misma interfaz y la misma API son la web del Hito 5 (Vercel + Supabase). Sujeto al spike de la US-235 |
+| ADR-014 | Interfaz web para escritorio y navegador | H2-E4 / Hito 5 | ✅ Next.js + FastAPI en una ventana pywebview; la misma interfaz y la misma API son la web del Hito 5 (Vercel + Supabase). Confirmado por el spike de la US-235 |
 | ADR-005 | Reportes PDF               | US-302          | ✅ `reportlab` (ya definido, ver `docs/adr/ADR-005`)                                                                                    |
 | ADR-006 | Seguridad y Cifrado        | US-413/414/416  | ✅ v1.0.0: `pbkdf2_hmac` con salt **dinámico**. Hito 4: SQLCipher + bcrypt/argon2, con preguntas abiertas de viabilidad multiplataforma |
 | ADR-007 | Motor de Visualización     | US-301          | ✅ `matplotlib` (ya definido, ver `docs/adr/ADR-007`)                                                                                   |
