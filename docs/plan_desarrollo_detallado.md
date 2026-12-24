@@ -2011,6 +2011,10 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
     con más planillas.
   - El resultado final (AC2) se lee de `planilla.local.totales.puntos` y
     `planilla.visitante.totales.puntos`.
+  - **Excepción (2026-12-24, US-207):** el usuario puede importar, avisado, una planilla que no
+    coincide: `con_totales_recalculados` reemplaza en `TOTALES` lo que no coincide por la suma de los
+    jugadores. De 184 planillas reales de la CABB, 16 tienen una falta cometida de más en `TOTALES`
+    (de banco o técnica) y 3 tienen los minutos mal.
 - **Testing Mínimo:** _unitarias_: planilla que coincide, una con una columna distinta en un
   equipo, y otra con diferencias en los dos.
 - **Archivos:** `src/aplicacion/servicios/validar_totales.py`, `tests/unit/test_validar_totales.py`.
@@ -2154,6 +2158,21 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
     demás. La fecha se conserva de un archivo al siguiente (una fecha completa es el caso común).
   - En el resumen un repetido cuenta como rechazado. Al log van las cantidades y un código de causa
     por archivo (`formato`, `totales`, `repetido`, `ya_cargado`, `error`), sin nombres (F02).
+- **Ajustes tras probarla con 184 planillas reales (2026-12-24):**
+  - **Destino de la tanda:** la fecha, la competencia y la categoría se eligen una vez, arriba de la
+    tabla; la primera planilla sugiere el destino. Antes, "Revisar" volvía a sugerirlo en cada archivo
+    y pisaba lo elegido: más de 100 partidos se fueron a otra competencia.
+  - **Importar seleccionados:** los archivos "Listo para revisar" se pueden tildar (o todos juntos) e
+    importar sin revisarlos, con la fecha y el destino de la tanda. Cada uno va en su transacción; el
+    que falla queda con su causa. Los que tienen nombres por resolver se siguen revisando de a uno.
+    Si no se sabe la fecha, se pone una genérica de esa temporada; con la misma fecha, un segundo
+    partido entre los mismos clubes y con el mismo local queda como "ya cargado".
+  - **TOTALES recalculados:** un archivo rechazado por `TOTALES` ofrece "Recalcular totales". Un
+    diálogo (peligroso, F15) lista las diferencias y, si cambian los puntos, el resultado nuevo. Si se
+    acepta, `con_totales_recalculados` pone la suma de los jugadores en las columnas que no coinciden
+    y el archivo vuelve a clasificarse. En las planillas de la CABB casi siempre son faltas de banco
+    o técnicas que no se le anotan a ningún jugador.
+  - "Revisar" abre la revisión desde arriba (antes conservaba el scroll de la tabla).
 
 ### Épica H2-E2: Motor Estadístico Avanzado (v1.2.0)
 
