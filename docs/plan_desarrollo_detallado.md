@@ -606,7 +606,7 @@ Centraliza las reglas obligatorias del dominio para que desarrollo y testing sea
 | ADR-013 | Reconstrucción de tablas en migraciones | Aprobado (`docs/adr/ADR-013-reconstruccion-de-tablas.md`) | Única excepción a la regla aditiva: crear `X_nueva`, copiar, borrar y renombrar, con las tres piezas en el mismo archivo | F10 (#136) |
 | ADR-014 | Interfaz web para escritorio y navegador | Aprobado; lo confirma el spike de la US-235 (`docs/adr/ADR-014-interfaz-web-y-escritorio.md`) | Next.js (static export) + API FastAPI; en el escritorio, ventana pywebview y repos SQLite; en la web (Hito 5), Vercel + Supabase. Flet queda congelado en la v1.1.0 | H2-E4 |
 
-Estructura canónica de un ADR (ver `docs/documentacion_app_estadistica/ADR/template_adr.md`): Contexto → Alternativas Consideradas → Decisión Tomada → Ventajas y Desventajas. Los ADR escritos viven en `docs/adr/` (no en el submódulo de documentación, que es de otro repositorio). ADR-006 conserva preguntas para el Hito 4; ADR-012 deja pendiente la validación del proveedor y del protocolo remoto hasta completar el spike.
+Estructura canónica de un ADR: Contexto → Alternativas Consideradas → Decisión Tomada → Ventajas y Desventajas. Los ADR escritos viven en `docs/adr/`. ADR-006 conserva preguntas para el Hito 4; ADR-012 deja pendiente la validación del proveedor y del protocolo remoto hasta completar el spike.
 
 ---
 
