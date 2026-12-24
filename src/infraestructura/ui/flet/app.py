@@ -501,6 +501,7 @@ def _main(page: ft.Page, deps: Dependencias, aviso_version: Callable[[ft.Page], 
         RUTA_PARTIDOS: lambda: crear_partidos_view(
             page,
             deps.listar_partidos_uc,
+            deps.listar_clubes_todos_uc,
             deps.listar_inscripciones_uc,
             deps.listar_competencias_uc,
             deps.listar_categorias_uc,

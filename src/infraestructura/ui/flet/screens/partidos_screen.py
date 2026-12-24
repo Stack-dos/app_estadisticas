@@ -3,15 +3,21 @@
 US-113: el listado muestra el resultado. US-114 (ajuste con la maqueta): suma la categoria y si el club
 gano o perdio (desde F15, con la pastilla "Victoria" o "Derrota"), el filtro de categoria ofrece todo
 el catalogo y "Ver" abre el detalle en su propia pantalla (`detalle_partido_screen.py`), donde estan editar y eliminar.
+
+US-232: el desplegable "Club" arranca en el club activo y deja ver los partidos de otro club o de todos. Las
+competencias del filtro son las inscripciones del club elegido (todas, con "Todos los clubes"), y "Victoria" o
+"Derrota" se mira desde el club elegido (con todos, no hay pastilla).
 """
 
 import flet as ft
 
 from aplicacion.casos_uso.listar_categorias import ListarCategoriasUseCase
+from aplicacion.casos_uso.listar_clubes import ListarClubesUseCase
 from aplicacion.casos_uso.listar_competencias import ListarCompetenciasUseCase
 from aplicacion.casos_uso.listar_inscripciones_club import ListarInscripcionesClubUseCase
 from aplicacion.casos_uso.partidos_por_club import ListarPartidosPorClubUseCase
 from aplicacion.dtos.categoria_dto import CategoriaDTO
+from aplicacion.dtos.club_dto import ClubDTO
 from aplicacion.dtos.competencia_dto import CompetenciaDTO
 from aplicacion.dtos.partido_dto import PartidoResumenDTO
 from aplicacion.servicios.session_manager import SessionManager
@@ -23,6 +29,9 @@ from infraestructura.ui.flet.estilo import ESPACIO
 from infraestructura.ui.flet.screens.detalle_partido_screen import ruta_detalle_partido
 
 NINGUN_PARTIDO_CARGADO = "Todavía no cargaste partidos de este club. Empezá con «Cargar partido»."
+NINGUN_PARTIDO_DEL_CLUB = "Este club todavía no tiene partidos cargados."
+NINGUN_PARTIDO = "Todavía no hay partidos cargados."
+TODOS_LOS_CLUBES = "todos"
 TABLA_PARTIDOS = "tabla_partidos"
 COLUMNAS_PARTIDOS = ("Fecha", "Competencia", "Cat.", "Local", "Resultado", "", "Visitante", "")
 SIN_PARTIDOS = "No hay partidos para mostrar con los filtros elegidos."
@@ -54,10 +63,13 @@ def gano_el_club(partido: PartidoResumenDTO, nombre_club: str) -> bool | None:
     return gano_local == (partido.clubLocal == nombre_club)
 
 
-def celdas_partido(partido: PartidoResumenDTO, nombre_club: str) -> tuple[str | ft.Control, ...]:
-    """Las celdas de `fila_partido` con la pastilla "Victoria" o "Derrota" al lado del resultado."""
+def celdas_partido(partido: PartidoResumenDTO, nombre_club: str | None) -> tuple[str | ft.Control, ...]:
+    """Las celdas de `fila_partido` con la pastilla "Victoria" o "Derrota" al lado del resultado.
+
+    Sin club (se ven los de todos) no hay desde donde mirar el resultado: la columna queda vacia.
+    """
     *antes, resultado, visitante = fila_partido(partido)
-    gano = gano_el_club(partido, nombre_club)
+    gano = None if nombre_club is None else gano_el_club(partido, nombre_club)
     return (*antes, resultado, "" if gano is None else crear_pastilla_resultado(gano), visitante)
 
 
@@ -84,6 +96,7 @@ def filtrar_partidos(
 def crear_partidos_view(
     page: ft.Page,
     listar_partidos_uc: ListarPartidosPorClubUseCase,
+    listar_clubes_uc: ListarClubesUseCase,
     listar_inscripciones_uc: ListarInscripcionesClubUseCase,
     listar_competencias_uc: ListarCompetenciasUseCase,
     listar_categorias_uc: ListarCategoriasUseCase,
@@ -94,7 +107,8 @@ def crear_partidos_view(
 
     Args:
         page (ft.Page): La ventana, para redibujar al filtrar y navegar al detalle o a la carga.
-        listar_partidos_uc (ListarPartidosPorClubUseCase): Partidos del club activo desde `v_partidos_resumen`.
+        listar_partidos_uc (ListarPartidosPorClubUseCase): Partidos de un club, o de todos, desde `v_partidos_resumen`.
+        listar_clubes_uc (ListarClubesUseCase): Todos los clubes, para el desplegable "Club".
         listar_inscripciones_uc (ListarInscripcionesClubUseCase): Inscripciones: las competencias del filtro.
         listar_competencias_uc (ListarCompetenciasUseCase): Competencias para resolver nombres y años.
         listar_categorias_uc (ListarCategoriasUseCase): Todas las categorias, para el filtro.
@@ -107,6 +121,7 @@ def crear_partidos_view(
     if club is None:
         raise RuntimeError("La pantalla de partidos requiere un club activo")
 
+    dd_club = ft.Dropdown(label="Club", options=[], value=str(club.idClub))
     dd_competencia = ft.Dropdown(
         label="Filtrar por competencia",
         options=[ft.dropdown.Option(key="", text="Todas")],
@@ -124,6 +139,16 @@ def crear_partidos_view(
     partidos_cache: list[PartidoResumenDTO] = []
     competencias_por_id: dict[int, CompetenciaDTO] = {}
     categorias_por_id: dict[int, CategoriaDTO] = {}
+    clubes_por_id: dict[int, ClubDTO] = {}
+
+    def _club_elegido() -> ClubDTO | None:
+        return None if dd_club.value == TODOS_LOS_CLUBES else clubes_por_id.get(int(dd_club.value or club.idClub), club)
+
+    def _sin_partidos() -> str:
+        elegido = _club_elegido()
+        if elegido is None:
+            return NINGUN_PARTIDO
+        return NINGUN_PARTIDO_CARGADO if elegido.idClub == club.idClub else NINGUN_PARTIDO_DEL_CLUB
 
     def _boton_ver(partido: PartidoResumenDTO) -> ft.TextButton:
         return ft.TextButton("Ver", on_click=lambda: page.navigate(ruta_detalle_partido(partido.idPartido)))
@@ -149,7 +174,8 @@ def crear_partidos_view(
             aviso_filtro.value = ""
             aviso_filtro.visible = False
 
-        filas = [(*celdas_partido(p, club.nombre), _boton_ver(p)) for p in visibles]
+        elegido = _club_elegido()
+        filas = [(*celdas_partido(p, elegido.nombre if elegido else None), _boton_ver(p)) for p in visibles]
         contenedor_tabla.controls = [
             crear_tabla_datos(
                 COLUMNAS_PARTIDOS,
@@ -157,7 +183,7 @@ def crear_partidos_view(
                 numericas=("Resultado",),
                 # Con partidos cargados, si no se ve ninguno es por los filtros. El boton "Cargar partido" ya esta
                 # arriba: el estado vacio lo nombra en lugar de repetirlo
-                mensaje_vacio=SIN_PARTIDOS if partidos_cache else NINGUN_PARTIDO_CARGADO,
+                mensaje_vacio=SIN_PARTIDOS if partidos_cache else _sin_partidos(),
                 clave=TABLA_PARTIDOS,
             )
         ]
@@ -169,14 +195,15 @@ def crear_partidos_view(
     dd_competencia.on_select = al_cambiar_filtro
     dd_categoria.on_select = al_cambiar_filtro
 
-    def cargar_inicial() -> None:
-        nonlocal partidos_cache, competencias_por_id, categorias_por_id
-        partidos_cache = listar_partidos_uc.ejecutar(club.idClub)
-        inscripciones = listar_inscripciones_uc.ejecutar(club.idClub)
-        competencias_por_id = {c.idCompetencia: c for c in listar_competencias_uc.ejecutar()}
-        categorias_por_id = {c.idCategoria: c for c in listar_categorias_uc.ejecutar()}
-
-        ids_comp = {ins.idCompetencia for ins in inscripciones}
+    def cargar_partidos() -> None:
+        """Los partidos del club elegido y, para el filtro, sus competencias (todas, si son todos los clubes)."""
+        nonlocal partidos_cache
+        elegido = _club_elegido()
+        partidos_cache = listar_partidos_uc.ejecutar(elegido.idClub if elegido else None)
+        if elegido is None:
+            ids_comp = set(competencias_por_id)
+        else:
+            ids_comp = {ins.idCompetencia for ins in listar_inscripciones_uc.ejecutar(elegido.idClub)}
         comps_inscriptas = sorted(
             (competencias_por_id[cid] for cid in ids_comp if cid in competencias_por_id),
             key=lambda c: (c.anio, c.nombre),
@@ -186,6 +213,30 @@ def crear_partidos_view(
             ft.dropdown.Option(key="", text="Todas"),
             *(ft.dropdown.Option(key=str(c.idCompetencia), text=f"{c.nombre} ({c.anio})") for c in comps_inscriptas),
         ]
+        if dd_competencia.value and int(dd_competencia.value) not in ids_comp:
+            dd_competencia.value = ""  # la competencia elegida no es de este club
+        _redibujar_tabla()
+
+    def al_cambiar_club() -> None:
+        cargar_partidos()
+        page.update()
+
+    dd_club.on_select = al_cambiar_club
+
+    def cargar_inicial() -> None:
+        nonlocal competencias_por_id, categorias_por_id, clubes_por_id
+        competencias_por_id = {c.idCompetencia: c for c in listar_competencias_uc.ejecutar()}
+        categorias_por_id = {c.idCategoria: c for c in listar_categorias_uc.ejecutar()}
+        clubes_por_id = {c.idClub: c for c in listar_clubes_uc.ejecutar()}
+        dd_club.options = [
+            ft.dropdown.Option(key=TODOS_LOS_CLUBES, text="Todos los clubes"),
+            *(
+                ft.dropdown.Option(
+                    key=str(c.idClub), text=f"{c.nombre} (club activo)" if c.idClub == club.idClub else c.nombre
+                )
+                for c in sorted(clubes_por_id.values(), key=lambda c: c.nombre)
+            ),
+        ]
         # Todo el catalogo de categorias, no solo las inscriptas en la competencia elegida.
         dd_categoria.options = [
             ft.dropdown.Option(key="", text="Todas"),
@@ -194,7 +245,7 @@ def crear_partidos_view(
                 for c in sorted(categorias_por_id.values(), key=lambda c: c.nombre)
             ),
         ]
-        _redibujar_tabla()
+        cargar_partidos()
 
     cargar_inicial()
 
@@ -203,6 +254,7 @@ def crear_partidos_view(
         [
             ft.Row(
                 [
+                    dd_club,
                     dd_competencia,
                     dd_categoria,
                     ft.FilledButton("Cargar partido", on_click=ir_a_cargar),
