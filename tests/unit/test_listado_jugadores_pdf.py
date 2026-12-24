@@ -100,15 +100,17 @@ def test_leer_listado_acepta_pdf(tmp_path, nombre):
 
 PAGINA_1 = [("FICTICIO, ANA", "25", "21,2", "3,6"), ("SUPUESTO, BETO", "3", "4,0", "1,0")]
 PAGINA_2 = [("INVENTADO, ZOILO", "1", "2,5", "0"), "IMAGINARIA, EVA"]
-BUG_158 = pytest.mark.xfail(strict=True, reason="#158: el lector toma lo repetido de la pagina 2 como datos")
+MEMBRETE = "CONFEDERACIÓN ARGENTINA DE BASQUETBOL"
 
 
 @pytest.mark.parametrize(
     ("antes_de_la_pagina_2", "pie"),
     [
-        pytest.param([ENCABEZADO], False, id="repite-encabezado", marks=BUG_158),
-        pytest.param([*TITULO, ENCABEZADO], False, id="repite-titulo-y-encabezado", marks=BUG_158),
-        pytest.param([*TITULO, ENCABEZADO], True, id="con-pie-de-pagina", marks=BUG_158),
+        pytest.param([], False, id="sin-repetir-nada"),
+        pytest.param([ENCABEZADO], False, id="repite-encabezado"),
+        pytest.param([*TITULO, ENCABEZADO], False, id="repite-titulo-y-encabezado"),
+        pytest.param([MEMBRETE, *TITULO, ENCABEZADO], False, id="repite-tambien-el-membrete"),
+        pytest.param([*TITULO, ENCABEZADO], True, id="con-pie-de-pagina"),
     ],
 )
 def test_un_listado_de_dos_paginas_junta_los_jugadores_de_las_dos(tmp_path, antes_de_la_pagina_2, pie):
@@ -116,7 +118,7 @@ def test_un_listado_de_dos_paginas_junta_los_jugadores_de_las_dos(tmp_path, ante
     ruta = tmp_path / "listado.pdf"
     ruta.write_bytes(
         pdf_con_filas(
-            [*TITULO, ENCABEZADO, *PAGINA_1, *pie_1],
+            [MEMBRETE, *TITULO, ENCABEZADO, *PAGINA_1, *pie_1],
             [*antes_de_la_pagina_2, *PAGINA_2, *pie_2],
         )
     )
@@ -125,3 +127,11 @@ def test_un_listado_de_dos_paginas_junta_los_jugadores_de_las_dos(tmp_path, ante
 
     assert listado.nombres == ("FICTICIO, ANA", "SUPUESTO, BETO", "INVENTADO, ZOILO", "IMAGINARIA, EVA")
     assert (listado.club, listado.categoria) == ("CLUB A", "U13")
+
+
+def test_un_jugador_repetido_en_otra_pagina_no_se_descarta(tmp_path):
+    """Solo se ignora lo que esta arriba del primer jugador: dos homonimos los resuelve el entrenador (F07)."""
+    ruta = tmp_path / "listado.pdf"
+    ruta.write_bytes(pdf_con_filas([*TITULO, ENCABEZADO, "FICTICIO, ANA"], [ENCABEZADO, "FICTICIO, ANA"]))
+
+    assert leer_listado_pdf(ruta).nombres == ("FICTICIO, ANA", "FICTICIO, ANA")
