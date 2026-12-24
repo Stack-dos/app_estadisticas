@@ -301,7 +301,7 @@ class ImportarListaBuenaFeUseCase:
         ya_en_lista_reportados_ids: set[int] = set()
         presentes_en_archivo_ids: set[int] = set()
 
-        def _dar_de_alta_y_agregar(nombre: str, apellido: str) -> None:
+        def _dar_de_alta_y_agregar(nombre: str, apellido: str) -> int:
             creado = self._registrar_jugador.ejecutar(
                 CrearJugadorDTO(nombre=nombre, apellido=apellido, anioNacimiento=None)
             )
@@ -321,6 +321,7 @@ class ImportarListaBuenaFeUseCase:
             agregados_a_lista.append(creado)
             en_lista_ids.add(creado.id)
             presentes_en_archivo_ids.add(creado.id)
+            return creado.id
 
         def _procesar_existente(jugador_dto: JugadorDTO, requiere_revincular: bool) -> None:
             presentes_en_archivo_ids.add(jugador_dto.id)
@@ -356,25 +357,32 @@ class ImportarListaBuenaFeUseCase:
         nuevos_por_indice = {n.indice: n for n in preview.nuevos}
         existentes_por_indice = {e.indice: e for e in preview.existentes}
         ambiguos_por_indice = {a.indice: a for a in preview.ambiguos}
+        # El jugador de cada fila del archivo: la US-216 lo usa para armar el boxscore del partido.
+        id_por_indice: dict[int, int] = {}
 
         for indice in range(len(listado.nombres)):
             if indice in nuevos_por_indice:
                 nuevo = nuevos_por_indice[indice]
-                _dar_de_alta_y_agregar(nuevo.nombre, nuevo.apellido)
+                id_por_indice[indice] = _dar_de_alta_y_agregar(nuevo.nombre, nuevo.apellido)
             elif indice in existentes_por_indice:
                 existente = existentes_por_indice[indice]
                 _procesar_existente(existente.jugador, existente.requiere_revincular)
+                id_por_indice[indice] = existente.jugador.id
             elif indice in ambiguos_por_indice:
                 ambiguo = ambiguos_por_indice[indice]
                 eleccion = elecciones[indice]
                 if eleccion is None:
-                    _dar_de_alta_y_agregar(ambiguo.nombre, ambiguo.apellido)
+                    id_por_indice[indice] = _dar_de_alta_y_agregar(ambiguo.nombre, ambiguo.apellido)
                 else:
                     candidato = next(c for c in ambiguo.candidatos if c.jugador.id == eleccion)
                     _procesar_existente(candidato.jugador, requiere_revincular=not candidato.tiene_vinculo_vigente)
+                    id_por_indice[indice] = eleccion
             elif indice in repetidos_son_otros:
                 repetido = repetidos_por_indice[indice]
-                _dar_de_alta_y_agregar(repetido.nombre, repetido.apellido)
+                id_por_indice[indice] = _dar_de_alta_y_agregar(repetido.nombre, repetido.apellido)
+            else:
+                # Repetido que es el mismo chico: se cargo una sola vez, en su primera aparicion (F07).
+                id_por_indice[indice] = id_por_indice[repetidos_por_indice[indice].indice_primero]
 
         ausentes = _ordenar_jugadores(
             [
@@ -410,6 +418,7 @@ class ImportarListaBuenaFeUseCase:
             jugadores_agregados_a_lista=tuple(agregados_a_lista),
             jugadores_ya_en_lista=tuple(ya_en_lista),
             ausentes_en_archivo=ausentes,
+            ids_por_indice=tuple(id_por_indice[i] for i in range(len(listado.nombres))),
         )
 
     def _analizar(

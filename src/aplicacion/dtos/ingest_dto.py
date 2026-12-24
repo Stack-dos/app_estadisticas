@@ -166,7 +166,10 @@ class PreviewImportacionListaDTO:
 
 @dataclass(frozen=True)
 class ResultadoImportacionListaDTO:
-    """Resumen de lo que persistio `ImportarListaBuenaFeUseCase.confirmar()` (US-212)."""
+    """Resumen de lo que persistio `ImportarListaBuenaFeUseCase.confirmar()` (US-212).
+
+    `ids_por_indice` tiene el `idJugador` de cada nombre del listado, en el orden del archivo (US-216).
+    """
 
     id_club: int
     nombre_club: str
@@ -180,3 +183,4 @@ class ResultadoImportacionListaDTO:
     jugadores_agregados_a_lista: tuple[JugadorDTO, ...]
     jugadores_ya_en_lista: tuple[JugadorDTO, ...]
     ausentes_en_archivo: tuple[JugadorDTO, ...]
+    ids_por_indice: tuple[int, ...] = ()
