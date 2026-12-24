@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from aplicacion.dtos.ingest_dto import EquipoPlanillaDTO, PlanillaPartidoDTO
-from aplicacion.servicios.validar_totales import Diferencia, validar_totales
+from aplicacion.servicios.validar_totales import Diferencia, con_totales_recalculados, validar_totales
 from infraestructura.ingest.lectores import leer_planilla
 
 FIXTURE = Path(__file__).parents[1] / "integration" / "fixtures" / "planilla_partido_anonima.xlsx"
@@ -59,3 +59,21 @@ def test_tolera_un_segundo_de_diferencia_por_jugador(planilla, segundos, columna
     planilla = replace(planilla, local=_con_totales(planilla.local, minutos=suma + segundos / 60))
 
     assert [d.columna for d in validar_totales(planilla)] == columnas
+
+
+def test_recalcular_los_totales_pone_la_suma_solo_en_lo_que_no_coincide(planilla):
+    mal = replace(
+        planilla,
+        local=_con_totales(planilla.local, faltasCometidas=99),
+        visitante=_con_totales(planilla.visitante, puntos=0),
+    )
+
+    recalculada = con_totales_recalculados(mal)
+
+    assert validar_totales(recalculada) == []
+    assert recalculada.local.totales == planilla.local.totales  # los minutos siguen en 200:00
+    assert recalculada.visitante.totales.puntos == sum(j.puntos for j in planilla.visitante.jugadores)
+
+
+def test_recalcular_una_planilla_que_coincide_la_deja_igual(planilla):
+    assert con_totales_recalculados(planilla) == planilla

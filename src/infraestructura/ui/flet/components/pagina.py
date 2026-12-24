@@ -124,6 +124,14 @@ def crear_vista_interna(page: ft.Page, sesion: SessionManager, ruta: str, conten
     )
 
 
+def contenido_desplazable(vista: ft.View) -> ft.Column:
+    """La columna con scroll de una vista de `crear_vista_interna`, para llevarla al principio con `scroll_to`."""
+    fila = vista.controls[0]
+    if not isinstance(fila, ft.Row) or not isinstance(fila.controls[-1], ft.Column):
+        raise TypeError("La vista no la armo crear_vista_interna")
+    return fila.controls[-1]
+
+
 def crear_vista_acceso(ruta: str, titulo: str, subtitulo: str, formulario: ft.Control) -> ft.View:
     """
     Arma login y registro: marca a la izquierda, formulario centrado a la derecha.
