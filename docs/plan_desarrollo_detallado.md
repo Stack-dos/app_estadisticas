@@ -1615,6 +1615,14 @@ Mapeo a `jugadorPartido`:
 | `FAL` `FC` / `FR`    | `faltasCometidas` / `faltasRecibidas`              |
 | `Num.`, `VAL`, `+/-` | no se guardan (ver la US-214)                      |
 
+**Variante de los Excel de la CABB de 2024** (verificada contra 184 archivos reales): el título
+dice `Estadisticas` sin tilde, a veces trae un guion sin espacio (`CORDOBA -ASOCIACIÓN`) y las
+columnas se llaman `Min`, `Def.`, `Ofe.`, `AS`, `PÉR`, `Com.`/`Rec.` (en `TAP` y en `FAL`) y `V`,
+sin `+/-` (21 columnas en vez de 22). Las 20 primeras significan lo mismo en los dos formatos, así
+que el lector acepta los dos. Un guion pegado de los dos lados es parte del dato (`MACABI-NOAR`).
+El fixture es `tests/integration/fixtures/planilla_partido_cabb_2024_anonima.xlsx`: un archivo
+real con los nombres y los clubes cambiados y sin los logos.
+
 **Fixtures anonimizados (vale para todas las US de ingesta):** los archivos de `data/` tienen
 nombres reales de jugadores menores de edad y no se suben al repositorio. Los fixtures de
 `tests/integration/fixtures/` son copias con el mismo formato y nombres inventados; cada US crea

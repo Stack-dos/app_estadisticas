@@ -22,9 +22,9 @@ from infraestructura.ingest.planilla_partido import (
     ENCABEZADOS,
     ERROR_SIN_TITULO,
     GRUPOS,
-    INICIO_TITULO,
     armar_equipo,
     armar_planilla,
+    es_inicio_titulo,
 )
 
 LINEA_GRUPOS = " ".join(GRUPOS)
@@ -63,7 +63,7 @@ def _leer_hasta_titulo(lineas: Iterator[str]) -> list[str]:
     leidas: list[str] = []
     for linea in lineas:
         leidas.append(linea)
-        if linea.startswith(INICIO_TITULO):
+        if es_inicio_titulo(linea):
             return leidas
     raise FormatoArchivoInvalidoError(ERROR_SIN_TITULO)
 

@@ -4,6 +4,7 @@ Cada lector saca del archivo el texto del titulo y la columna de nombres; `armar
 convierte en el DTO, asi los dos formatos dan exactamente el mismo resultado.
 """
 
+import re
 from collections.abc import Iterable
 
 from aplicacion.dtos.ingest_dto import ListadoJugadoresDTO
@@ -14,6 +15,9 @@ ENCABEZADO_NOMBRES = "Apellidos y Nombre"
 SEPARADOR_TITULO = " - "
 FORMATO_TITULO = "Jugadores - CLUB - CATEGORÍA - CIUDAD - COMPETENCIA - TEMPORADA - ORGANIZADOR - AÑO"
 PARTES_TITULO = 8  # "Jugadores" + los 7 datos
+# Separa datos un guion con espacio de al menos un lado: Gesdeportiva a veces exporta `CORDOBA -ASOCIACIÓN`, y
+# un guion pegado de los dos lados es parte del nombre (`MACABI-NOAR`).
+SEPARADOR_FLEXIBLE = re.compile(r"\s+-\s*|\s*-\s+")
 
 # Los dos lectores fallan con los mismos mensajes (US-210 AC3).
 ERROR_SIN_TITULO = f"No se encontró el título del listado (debe empezar con '{INICIO_TITULO}')."
@@ -23,6 +27,11 @@ ERROR_SIN_ENCABEZADO = f"No se encontró el encabezado '{ENCABEZADO_NOMBRES}' de
 def limpiar(texto: str) -> str:
     """Quita los espacios de los bordes y deja uno solo entre palabras."""
     return " ".join(texto.split())
+
+
+def partir_titulo(titulo: str) -> list[str]:
+    """Corta el titulo en sus datos limpios: `A - B -C` -> [`A`, `B`, `C`]; `A-B` queda entero."""
+    return [limpiar(parte) for parte in SEPARADOR_FLEXIBLE.split(titulo)]
 
 
 def armar_listado(titulo: str, nombres: Iterable[str]) -> ListadoJugadoresDTO:
@@ -40,7 +49,7 @@ def armar_listado(titulo: str, nombres: Iterable[str]) -> ListadoJugadoresDTO:
         FormatoArchivoInvalidoError: Si el titulo no tiene las 8 partes, no empieza con `Jugadores` o le falta
             un dato.
     """
-    partes = [limpiar(parte) for parte in titulo.split(SEPARADOR_TITULO)]
+    partes = partir_titulo(titulo)
     if len(partes) != PARTES_TITULO or partes[0] != INICIO_TITULO or "" in partes:
         raise FormatoArchivoInvalidoError(
             f"El título del listado no tiene el formato esperado ({FORMATO_TITULO}). Se leyó: '{limpiar(titulo)}'."
