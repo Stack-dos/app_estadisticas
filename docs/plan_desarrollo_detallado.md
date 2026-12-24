@@ -2050,14 +2050,18 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
     fecha, local y visitante) se rechaza con un aviso.
   - **AC5 — Reporte y log:** `IngestReportDTO` con registros procesados, jugadores
     creados/existentes/ambiguos y errores; el mismo detalle queda en el log (US-110).
-- **Decisión tomada (2026-10-31), reemplazada el 2026-12-20 (D2, F08):** ~~lo que se crea antes del
-  partido se guarda con otros métodos, cada uno con su propio commit~~. Ahora `confirmar()` corre dentro
-  de `UnidadDeTrabajo.transaccion()` (`src/aplicacion/servicios/unidad_de_trabajo.py`), igual que
+- **Decisión tomada (2026-12-20, F08; confirmada el 2026-12-24):** `confirmar()` corre dentro de
+  `UnidadDeTrabajo.transaccion()` (`src/aplicacion/servicios/unidad_de_trabajo.py`), igual que
   `ImportarListaBuenaFeUseCase.confirmar()`, `CargarPartidoUseCase` y todo caso de uso que escribe.
   Regla: los repositorios escriben pero **no confirman** (sin `commit()` ni `with conexion:`); confirma
   la unidad de trabajo, una sola vez, al terminar el caso de uso. Si un caso de uso usa a otro, solo
-  confirma la transacción de afuera. Motivo: con un commit por método, un corte a la mitad dejaba
-  jugadores sin vínculo que la reimportación no veía y duplicaba.
+  confirma la transacción de afuera. Motivo: si un corte a la mitad dejara guardada una parte, quedarían
+  jugadores sin vínculo que la reimportación no ve y duplica.
+- **Decisión tomada (2026-12-24) — composición:** el caso de uso no reescribe reglas: arma un
+  `ListadoJugadoresDTO` por equipo y usa `ImportarListaBuenaFeUseCase` (club, habilitación,
+  inscripción, jugadores) y después `CargarPartidoUseCase` (validaciones del boxscore y guardado). La
+  vista previa recibe la fecha (opcional) para avisar el duplicado antes de confirmar, y el duplicado
+  se busca con `PartidoRepositorio.buscar_por_club`, filtrando en memoria.
 - **Testing Mínimo:** _unitarias_ con repositorios falsos (club nuevo, jugador ambiguo, lista
   inexistente, totales que no coinciden, local invertido); _integración_: importar el fixture a
   SQLite en memoria, `preview` no cambia nada, reimportar se rechaza.
