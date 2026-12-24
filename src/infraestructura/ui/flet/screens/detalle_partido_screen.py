@@ -22,10 +22,11 @@ from aplicacion.dtos.partido_dto import BoxscoreFilaDTO, PartidoResumenDTO, Tota
 from aplicacion.servicios.session_manager import SessionManager
 from infraestructura.ui.flet.components.confirmacion import pedir_confirmacion
 from infraestructura.ui.flet.components.pagina import crear_pagina, crear_vista_interna
+from infraestructura.ui.flet.components.pastilla_resultado import crear_pastilla_resultado
 from infraestructura.ui.flet.components.puntos_por_cuarto import filas_cuartos
 from infraestructura.ui.flet.components.tabla_datos import crear_tabla_datos
 from infraestructura.ui.flet.errores import crear_etiqueta_error, ejecutar_mostrando_errores
-from infraestructura.ui.flet.estilo import ESPACIO, ESPACIO_CHICO, RADIO
+from infraestructura.ui.flet.estilo import ESPACIO, ESPACIO_CHICO, ESTILO_PELIGRO, RADIO
 from infraestructura.ui.flet.screens.carga_partido_screen import ruta_editar_partido
 
 RUTA_DETALLE_PARTIDO = "/partidos/ver"  # lleva el id al final: "/partidos/ver/5"
@@ -167,18 +168,7 @@ def crear_tarjeta_marcador(resumen: PartidoResumenDTO, nombre_club: str) -> ft.C
     ]
     if hay_resultado:
         gano_club = gano_local == (resumen.clubLocal == nombre_club)
-        controles.append(
-            ft.Container(
-                ft.Text(
-                    "Victoria" if gano_club else "Derrota",
-                    weight=ft.FontWeight.W_600,
-                    color=ft.Colors.ON_PRIMARY_CONTAINER if gano_club else ft.Colors.ON_ERROR_CONTAINER,
-                ),
-                bgcolor=ft.Colors.PRIMARY_CONTAINER if gano_club else ft.Colors.ERROR_CONTAINER,
-                border_radius=RADIO,
-                padding=ft.Padding.symmetric(horizontal=ESPACIO, vertical=4),
-            )
-        )
+        controles.append(crear_pastilla_resultado(gano_club))
     return ft.Container(
         key=TARJETA_MARCADOR,
         content=ft.Column(controles, horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=ESPACIO_CHICO),
@@ -245,6 +235,7 @@ def crear_detalle_partido_view(
             f"Se borra {resumen.clubLocal} {resumen.resultado} {resumen.clubVisitante} ({resumen.fecha}) con su "
             "boxscore y sus cuartos. No se puede deshacer.",
             al_confirmar,
+            peligroso=True,
         )
 
     acciones = ft.Row(
@@ -253,7 +244,7 @@ def crear_detalle_partido_view(
             ft.OutlinedButton(
                 "Editar partido", icon=ft.Icons.EDIT, on_click=lambda: page.navigate(ruta_editar_partido(id_partido))
             ),
-            ft.TextButton("Eliminar partido", icon=ft.Icons.DELETE_OUTLINE, on_click=_eliminar),
+            ft.TextButton("Eliminar partido", icon=ft.Icons.DELETE_OUTLINE, style=ESTILO_PELIGRO, on_click=_eliminar),
         ],
         spacing=ESPACIO,
         wrap=True,
@@ -264,13 +255,17 @@ def crear_detalle_partido_view(
     if partido.cuartos:
         columnas, filas = filas_cuartos(partido.cuartos, equipos)
         filas_q = [resaltar(f, len(f) - 1) for f in filas]  # el total
-        controles += [_titulo_seccion("Puntos por cuarto"), crear_tabla_datos(columnas, filas_q, clave=TABLA_CUARTOS)]
+        controles += [
+            _titulo_seccion("Puntos por cuarto"),
+            crear_tabla_datos(columnas, filas_q, numericas=columnas[1:], clave=TABLA_CUARTOS),
+        ]
 
     controles += [
         _titulo_seccion("Totales por equipo"),
         crear_tabla_datos(
             COLUMNAS_TOTALES,
             [resaltar(fila_totales(t), 2) for t in obtener_totales_uc.ejecutar(id_partido)],
+            numericas=COLUMNAS_TOTALES[2:],  # todas menos el equipo y el origen
             mensaje_vacio=SIN_BOXSCORE,
             clave=TABLA_TOTALES,
         ),
@@ -284,7 +279,9 @@ def crear_detalle_partido_view(
         if del_equipo:
             controles += [
                 _titulo_seccion(f"Boxscore · {nombre}"),
-                crear_tabla_datos(COLUMNAS_BOXSCORE, del_equipo, clave=clave_tabla_boxscore(nombre)),
+                crear_tabla_datos(
+                    COLUMNAS_BOXSCORE, del_equipo, numericas=COLUMNAS_BOXSCORE[1:], clave=clave_tabla_boxscore(nombre)
+                ),
             ]
 
     subtitulo = " · ".join(

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 import flet as ft
 
-from infraestructura.ui.flet.estilo import LOGO, NOMBRE_APP, TAMANIO_LOGO_MENU
+from infraestructura.ui.flet.estilo import FUENTE, LOGO, NOMBRE_APP, TAMANIO_LOGO_MENU, TAMANIO_MENU
 
 
 @dataclass(frozen=True)
@@ -80,6 +80,13 @@ def crear_menu_lateral(page: ft.Page, ruta_actual: str) -> ft.NavigationRail:
         destinations=[
             ft.NavigationRailDestination(icon=d.icono, selected_icon=d.icono_elegido, label=d.texto) for d in DESTINOS
         ],
+        # Un estilo propio reemplaza entero al de Material: sin letra ni color, en modo claro el texto sale blanco
+        unselected_label_text_style=ft.TextStyle(
+            size=TAMANIO_MENU, font_family=FUENTE, color=ft.Colors.ON_SURFACE_VARIANT
+        ),
+        selected_label_text_style=ft.TextStyle(
+            size=TAMANIO_MENU, font_family=FUENTE, color=ft.Colors.ON_SURFACE, weight=ft.FontWeight.W_600
+        ),
         on_change=al_elegir,
     )
     return menu

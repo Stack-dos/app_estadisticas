@@ -4,13 +4,14 @@ pdfplumber devuelve el texto linea por linea. En el PDF real:
 - los guiones vienen como guion blando (U+00AD): en el titulo, en `+/-` y en los numeros negativos;
 - el titulo ocupa dos lineas y la siguiente es el club del primer equipo;
 - la fila de grupos (`TC 2P`, `TC 3P`...) solo esta en el primer equipo, y falta el encabezado `Num.`;
+- si hay mas de una pagina, el membrete, el titulo y los encabezados se pueden repetir en cada una (#158);
 - cada jugador es una linea `14 *APELLIDOS, NOMBRES (CAP) 18:45 1 0/1 ...`: dorsal, `*` si fue titular, nombre,
   `(CAP)` si es el capitan y los 20 valores.
 Lo que significa cada valor lo resuelve `armar_fila`, igual que para el Excel (US-201).
 """
 
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 
 from aplicacion.dtos.ingest_dto import EquipoPlanillaDTO, PlanillaPartidoDTO
@@ -47,18 +48,23 @@ def leer_planilla_pdf(ruta: Path) -> PlanillaPartidoDTO:
     """
     # Un solo iterador que se va consumiendo, como en el Excel: el titulo, el primer equipo y el segundo
     lineas = lineas_de_pdf(ruta)
-    *titulo, club = [_buscar_titulo(lineas), *_leer_hasta_encabezados(lineas)]
+    *membrete, inicio_titulo = _leer_hasta_titulo(lineas)
+    *titulo, club = [inicio_titulo, *_leer_hasta_encabezados(lineas)]
+    # Desde aca, el membrete y el titulo solo pueden ser el comienzo de otra pagina
+    lineas = _sin_repetidas(lineas, [*membrete, *titulo])
     primero = _leer_equipo(club, lineas)
     club = ["", *_leer_hasta_encabezados(lineas)][-1]
     segundo = _leer_equipo(club, lineas)
     return armar_planilla(_unir_titulo(titulo), [primero, segundo])
 
 
-def _buscar_titulo(lineas: Iterator[str]) -> str:
-    """Avanza hasta la primera linea que empieza con `Estadísticas` y la devuelve."""
+def _leer_hasta_titulo(lineas: Iterator[str]) -> list[str]:
+    """Avanza hasta la primera linea que empieza con `Estadísticas` y devuelve lo leido. La ultima es esa."""
+    leidas: list[str] = []
     for linea in lineas:
+        leidas.append(linea)
         if linea.startswith(INICIO_TITULO):
-            return linea
+            return leidas
     raise FormatoArchivoInvalidoError(ERROR_SIN_TITULO)
 
 
@@ -77,8 +83,18 @@ def _leer_hasta_encabezados(lineas: Iterator[str]) -> list[str]:
     raise FormatoArchivoInvalidoError(f"No se encontraron los encabezados de un equipo ({LINEA_ENCABEZADOS}).")
 
 
+def _sin_repetidas(lineas: Iterable[str], repetidas: Sequence[str]) -> Iterator[str]:
+    return (linea for linea in lineas if linea not in repetidas)
+
+
 def _leer_equipo(club: str, lineas: Iterator[str]) -> EquipoPlanillaDTO:
-    return armar_equipo(_con_guiones(club), (_separar_celdas(_con_guiones(linea)) for linea in lineas))
+    """Lee los jugadores hasta `TOTALES`. Si el equipo sigue en otra pagina, saltea sus encabezados repetidos."""
+    filas = (
+        _con_guiones(linea)
+        for linea in _sin_repetidas(lineas, [club, LINEA_GRUPOS])
+        if not linea.startswith(INICIO_ENTRENADOR)
+    )
+    return armar_equipo(_con_guiones(club), map(_separar_celdas, _sin_repetidas(filas, [LINEA_ENCABEZADOS])))
 
 
 def _separar_celdas(linea: str) -> Sequence[str]:

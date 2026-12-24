@@ -62,9 +62,11 @@ from infraestructura.ui.flet.components.vista_previa_lista import (
 from infraestructura.ui.flet.errores import MENSAJE_ERROR_INESPERADO
 from infraestructura.ui.flet.screens.lista_buena_fe_screen import (
     CASILLAS_PLANTEL,
+    LISTA_VACIA,
     PANEL_IMPORTACION,
     PLANTEL_COMPLETO,
     PLANTEL_VACIO,
+    SIN_INSCRIPCIONES,
     TABLA_LISTA_BUENA_FE,
     TEXTO_BOTON_IMPORTAR,
     crear_lista_buena_fe_view,
@@ -647,3 +649,26 @@ def test_flujo_completo_sin_ventana_importar_fixture_resolver_ambiguo_y_reimport
     assert any("0 agregados a la lista, 20 ya estaban" in t for t in textos(vista))
     assert len(repo_comp.obtener_jugadores_lista(lista.idListaBuenaFe)) == 20
     assert db_conexion_sin_seed.execute("SELECT COUNT(*) FROM jugador").fetchone()[0] == 21  # 2 homonimos + 19 nuevos
+
+
+# ----------------------------------------------------------------------------- estados vacios (F16)
+
+
+def test_sin_inscripciones_ofrece_ir_a_inscribirse(armar, mocks, page):
+    mocks["listar_ins"].ejecutar.return_value = []
+
+    tabla = por_clave(armar(), TABLA_LISTA_BUENA_FE)
+
+    assert textos(tabla) == [SIN_INSCRIPCIONES]
+    boton(tabla, "Ir a inscripciones").on_click()
+    page.navigate.assert_called_once_with("/inscripciones")
+
+
+def test_una_lista_vacia_ofrece_importar_el_archivo(armar, mocks):
+    mocks["listar_lista"].ejecutar.return_value = []
+
+    tabla = por_clave(armar(), TABLA_LISTA_BUENA_FE)
+
+    assert textos(tabla) == [LISTA_VACIA]
+    asyncio.run(boton(tabla, TEXTO_BOTON_IMPORTAR).on_click())
+    mocks["selector"].pick_files.assert_called_once()

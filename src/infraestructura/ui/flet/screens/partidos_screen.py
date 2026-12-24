@@ -1,8 +1,8 @@
 """Pantalla de partidos del club activo (US-112): listado filtrado por competencia y categoria.
 
-US-113: el listado muestra el resultado. US-114 (ajuste con la maqueta): suma la categoria y el
-cuadradito G/P, el filtro de categoria ofrece todo el catalogo y "Ver" abre el detalle en su propia
-pantalla (`detalle_partido_screen.py`), donde estan editar y eliminar.
+US-113: el listado muestra el resultado. US-114 (ajuste con la maqueta): suma la categoria y si el club
+gano o perdio (desde F15, con la pastilla "Victoria" o "Derrota"), el filtro de categoria ofrece todo
+el catalogo y "Ver" abre el detalle en su propia pantalla (`detalle_partido_screen.py`), donde estan editar y eliminar.
 """
 
 import flet as ft
@@ -16,18 +16,19 @@ from aplicacion.dtos.competencia_dto import CompetenciaDTO
 from aplicacion.dtos.partido_dto import PartidoResumenDTO
 from aplicacion.servicios.session_manager import SessionManager
 from infraestructura.ui.flet.components.pagina import crear_pagina, crear_vista_interna
+from infraestructura.ui.flet.components.pastilla_resultado import crear_pastilla_resultado
 from infraestructura.ui.flet.components.tabla_datos import crear_tabla_datos
 from infraestructura.ui.flet.errores import crear_etiqueta_error
 from infraestructura.ui.flet.estilo import ESPACIO
 from infraestructura.ui.flet.screens.detalle_partido_screen import ruta_detalle_partido
 
+NINGUN_PARTIDO_CARGADO = "Todavía no cargaste partidos de este club. Empezá con «Cargar partido»."
 TABLA_PARTIDOS = "tabla_partidos"
-COLUMNAS_PARTIDOS = ("Fecha", "Competencia", "Cat.", "Local", "Resultado", "Visitante", "", "")
+COLUMNAS_PARTIDOS = ("Fecha", "Competencia", "Cat.", "Local", "Resultado", "", "Visitante", "")
 SIN_PARTIDOS = "No hay partidos para mostrar con los filtros elegidos."
 AVISO_CATEGORIA_PENDIENTE = (
     "Los partidos cargados antes de la carga por categoría todavía no tienen categoría asignada."
 )
-GANADO, PERDIDO = "G", "P"
 
 
 def fila_partido(partido: PartidoResumenDTO) -> tuple[str, str, str, str, str, str]:
@@ -42,36 +43,22 @@ def fila_partido(partido: PartidoResumenDTO) -> tuple[str, str, str, str, str, s
     )
 
 
-def resultado_del_club(partido: PartidoResumenDTO, nombre_club: str) -> str | None:
-    """Devuelve "G" si el club gano, "P" si perdio y None sin puntos cargados (no hay empates, US-114).
+def gano_el_club(partido: PartidoResumenDTO, nombre_club: str) -> bool | None:
+    """Dice si el club gano el partido; None si no tiene puntos cargados (no hay empates, US-114).
 
     Compara por nombre: los nombres de club son unicos (`ClubYaExisteError`).
     """
     if partido.puntosLocal is None or partido.puntosVisitante is None:
         return None
     gano_local = partido.puntosLocal > partido.puntosVisitante
-    return GANADO if gano_local == (partido.clubLocal == nombre_club) else PERDIDO
+    return gano_local == (partido.clubLocal == nombre_club)
 
 
-def crear_marca_resultado(resultado: str | None) -> ft.Control:
-    """Cuadradito "G" (color primario) o "P" (color de error) como en la maqueta; vacio sin resultado."""
-    if resultado is None:
-        return ft.Text("")
-    ganado = resultado == GANADO
-    return ft.Container(
-        content=ft.Text(
-            resultado,
-            size=12,
-            weight=ft.FontWeight.W_600,
-            color=ft.Colors.ON_PRIMARY_CONTAINER if ganado else ft.Colors.ON_ERROR_CONTAINER,
-        ),
-        width=24,
-        height=24,
-        border_radius=6,
-        alignment=ft.Alignment.CENTER,
-        bgcolor=ft.Colors.PRIMARY_CONTAINER if ganado else ft.Colors.ERROR_CONTAINER,
-        tooltip="Ganado" if ganado else "Perdido",
-    )
+def celdas_partido(partido: PartidoResumenDTO, nombre_club: str) -> tuple[str | ft.Control, ...]:
+    """Las celdas de `fila_partido` con la pastilla "Victoria" o "Derrota" al lado del resultado."""
+    *antes, resultado, visitante = fila_partido(partido)
+    gano = gano_el_club(partido, nombre_club)
+    return (*antes, resultado, "" if gano is None else crear_pastilla_resultado(gano), visitante)
 
 
 def filtrar_partidos(
@@ -141,6 +128,9 @@ def crear_partidos_view(
     def _boton_ver(partido: PartidoResumenDTO) -> ft.TextButton:
         return ft.TextButton("Ver", on_click=lambda: page.navigate(ruta_detalle_partido(partido.idPartido)))
 
+    def ir_a_cargar() -> None:
+        page.navigate("/partidos/cargar")
+
     def _redibujar_tabla() -> None:
         comp_sel = competencias_por_id.get(int(dd_competencia.value)) if dd_competencia.value else None
         cat_sel = categorias_por_id.get(int(dd_categoria.value)) if dd_categoria.value else None
@@ -159,15 +149,15 @@ def crear_partidos_view(
             aviso_filtro.value = ""
             aviso_filtro.visible = False
 
-        filas = [
-            (*fila_partido(p), crear_marca_resultado(resultado_del_club(p, club.nombre)), _boton_ver(p))
-            for p in visibles
-        ]
+        filas = [(*celdas_partido(p, club.nombre), _boton_ver(p)) for p in visibles]
         contenedor_tabla.controls = [
             crear_tabla_datos(
                 COLUMNAS_PARTIDOS,
                 filas,
-                mensaje_vacio=SIN_PARTIDOS,
+                numericas=("Resultado",),
+                # Con partidos cargados, si no se ve ninguno es por los filtros. El boton "Cargar partido" ya esta
+                # arriba: el estado vacio lo nombra en lugar de repetirlo
+                mensaje_vacio=SIN_PARTIDOS if partidos_cache else NINGUN_PARTIDO_CARGADO,
                 clave=TABLA_PARTIDOS,
             )
         ]
@@ -215,7 +205,7 @@ def crear_partidos_view(
                 [
                     dd_competencia,
                     dd_categoria,
-                    ft.FilledButton("Cargar partido", on_click=lambda: page.navigate("/partidos/cargar")),
+                    ft.FilledButton("Cargar partido", on_click=ir_a_cargar),
                 ],
                 spacing=ESPACIO,
                 wrap=True,
@@ -225,6 +215,5 @@ def crear_partidos_view(
             error,
             contenedor_tabla,
         ],
-        subtitulo=f"Club activo: {club.nombre}",
     )
     return crear_vista_interna(page, sesion, "/partidos", contenido)

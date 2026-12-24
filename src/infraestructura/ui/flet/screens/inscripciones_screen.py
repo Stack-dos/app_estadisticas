@@ -29,7 +29,7 @@ from infraestructura.ui.flet.components.pagina import crear_pagina, crear_vista_
 from infraestructura.ui.flet.components.subnav_torneos import crear_subnav_torneos
 from infraestructura.ui.flet.components.tabla_datos import crear_tabla_datos
 from infraestructura.ui.flet.errores import crear_etiqueta_error, ejecutar_mostrando_errores
-from infraestructura.ui.flet.estilo import ESPACIO
+from infraestructura.ui.flet.estilo import ESPACIO, ESTILO_PELIGRO
 
 TABLA_INSCRIPCIONES = "tabla_inscripciones"
 COLUMNAS_INSCRIPCIONES = ("Competencia", "Año", "Categoría", "Jugadores en la lista", "Acción")
@@ -164,9 +164,10 @@ def crear_inscripciones_view(
                 "Esto también eliminará su lista de buena fe asociada.",
                 al_confirmar,
                 texto_confirmar="Dar de baja",
+                peligroso=True,
             )
 
-        return ft.TextButton("Dar de baja", on_click=abrir_confirmacion)
+        return ft.TextButton("Dar de baja", style=ESTILO_PELIGRO, on_click=abrir_confirmacion)
 
     def _redibujar_tabla() -> None:
         anio_sel = int(dd_filtro_anio.value) if dd_filtro_anio.value else None
@@ -314,7 +315,6 @@ def crear_inscripciones_view(
             contenedor_tabla,
             error_tabla,
         ],
-        subtitulo=f"Club activo: {club.nombre}",
         lateral=lateral,
     )
     return crear_vista_interna(page, sesion, "/inscripciones", contenido)

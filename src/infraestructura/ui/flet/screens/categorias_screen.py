@@ -17,7 +17,7 @@ from infraestructura.ui.flet.components.pagina import crear_pagina, crear_vista_
 from infraestructura.ui.flet.components.subnav_torneos import crear_subnav_torneos
 from infraestructura.ui.flet.components.tabla_datos import crear_tabla_datos
 from infraestructura.ui.flet.errores import crear_etiqueta_error, ejecutar_mostrando_errores
-from infraestructura.ui.flet.estilo import ESPACIO
+from infraestructura.ui.flet.estilo import ESPACIO, ESTILO_PELIGRO
 
 TABLA_CATEGORIAS = "tabla_categorias"
 COLUMNAS_CATEGORIAS = ("Nombre", "Acción")
@@ -74,9 +74,10 @@ def crear_categorias_view(
                 "Eliminar categoría",
                 f"¿Querés eliminar la categoría '{cat.nombre}' del catálogo?",
                 al_confirmar,
+                peligroso=True,
             )
 
-        return ft.TextButton("Eliminar", on_click=abrir_confirmacion)
+        return ft.TextButton("Eliminar", style=ESTILO_PELIGRO, on_click=abrir_confirmacion)
 
     def refrescar() -> None:
         categorias = listar_categorias_uc.ejecutar()

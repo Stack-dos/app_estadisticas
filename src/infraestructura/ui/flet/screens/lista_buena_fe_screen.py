@@ -45,7 +45,7 @@ from infraestructura.ui.flet.components.vista_previa_lista import (
     etiqueta_jugador,
 )
 from infraestructura.ui.flet.errores import crear_etiqueta_error, ejecutar_mostrando_errores
-from infraestructura.ui.flet.estilo import ANCHO_FORMULARIO, ESPACIO, ESPACIO_CHICO
+from infraestructura.ui.flet.estilo import ANCHO_FORMULARIO, ESPACIO, ESPACIO_CHICO, ESTILO_PELIGRO
 
 TABLA_LISTA_BUENA_FE = "tabla_lista_buena_fe"
 CASILLAS_PLANTEL = "casillas_plantel_disponible"
@@ -54,8 +54,10 @@ SELECTOR_ARCHIVO_CLAVE = "file_picker_lista_buena_fe"
 TEXTO_BOTON_IMPORTAR = "Importar desde archivo"
 OPCION_CLUB_ARCHIVO = "__archivo__"
 COLUMNAS_LISTA = ("Jugador", "Año nac.", "Acción")
-SIN_INSCRIPCIONES = "El club activo todavía no tiene inscripciones. Inscribilo primero en Inscripciones."
-LISTA_VACIA = "Esta lista de buena fe todavía no tiene jugadores habilitados."
+SIN_INSCRIPCIONES = "Tu club todavía no está inscripto en ningún torneo, y cada inscripción tiene su lista."
+LISTA_VACIA = (
+    "Esta lista todavía no tiene jugadores. Marcalos en el panel de la derecha o importá el archivo de la liga."
+)
 PLANTEL_COMPLETO = "Todo el plantel del club ya está en esta lista."
 PLANTEL_VACIO = "El club no tiene jugadores. Cargalos en Jugadores."
 
@@ -170,7 +172,7 @@ def crear_lista_buena_fe_view(
 
     def _boton_quitar(jugador: JugadorDTO) -> ft.TextButton:
         # Funcion aparte para que cada boton capture su propio `jugador` y no el ultimo del bucle.
-        return ft.TextButton("Quitar", on_click=lambda: quitar(jugador))
+        return ft.TextButton("Quitar", style=ESTILO_PELIGRO, on_click=lambda: quitar(jugador))
 
     def vaciar_lista() -> None:
         if not dd_inscripcion.value:
@@ -192,6 +194,7 @@ def crear_lista_buena_fe_view(
             "¿Querés quitar a todos los jugadores habilitados de esta lista?",
             al_confirmar,
             texto_confirmar="Vaciar lista",
+            peligroso=True,
         )
 
     def dar_de_baja_inscripcion() -> None:
@@ -215,12 +218,21 @@ def crear_lista_buena_fe_view(
             "¿Querés dar de baja esta inscripción y eliminar su lista de buena fe?",
             al_confirmar,
             texto_confirmar="Dar de baja",
+            peligroso=True,
         )
 
     def refrescar_lista() -> None:
         """Recarga la tabla de jugadores y las acciones para la inscripcion seleccionada."""
         if not dd_inscripcion.value:
-            contenedor_tabla.controls = [ft.Text(SIN_INSCRIPCIONES, color=ft.Colors.ON_SURFACE_VARIANT)]
+            contenedor_tabla.controls = [
+                crear_tabla_datos(
+                    COLUMNAS_LISTA,
+                    [],
+                    mensaje_vacio=SIN_INSCRIPCIONES,
+                    accion_vacio=("Ir a inscripciones", lambda: page.navigate("/inscripciones")),
+                    clave=TABLA_LISTA_BUENA_FE,
+                )
+            ]
             acciones_lista.controls = []
             _refrescar_casillas(set())
             return
@@ -232,13 +244,16 @@ def crear_lista_buena_fe_view(
                 COLUMNAS_LISTA,
                 filas,
                 mensaje_vacio=LISTA_VACIA,
+                accion_vacio=(TEXTO_BOTON_IMPORTAR, elegir_archivo),
                 clave=TABLA_LISTA_BUENA_FE,
             )
         ]
         controles_acciones: list[ft.Control] = []
         if jugadores:
-            controles_acciones.append(ft.TextButton("Vaciar lista", on_click=vaciar_lista))
-        controles_acciones.append(ft.TextButton("Dar de baja inscripción", on_click=dar_de_baja_inscripcion))
+            controles_acciones.append(ft.TextButton("Vaciar lista", style=ESTILO_PELIGRO, on_click=vaciar_lista))
+        controles_acciones.append(
+            ft.TextButton("Dar de baja inscripción", style=ESTILO_PELIGRO, on_click=dar_de_baja_inscripcion)
+        )
         acciones_lista.controls = controles_acciones
 
     def _refrescar_casillas(ids_en_lista: set[int]) -> None:
@@ -530,7 +545,6 @@ def crear_lista_buena_fe_view(
             acciones_lista,
             error_tabla,
         ],
-        subtitulo=f"Club activo: {club.nombre}",
         lateral=lateral,
     )
     cargar_inicial()
