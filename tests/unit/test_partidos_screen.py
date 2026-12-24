@@ -441,7 +441,19 @@ def test_detalle_sin_cuartos_ni_boxscore(armar_detalle, mocks):
     assert SIN_BOXSCORE in textos(por_clave(vista, TABLA_BOXSCORE))
 
 
-def test_detalle_de_un_partido_ajeno_o_inexistente(armar_detalle, mocks):
+def test_detalle_de_un_partido_entre_otros_clubes_se_ve_sin_pastilla(armar_detalle, mocks):
+    ajeno = PartidoResumenDTO(5, "2024-01-01", None, "Liga", 2026, "Instituto", "Universitario", None, 60, 70)
+    mocks["listar_partidos"].ejecutar.return_value = [ajeno]
+    mocks["obtener_partido"].ejecutar.return_value = PARTIDO_1_DTO
+
+    vista = armar_detalle(5)
+
+    mocks["listar_partidos"].ejecutar.assert_called_once_with(None)
+    marcador = textos(por_clave(vista, TARJETA_MARCADOR))
+    assert "Instituto" in marcador and "Victoria" not in marcador and "Derrota" not in marcador
+
+
+def test_detalle_de_un_partido_inexistente(armar_detalle, mocks):
     vista = armar_detalle(99)
 
     assert PARTIDO_NO_ENCONTRADO in textos(vista)
