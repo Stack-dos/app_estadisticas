@@ -19,6 +19,8 @@ from infraestructura.ui.flet.estilo import (
     FUENTE,
     LOGO,
     LOGO_BLANCO,
+    VERDE_CLARO,
+    VERDE_OSCURO,
     aplicar_tema,
 )
 from infraestructura.ui.flet.screens.guia_screen import GUIA_NO_ENCONTRADA, leer_guia
@@ -53,6 +55,32 @@ def test_aplicar_tema_usa_la_misma_semilla_y_letra_en_claro_y_en_oscuro():
         assert tema.font_family == FUENTE
     assert FUENTE in page.fonts
     assert page.window.min_width <= page.window.width
+
+
+def luminancia(color: str) -> float:
+    """Luminancia relativa de un color "#RRGGBB", con la formula de WCAG 2."""
+    canales = [int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in canales)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contraste(uno: str, otro: str) -> float:
+    menor, mayor = sorted((luminancia(uno), luminancia(otro)))
+    return (mayor + 0.05) / (menor + 0.05)
+
+
+@pytest.mark.parametrize("verde", [VERDE_CLARO, VERDE_OSCURO])
+def test_el_verde_de_exito_cumple_contraste_aa(verde):
+    assert contraste(*verde) >= 4.5  # AA para texto normal
+
+
+def test_cada_modo_tiene_su_verde_de_exito():
+    page = MagicMock()
+
+    aplicar_tema(page)
+
+    for tema, verde in ((page.theme, VERDE_CLARO), (page.dark_theme, VERDE_OSCURO)):
+        assert (tema.color_scheme.tertiary_fixed, tema.color_scheme.on_tertiary_fixed) == verde
 
 
 # ----------------------------------------------------------------------------- pagina

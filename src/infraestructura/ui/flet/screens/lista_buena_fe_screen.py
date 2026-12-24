@@ -41,7 +41,7 @@ from infraestructura.ui.flet.components.pagina import crear_pagina, crear_vista_
 from infraestructura.ui.flet.components.subnav_torneos import crear_subnav_torneos
 from infraestructura.ui.flet.components.tabla_datos import crear_tabla_datos
 from infraestructura.ui.flet.errores import crear_etiqueta_error, ejecutar_mostrando_errores
-from infraestructura.ui.flet.estilo import ANCHO_FORMULARIO, ESPACIO, ESPACIO_CHICO, RADIO
+from infraestructura.ui.flet.estilo import ANCHO_FORMULARIO, ESPACIO, ESPACIO_CHICO, ESTILO_PELIGRO, RADIO
 
 TABLA_LISTA_BUENA_FE = "tabla_lista_buena_fe"
 CASILLAS_PLANTEL = "casillas_plantel_disponible"
@@ -192,7 +192,7 @@ def crear_lista_buena_fe_view(
 
     def _boton_quitar(jugador: JugadorDTO) -> ft.TextButton:
         # Funcion aparte para que cada boton capture su propio `jugador` y no el ultimo del bucle.
-        return ft.TextButton("Quitar", on_click=lambda: quitar(jugador))
+        return ft.TextButton("Quitar", style=ESTILO_PELIGRO, on_click=lambda: quitar(jugador))
 
     def vaciar_lista() -> None:
         if not dd_inscripcion.value:
@@ -214,6 +214,7 @@ def crear_lista_buena_fe_view(
             "¿Querés quitar a todos los jugadores habilitados de esta lista?",
             al_confirmar,
             texto_confirmar="Vaciar lista",
+            peligroso=True,
         )
 
     def dar_de_baja_inscripcion() -> None:
@@ -237,6 +238,7 @@ def crear_lista_buena_fe_view(
             "¿Querés dar de baja esta inscripción y eliminar su lista de buena fe?",
             al_confirmar,
             texto_confirmar="Dar de baja",
+            peligroso=True,
         )
 
     def refrescar_lista() -> None:
@@ -259,8 +261,10 @@ def crear_lista_buena_fe_view(
         ]
         controles_acciones: list[ft.Control] = []
         if jugadores:
-            controles_acciones.append(ft.TextButton("Vaciar lista", on_click=vaciar_lista))
-        controles_acciones.append(ft.TextButton("Dar de baja inscripción", on_click=dar_de_baja_inscripcion))
+            controles_acciones.append(ft.TextButton("Vaciar lista", style=ESTILO_PELIGRO, on_click=vaciar_lista))
+        controles_acciones.append(
+            ft.TextButton("Dar de baja inscripción", style=ESTILO_PELIGRO, on_click=dar_de_baja_inscripcion)
+        )
         acciones_lista.controls = controles_acciones
 
     def _refrescar_casillas(ids_en_lista: set[int]) -> None:

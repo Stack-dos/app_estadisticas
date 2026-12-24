@@ -14,6 +14,16 @@ import flet as ft
 
 COLOR_SEMILLA = "#4A5866"
 
+# Exito (F15): verde es bueno, rojo es malo o peligroso (`ft.Colors.ERROR`), gris es neutro. Material 3 no trae un
+# rol de exito: se usa uno que la app no usaba (`TERTIARY_FIXED`) y `crear_tema` le da un verde para cada modo.
+COLOR_EXITO_FONDO = ft.Colors.TERTIARY_FIXED
+COLOR_EXITO_TEXTO = ft.Colors.ON_TERTIARY_FIXED
+VERDE_CLARO = ("#C8E6C9", "#0B3D14")  # (fondo, texto) en modo claro
+VERDE_OSCURO = ("#1B4D25", "#C8F0CC")  # en modo oscuro
+
+# Links que borran datos ("Eliminar", "Quitar"...): se ven peligrosos antes del clic (F15)
+ESTILO_PELIGRO = ft.ButtonStyle(color=ft.Colors.ERROR, icon_color=ft.Colors.ERROR)
+
 # Letra: va empaquetada en src/assets/ (la app funciona sin internet). Ruta relativa a assets_dir.
 FUENTE = "IBM Plex Sans"
 ARCHIVO_FUENTE = "fuentes/IBMPlexSans.ttf"
@@ -49,9 +59,12 @@ VENTANA_ANCHO_MINIMO = 960
 VENTANA_ALTO_MINIMO = 600
 
 
-def crear_tema() -> ft.Theme:
+def crear_tema(*, oscuro: bool = False) -> ft.Theme:
     """
-    Arma el tema de Material 3 a partir de la semilla. Sirve para el modo claro y para el oscuro.
+    Arma el tema de Material 3 a partir de la semilla. Entre el claro y el oscuro solo cambia el verde de exito.
+
+    Args:
+        oscuro (bool): Si el tema es para el modo oscuro.
 
     Returns:
         ft.Theme: Paleta (variante tonal, la que Flet calcula por defecto), letra, campos con relleno
@@ -59,8 +72,11 @@ def crear_tema() -> ft.Theme:
     """
     esquinas = ft.RoundedRectangleBorder(radius=RADIO)
     estilo_boton = ft.ButtonStyle(shape=esquinas)
+    fondo_exito, texto_exito = VERDE_OSCURO if oscuro else VERDE_CLARO
     return ft.Theme(
         color_scheme_seed=COLOR_SEMILLA,
+        # Se suma a la paleta de la semilla: el resto de los roles queda igual
+        color_scheme=ft.ColorScheme(tertiary_fixed=fondo_exito, on_tertiary_fixed=texto_exito),
         font_family=FUENTE,
         input_decoration_theme=ft.InputDecorationTheme(
             filled=True,
@@ -78,7 +94,7 @@ def aplicar_tema(page: ft.Page) -> None:
     """
     Aplica a la ventana el tema, la letra y el tamaño. Lo llama `app.py` una sola vez, al arrancar.
 
-    El modo oscuro usa el mismo tema: sin `dark_theme`, si Windows esta en oscuro Flet pondria su
+    El modo oscuro usa la misma semilla: sin `dark_theme`, si Windows esta en oscuro Flet pondria su
     paleta azul por defecto. El resto del modo oscuro (elegirlo a mano, revisar cada pantalla) es de
     la US-401.
 
@@ -88,7 +104,7 @@ def aplicar_tema(page: ft.Page) -> None:
     page.title = NOMBRE_APP
     page.fonts = {FUENTE: ARCHIVO_FUENTE}
     page.theme = crear_tema()
-    page.dark_theme = crear_tema()
+    page.dark_theme = crear_tema(oscuro=True)
     page.window.width = VENTANA_ANCHO
     page.window.height = VENTANA_ALTO
     page.window.min_width = VENTANA_ANCHO_MINIMO

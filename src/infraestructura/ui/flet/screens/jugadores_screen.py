@@ -31,7 +31,7 @@ from infraestructura.ui.flet.components.confirmacion import pedir_confirmacion
 from infraestructura.ui.flet.components.pagina import crear_pagina, crear_vista_interna
 from infraestructura.ui.flet.components.tabla_datos import crear_tabla_datos
 from infraestructura.ui.flet.errores import crear_etiqueta_error, ejecutar_mostrando_errores
-from infraestructura.ui.flet.estilo import ESPACIO, ESPACIO_CHICO, RADIO
+from infraestructura.ui.flet.estilo import ESPACIO, ESPACIO_CHICO, ESTILO_PELIGRO, RADIO
 from utils import normalizar_texto
 
 TABLA_JUGADORES = "tabla_jugadores"
@@ -276,9 +276,12 @@ def crear_jugadores_view(
                 "Solo se puede eliminar si no tiene partidos ni figura en listas de buena fe.",
                 al_confirmar,
                 texto_confirmar="Eliminar",
+                peligroso=True,
             )
 
-        return ft.IconButton(icon=ft.Icons.DELETE_OUTLINE, tooltip="Eliminar", on_click=abrir_confirmacion)
+        return ft.IconButton(
+            icon=ft.Icons.DELETE_OUTLINE, tooltip="Eliminar", style=ESTILO_PELIGRO, on_click=abrir_confirmacion
+        )
 
     def _redibujar_tabla() -> None:
         """Dibuja la tabla segun el selector y el buscador (filtra en memoria, mientras se escribe)."""
