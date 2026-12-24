@@ -102,7 +102,7 @@ jobs:
         shell: bash
         env:
           PYTHONUTF8: "1"
-        run: uv run --locked --no-dev --with flet-cli==1.1.2 flet build windows --yes --no-rich-output
+        run: uv run --locked --no-dev --with flet-cli==1.1.4 flet build windows --yes --no-rich-output
 
       # El .zip lleva una carpeta StatsPro adentro: al descomprimir no se desparraman los archivos.
       - name: Armar el .zip portable
@@ -156,7 +156,7 @@ jobs:
       - name: flet build linux
         env:
           PYTHONUTF8: "1"
-        run: uv run --locked --no-dev --with flet-cli==1.1.2 flet build linux --yes --no-rich-output
+        run: uv run --locked --no-dev --with flet-cli==1.1.4 flet build linux --yes --no-rich-output
 
       - name: Armar el .deb
         run: bash empaquetado/linux/armar_deb.sh "$VERSION" build/linux dist
