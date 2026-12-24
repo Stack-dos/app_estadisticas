@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 
 import flet as ft
 import pytest
-from ayudantes_flet import boton, desplegable, por_clave, textos
+from ayudantes_flet import boton, controles, desplegable, por_clave, textos
 
 from aplicacion.casos_uso.eliminar_partido import EliminarPartidoUseCase
 from aplicacion.casos_uso.listar_categorias import ListarCategoriasUseCase
@@ -44,6 +44,7 @@ from infraestructura.ui.flet.screens.detalle_partido_screen import (
 )
 from infraestructura.ui.flet.screens.partidos_screen import (
     AVISO_CATEGORIA_PENDIENTE,
+    NINGUN_PARTIDO_CARGADO,
     SIN_PARTIDOS,
     TABLA_PARTIDOS,
     crear_partidos_view,
@@ -214,6 +215,10 @@ def armar_detalle(page, mocks, sesion):
     )
 
 
+def columnas_numericas(tabla: ft.DataTable) -> list[str]:
+    return [c.label.value for c in tabla.columns if c.numeric]
+
+
 def test_fila_partido_y_fila_boxscore_formatean_sin_ids():
     assert fila_partido(PARTIDO_2) == ("2026-06-15", "Asociativo 2026", "U17", "Instituto", "—", "Atenas")
     assert fila_partido(PARTIDO_1)[3:6] == ("Atenas", "72 - 65", "Universitario")
@@ -286,7 +291,23 @@ def test_lista_partidos_y_filtra_solo_competencias_con_inscripcion(armar, mocks)
     # Si no hay partidos, muestra estado vacio
     mocks["listar_partidos"].ejecutar.return_value = []
     vista_vacia = armar()
-    assert SIN_PARTIDOS in textos(por_clave(vista_vacia, TABLA_PARTIDOS))
+    tabla_vacia = por_clave(vista_vacia, TABLA_PARTIDOS)
+    assert NINGUN_PARTIDO_CARGADO in textos(tabla_vacia)
+    # El boton "Cargar partido" ya esta arriba: la tabla vacia no lo repite
+    assert not any(isinstance(c, ft.FilledTonalButton) for c in controles(tabla_vacia))
+
+
+def test_si_los_filtros_no_dejan_ninguno_no_ofrece_cargar_un_partido(armar, mocks):
+    mocks["listar_partidos"].ejecutar.return_value = [PARTIDO_1]
+    vista = armar()
+
+    dd_cat = desplegable(vista, "Filtrar por categoría")
+    dd_cat.value = str(U17.idCategoria)
+    dd_cat.on_select()
+
+    tabla = por_clave(vista, TABLA_PARTIDOS)
+    assert textos(tabla) == [SIN_PARTIDOS]
+    assert not any(isinstance(c, ft.FilledTonalButton) for c in controles(tabla))
 
 
 def test_muestra_aviso_si_se_filtra_por_categoria_y_los_partidos_no_tienen_categoria(armar, mocks):
@@ -335,6 +356,10 @@ def test_boton_cargar_partido_navega_a_la_pantalla_de_carga(armar, page):
     boton(vista, "Cargar partido").on_click()
 
     page.navigate.assert_called_once_with("/partidos/cargar")
+
+
+def test_el_resultado_se_alinea_a_la_derecha(armar):
+    assert columnas_numericas(por_clave(armar(), TABLA_PARTIDOS)) == ["Resultado"]
 
 
 # ----------------------------------------------------------------------------- detalle del partido (US-114)
@@ -396,3 +421,13 @@ def test_eliminar_partido_pide_confirmar_borra_y_vuelve_al_listado(armar_detalle
 
     mocks["eliminar"].ejecutar.assert_called_once_with(1)
     page.navigate.assert_called_once_with("/partidos")
+
+
+def test_en_el_detalle_los_numeros_se_alinean_a_la_derecha(armar_detalle):
+    vista = armar_detalle()
+
+    assert columnas_numericas(por_clave(vista, TABLA_CUARTOS)) == ["Q1", "Q2", "Total"]
+    totales = por_clave(vista, TABLA_TOTALES)
+    assert [c.label.value for c in totales.columns if not c.numeric] == ["Equipo", "Origen"]
+    boxscore = por_clave(vista, clave_tabla_boxscore("Atenas"))
+    assert [c.label.value for c in boxscore.columns if not c.numeric] == ["Jugador"]

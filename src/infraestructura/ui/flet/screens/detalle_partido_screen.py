@@ -255,13 +255,17 @@ def crear_detalle_partido_view(
     if partido.cuartos:
         columnas, filas = filas_cuartos(partido.cuartos, equipos)
         filas_q = [resaltar(f, len(f) - 1) for f in filas]  # el total
-        controles += [_titulo_seccion("Puntos por cuarto"), crear_tabla_datos(columnas, filas_q, clave=TABLA_CUARTOS)]
+        controles += [
+            _titulo_seccion("Puntos por cuarto"),
+            crear_tabla_datos(columnas, filas_q, numericas=columnas[1:], clave=TABLA_CUARTOS),
+        ]
 
     controles += [
         _titulo_seccion("Totales por equipo"),
         crear_tabla_datos(
             COLUMNAS_TOTALES,
             [resaltar(fila_totales(t), 2) for t in obtener_totales_uc.ejecutar(id_partido)],
+            numericas=COLUMNAS_TOTALES[2:],  # todas menos el equipo y el origen
             mensaje_vacio=SIN_BOXSCORE,
             clave=TABLA_TOTALES,
         ),
@@ -275,7 +279,9 @@ def crear_detalle_partido_view(
         if del_equipo:
             controles += [
                 _titulo_seccion(f"Boxscore · {nombre}"),
-                crear_tabla_datos(COLUMNAS_BOXSCORE, del_equipo, clave=clave_tabla_boxscore(nombre)),
+                crear_tabla_datos(
+                    COLUMNAS_BOXSCORE, del_equipo, numericas=COLUMNAS_BOXSCORE[1:], clave=clave_tabla_boxscore(nombre)
+                ),
             ]
 
     subtitulo = " · ".join(

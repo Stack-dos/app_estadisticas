@@ -40,7 +40,7 @@ COINCIDENCIAS_ALTA = "coincidencias_alta_jugador"
 DEL_CLUB, TODOS_LOS_CLUBES = "club", "todos"
 COLUMNAS_JUGADORES = ("Jugador", "Año nac.", "Acciones")
 COLUMNAS_TODOS = ("Jugador", "Año nac.", "Club actual", "Acciones")
-SIN_JUGADORES = "Este club todavía no tiene jugadores."
+SIN_JUGADORES = "Este club todavía no tiene jugadores. Cargá el primero con «Nuevo jugador»."
 SIN_COINCIDENCIAS = "No se encontraron jugadores con ese nombre."
 SIN_CLUB = "Sin club"
 
@@ -308,7 +308,8 @@ def crear_jugadores_view(
                 )
                 for j in visibles
             ]
-            vacio = SIN_COINCIDENCIAS if consulta.strip() else SIN_JUGADORES
+            # El boton "Nuevo jugador" ya esta arriba: el estado vacio lo nombra en lugar de repetirlo
+            vacio = SIN_COINCIDENCIAS if plantel else SIN_JUGADORES
         contenedor_tabla.controls = [crear_tabla_datos(columnas, filas, mensaje_vacio=vacio, clave=TABLA_JUGADORES)]
 
     def refrescar_plantel() -> None:

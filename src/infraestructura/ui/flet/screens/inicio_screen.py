@@ -111,7 +111,11 @@ def crear_inicio_view(
             wrap=True,
         )
         tabla_lideres = crear_tabla_datos(
-            COLUMNAS_LIDERES, [fila_lider(lider) for lider in lideres], mensaje_vacio=SIN_LIDERES, clave=TABLA_LIDERES
+            COLUMNAS_LIDERES,
+            [fila_lider(lider) for lider in lideres],
+            numericas=COLUMNAS_LIDERES[1:],  # todas menos el jugador
+            mensaje_vacio=SIN_LIDERES,
+            clave=TABLA_LIDERES,
         )
         controles += [
             accesos,

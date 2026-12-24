@@ -160,7 +160,10 @@ def test_muestra_el_plantel_del_club_activo_y_estado_vacio(armar, mocks):
 
     mocks["listar"].ejecutar.return_value = []
     vista_vacia = armar()
-    assert SIN_JUGADORES in textos(por_clave(vista_vacia, TABLA_JUGADORES))
+    tabla_vacia = por_clave(vista_vacia, TABLA_JUGADORES)
+    assert SIN_JUGADORES in textos(tabla_vacia)
+    # El boton "Nuevo jugador" ya esta arriba: la tabla vacia no lo repite
+    assert not any(isinstance(c, ft.FilledTonalButton) for c in controles(tabla_vacia))
 
 
 def test_alta_sin_coincidencias_registra_y_vincula_al_club_activo(page, armar, mocks):
