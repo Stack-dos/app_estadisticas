@@ -34,7 +34,7 @@ TABLA_CUARTOS = "tabla_cuartos_partido"
 TABLA_TOTALES = "tabla_totales_partido"
 TABLA_BOXSCORE = "tabla_boxscore"
 TARJETA_MARCADOR = "tarjeta_marcador_partido"
-PARTIDO_NO_ENCONTRADO = "No se encontró el partido: puede que se haya eliminado o que no sea de tu club."
+PARTIDO_NO_ENCONTRADO = "No se encontró el partido: puede que se haya eliminado."
 SIN_BOXSCORE = "Este partido todavía no tiene estadísticas cargadas en el boxscore."
 COLUMNAS_BOXSCORE = (
     "Jugador",
@@ -166,7 +166,8 @@ def crear_tarjeta_marcador(resumen: PartidoResumenDTO, nombre_club: str) -> ft.C
             spacing=ESPACIO,
         )
     ]
-    if hay_resultado:
+    # Sin pastilla si el club activo no jugo este partido (US-232: se ven los de todos los clubes)
+    if hay_resultado and nombre_club in (resumen.clubLocal, resumen.clubVisitante):
         gano_club = gano_local == (resumen.clubLocal == nombre_club)
         controles.append(crear_pastilla_resultado(gano_club))
     return ft.Container(
@@ -189,7 +190,7 @@ def crear_detalle_partido_view(
     id_partido: int,
 ) -> ft.View:
     """
-    Arma la pantalla de detalle de un partido del club activo. Exige sesion y club activo.
+    Arma la pantalla de detalle de un partido, de cualquier club. Exige sesion y club activo.
 
     Args:
         page (ft.Page): La ventana, para navegar y redibujar.
@@ -210,9 +211,9 @@ def crear_detalle_partido_view(
 
     error = crear_etiqueta_error()
     volver = ft.TextButton("Volver a partidos", icon=ft.Icons.ARROW_BACK, on_click=lambda: page.navigate("/partidos"))
-    # Solo se muestran partidos del club activo: el resumen sale de sus partidos.
+    # De cualquier club: el listado deja ver los partidos de todos (US-232).
     resumen: PartidoResumenDTO | None = next(
-        (p for p in listar_partidos_uc.ejecutar(club.idClub) if p.idPartido == id_partido), None
+        (p for p in listar_partidos_uc.ejecutar(None) if p.idPartido == id_partido), None
     )
     partido = obtener_partido_uc.ejecutar(id_partido) if resumen is not None else None
     if resumen is None or partido is None:

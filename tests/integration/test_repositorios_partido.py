@@ -106,6 +106,12 @@ def test_resumen_por_club_de_un_club_sin_partidos_es_una_lista_vacia(db_conexion
     assert SqlitePartidoRepositorio(db_conexion).resumen_por_club(999) == []
 
 
+def test_resumen_sin_club_trae_los_partidos_de_todos_los_clubes(db_conexion):
+    (cantidad,) = db_conexion.execute("SELECT COUNT(*) FROM partido").fetchone()
+
+    assert len(SqlitePartidoRepositorio(db_conexion).resumen_por_club(None)) == cantidad > 0
+
+
 def test_obtener_boxscore_partido_lee_vista_con_datos_del_seed(db_conexion):
     """El partido 1 del seed tiene 2 filas en jugadorPartido (club 1 y club 2)."""
     uc = ObtenerBoxscorePartidoUseCase(SqlitePartidoRepositorio(db_conexion))

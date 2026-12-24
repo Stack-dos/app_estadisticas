@@ -8,6 +8,7 @@ from ayudantes_flet import boton, controles, desplegable, por_clave, textos
 
 from aplicacion.casos_uso.eliminar_partido import EliminarPartidoUseCase
 from aplicacion.casos_uso.listar_categorias import ListarCategoriasUseCase
+from aplicacion.casos_uso.listar_clubes import ListarClubesUseCase
 from aplicacion.casos_uso.listar_competencias import ListarCompetenciasUseCase
 from aplicacion.casos_uso.listar_inscripciones_club import ListarInscripcionesClubUseCase
 from aplicacion.casos_uso.obtener_boxscore_partido import ObtenerBoxscorePartidoUseCase
@@ -45,8 +46,10 @@ from infraestructura.ui.flet.screens.detalle_partido_screen import (
 from infraestructura.ui.flet.screens.partidos_screen import (
     AVISO_CATEGORIA_PENDIENTE,
     NINGUN_PARTIDO_CARGADO,
+    NINGUN_PARTIDO_DEL_CLUB,
     SIN_PARTIDOS,
     TABLA_PARTIDOS,
+    TODOS_LOS_CLUBES,
     crear_partidos_view,
     fila_partido,
     filtrar_partidos,
@@ -185,6 +188,9 @@ def mocks():
         "listar_ins": listar_ins,
         "listar_comp": listar_comp,
         "listar_cat": listar_cat,
+        "listar_clubes": MagicMock(
+            spec=ListarClubesUseCase, **{"ejecutar.return_value": [ClubDTO(8, "Universitario"), ClubDTO(7, "Atenas")]}
+        ),
         "eliminar": MagicMock(spec=EliminarPartidoUseCase, **{"ejecutar.return_value": True}),
     }
 
@@ -194,6 +200,7 @@ def armar(page, mocks, sesion):
     return lambda: crear_partidos_view(
         page,
         mocks["listar_partidos"],
+        mocks["listar_clubes"],
         mocks["listar_ins"],
         mocks["listar_comp"],
         mocks["listar_cat"],
@@ -257,6 +264,7 @@ def test_exige_club_activo(page, mocks):
         crear_partidos_view(
             page,
             mocks["listar_partidos"],
+            mocks["listar_clubes"],
             mocks["listar_ins"],
             mocks["listar_comp"],
             mocks["listar_cat"],
@@ -295,6 +303,48 @@ def test_lista_partidos_y_filtra_solo_competencias_con_inscripcion(armar, mocks)
     assert NINGUN_PARTIDO_CARGADO in textos(tabla_vacia)
     # El boton "Cargar partido" ya esta arriba: la tabla vacia no lo repite
     assert not any(isinstance(c, ft.FilledTonalButton) for c in controles(tabla_vacia))
+
+
+def test_el_desplegable_club_arranca_en_el_activo_y_ofrece_todos_y_cada_club(armar):
+    dd_club = desplegable(armar(), "Club")
+
+    assert dd_club.value == "7"
+    assert [o.text for o in dd_club.options] == ["Todos los clubes", "Atenas (club activo)", "Universitario"]
+
+
+def test_ver_todos_los_clubes_trae_todos_los_partidos_sin_pastilla_y_con_todas_las_competencias(armar, mocks):
+    vista = armar()
+    dd_comp = desplegable(vista, "Filtrar por competencia")
+    dd_comp.value = "10"
+    dd_comp.on_select()
+
+    dd_club = desplegable(vista, "Club")
+    dd_club.value = TODOS_LOS_CLUBES
+    dd_club.on_select()
+
+    mocks["listar_partidos"].ejecutar.assert_called_with(None)
+    assert "Torneo Ajeno (2026)" in [o.text for o in dd_comp.options]
+    assert dd_comp.value == "10"  # la competencia sigue disponible: el filtro se conserva
+    tabla = por_clave(vista, TABLA_PARTIDOS)
+    assert not any(t in ("Victoria", "Derrota") for t in textos(tabla))
+
+
+def test_ver_otro_club_usa_sus_inscripciones_y_su_mensaje_vacio(armar, mocks):
+    vista = armar()
+    dd_comp = desplegable(vista, "Filtrar por competencia")
+    dd_comp.value = "11"
+    dd_comp.on_select()
+    mocks["listar_partidos"].ejecutar.return_value = []
+    mocks["listar_ins"].ejecutar.return_value = [INS_LIGA_U21]
+
+    dd_club = desplegable(vista, "Club")
+    dd_club.value = "8"
+    dd_club.on_select()
+
+    mocks["listar_partidos"].ejecutar.assert_called_with(8)
+    mocks["listar_ins"].ejecutar.assert_called_with(8)
+    assert dd_comp.value == ""  # Asociativo no es de Universitario
+    assert NINGUN_PARTIDO_DEL_CLUB in textos(por_clave(vista, TABLA_PARTIDOS))
 
 
 def test_si_los_filtros_no_dejan_ninguno_no_ofrece_cargar_un_partido(armar, mocks):
@@ -391,7 +441,19 @@ def test_detalle_sin_cuartos_ni_boxscore(armar_detalle, mocks):
     assert SIN_BOXSCORE in textos(por_clave(vista, TABLA_BOXSCORE))
 
 
-def test_detalle_de_un_partido_ajeno_o_inexistente(armar_detalle, mocks):
+def test_detalle_de_un_partido_entre_otros_clubes_se_ve_sin_pastilla(armar_detalle, mocks):
+    ajeno = PartidoResumenDTO(5, "2024-01-01", None, "Liga", 2026, "Instituto", "Universitario", None, 60, 70)
+    mocks["listar_partidos"].ejecutar.return_value = [ajeno]
+    mocks["obtener_partido"].ejecutar.return_value = PARTIDO_1_DTO
+
+    vista = armar_detalle(5)
+
+    mocks["listar_partidos"].ejecutar.assert_called_once_with(None)
+    marcador = textos(por_clave(vista, TARJETA_MARCADOR))
+    assert "Instituto" in marcador and "Victoria" not in marcador and "Derrota" not in marcador
+
+
+def test_detalle_de_un_partido_inexistente(armar_detalle, mocks):
     vista = armar_detalle(99)
 
     assert PARTIDO_NO_ENCONTRADO in textos(vista)

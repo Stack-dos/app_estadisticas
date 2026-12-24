@@ -53,8 +53,8 @@ class PartidoRepositorio(ABC):
         pass
 
     @abstractmethod
-    def resumen_por_club(self, id_club: int) -> list[PartidoResumen]:
-        "Lista los partidos de un club (local o visitante) con los nombres de la competencia y de los clubes"
+    def resumen_por_club(self, id_club: int | None) -> list[PartidoResumen]:
+        "Lista los partidos de un club (local o visitante), o los de todos con `None`, con competencia y clubes"
         pass
 
     @abstractmethod

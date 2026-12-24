@@ -360,7 +360,7 @@ def test_la_ruta_de_detalle_dibuja_ese_partido(page, deps):
     page.route = "/partidos/ver/5"
     page.on_route_change()
 
-    deps.listar_partidos_uc.ejecutar.assert_called_with(7)
+    deps.listar_partidos_uc.ejecutar.assert_called_with(None)  # el detalle busca entre los de todos los clubes (US-232)
     assert [v.route for v in page.views] == ["/partidos/ver/5"]
 
 

@@ -73,6 +73,14 @@ def test_listar_partidos_muestra_los_nombres_de_la_competencia_y_de_los_clubes(r
     repo_partido.resumen_por_club.assert_called_once_with(1)
 
 
+def test_listar_partidos_sin_club_pide_los_de_todos(repo_partido):
+    repo_partido.resumen_por_club.return_value = []
+
+    ListarPartidosPorClubUseCase(repo_partido).ejecutar(None)
+
+    repo_partido.resumen_por_club.assert_called_once_with(None)
+
+
 def test_listar_partidos_sin_partidos_devuelve_lista_vacia(repo_partido):
     repo_partido.resumen_por_club.return_value = []
 
