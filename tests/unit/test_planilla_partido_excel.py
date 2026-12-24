@@ -13,6 +13,8 @@ from infraestructura.ingest.planilla_partido import ENCABEZADOS, ENCABEZADOS_202
 from infraestructura.ingest.planilla_partido_excel import filas_con_texto, leer_equipo, leer_planilla_excel
 
 FIXTURE = Path(__file__).parents[1] / "integration" / "fixtures" / "planilla_partido_anonima.xlsx"
+# Un Excel real de la CABB de 2024 con los nombres cambiados: titulo sin tilde, `CORDOBA -ASOCIACIÓN` y 21 columnas
+FIXTURE_CABB_2024 = FIXTURE.with_name("planilla_partido_cabb_2024_anonima.xlsx")
 
 # Todos los valores distintos, para que un mapeo cruzado entre columnas no pase desapercibido
 VALORES = (
@@ -146,6 +148,16 @@ def test_lee_una_planilla_con_el_titulo_como_lo_exporta_la_cabb(tmp_path):
     planilla = leer_planilla_excel(_guardar_hoja(tmp_path / "cabb.xlsx", [titulo, *EQUIPO_A, *EQUIPO_B]))
 
     assert planilla == leer_planilla_excel(_guardar_hoja(tmp_path / "normal.xlsx", [TITULO, *EQUIPO_A, *EQUIPO_B]))
+
+
+def test_lee_un_excel_real_de_la_cabb_de_2024():
+    planilla = leer_planilla_excel(FIXTURE_CABB_2024)
+
+    assert (planilla.local.club, planilla.visitante.club) == ("CLUB LOS AROMOS", "DEPORTIVO LA RIBERA")
+    assert (planilla.ciudad, planilla.competencia, planilla.temporada) == ("CORDOBA", "ASOCIACIÓN", "2024")
+    assert (len(planilla.local.jugadores), len(planilla.visitante.jugadores)) == (10, 12)
+    assert sum(jugador.puntos for jugador in planilla.local.jugadores) == planilla.local.totales.puntos == 35
+    assert sum(jugador.puntos for jugador in planilla.visitante.jugadores) == planilla.visitante.totales.puntos == 111
 
 
 def test_el_local_lo_dice_el_titulo_y_no_el_orden_de_los_bloques(tmp_path):
