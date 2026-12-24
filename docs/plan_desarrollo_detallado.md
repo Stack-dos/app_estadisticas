@@ -2090,6 +2090,22 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   partido; el segundo se rechaza como duplicado.
 - **Archivos:** `src/infraestructura/ui/flet/screens/import_screen.py`,
   `src/infraestructura/ui/flet/components/vista_previa_planilla.py`, menú lateral y composition root.
+- **Decisión tomada (2026-12-24):**
+  - La entrada va en el menú lateral, aparte de Partidos, en la ruta `/partidos/importar`, y **no pide
+    club activo**: la planilla puede ser de dos clubes que no son del usuario.
+  - El boxscore se muestra de solo lectura (`crear_tabla_datos`, con la fila `TOTALES`): corregir
+    valores sería otra historia y rompería la comparación contra `TOTALES`.
+  - Los desplegables de ambiguos son los de la US-213 (`desplegable_ambiguo`, `fila_ambiguo`, ahora
+    públicos en `vista_previa_lista.py`).
+  - Competencia y categoría se sugieren por nombre (y año) sin mayúsculas ni tildes; si no coinciden,
+    va la primera y se avisa la diferencia.
+  - La vista previa se vuelve a pedir al cambiar competencia, categoría o "invertir", y la fecha al
+    salir del campo (a medio escribir no es válida). Sin fecha válida no se sabe si está cargado.
+  - "Confirmar" queda deshabilitado si falta resolver un ambiguo, si no coincide con `TOTALES` o si
+    el partido ya está cargado; los errores de `confirmar()` se muestran igual en pantalla.
+  - Al confirmar se queda en la pantalla con el resumen: el detalle del partido filtra por el club
+    activo y un partido entre dos clubes ajenos podría no abrirse ahí.
+  - El testing manual guiado quedó también automatizado en `tests/unit/test_import_screen.py`.
 
 #### US-207 — Carga Masiva de Planillas de Partido
 
