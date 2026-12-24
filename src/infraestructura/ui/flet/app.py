@@ -77,6 +77,7 @@ from infraestructura.repositorios.sqlite_jugador_repositorio import SqliteJugado
 from infraestructura.repositorios.sqlite_partido_repositorio import SqlitePartidoRepositorio
 from infraestructura.repositorios.sqlite_usuario_repositorio import SqliteUsuarioRepositorio
 from infraestructura.security.password_hasher import Pbkdf2PasswordHasher
+from infraestructura.ui.flet.barra_superior import crear_barra_superior
 from infraestructura.ui.flet.components.aviso_version import buscar_version_en_segundo_plano
 from infraestructura.ui.flet.errores import registrar_error
 from infraestructura.ui.flet.estilo import aplicar_tema
@@ -345,6 +346,20 @@ def armar_aviso_version(ruta_estado: Path) -> Callable[[ft.Page], None] | None:
     return lambda page: buscar_version_en_segundo_plano(page, buscar_uc, omitir_uc)
 
 
+def ruta_tras_cambiar_club(ruta: str) -> str:
+    """
+    A donde ir despues de cambiar de club desde la barra: la misma pantalla, salvo la de un partido.
+
+    Args:
+        ruta (str): La ruta en la que estaba el usuario.
+
+    Returns:
+        str: La misma ruta, o "/partidos" si era la de un partido (ese partido es del club anterior).
+    """
+    _, id_ruta = separar_ruta(ruta)
+    return RUTA_PARTIDOS if id_ruta is not None else ruta
+
+
 def crear_vista_error(ruta: str, mensaje: str, al_volver: Callable[[], None]) -> ft.View:
     """
     Pantalla que reemplaza a la que no se pudo armar: el mensaje y un boton para volver a Inicio.
@@ -530,6 +545,10 @@ def _main(page: ft.Page, deps: Dependencias, aviso_version: Callable[[ft.Page], 
         base, id_ruta = separar_ruta(destino)
         try:
             nueva_vista = rutas_con_id[base](id_ruta) if id_ruta is not None else rutas[destino]()
+            if nueva_vista.appbar is not None:
+                # La barra se rearma aca y no en cada pantalla: asi los clubes llegan una vez, desde `deps` (F17)
+                clubes = deps.listar_clubes_uc.ejecutar(deps.sesion.usuario_actual().idUsuario)
+                nueva_vista.appbar = crear_barra_superior(page, deps.sesion, clubes, _elegir_club)
         except Exception as e:
             # Frontera de errores de la navegacion: las pantallas llaman a casos de uso mientras se arman,
             # fuera de `ejecutar_mostrando_errores`. Sin esto Flet muestra el traceback y cierra la sesion.
@@ -537,6 +556,24 @@ def _main(page: ft.Page, deps: Dependencias, aviso_version: Callable[[ft.Page], 
         page.views.clear()
         page.views.append(nueva_vista)
         page.update()
+
+    def _elegir_club(id_club: int) -> None:
+        """Handler del menu de clubes de la barra: cambia el club activo y redibuja (F17)."""
+        with nueva_accion("cambiar_club"):
+            try:
+                elegido = deps.cambiar_club_uc.ejecutar(deps.sesion.usuario_actual().idUsuario, id_club)
+            except Exception as e:
+                page.views.clear()
+                page.views.append(crear_vista_error(page.route, registrar_error(e), _volver_a_inicio))
+                page.update()
+                return
+            deps.sesion.set_active_club(elegido)
+            destino = ruta_tras_cambiar_club(page.route)
+            # Navegar a la misma ruta puede no disparar on_route_change: se redibuja a mano
+            if destino == page.route:
+                _dibujar_ruta()
+            else:
+                page.navigate(destino)
 
     def _volver_a_inicio() -> None:
         # Si fallo el propio Inicio, navegar a la misma ruta puede no disparar on_route_change: se redibuja a mano

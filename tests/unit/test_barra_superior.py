@@ -11,7 +11,7 @@ from aplicacion.dtos.auth_dto import UsuarioDTO
 from aplicacion.dtos.club_dto import ClubDTO
 from aplicacion.servicios.sesion_almacen import SesionAlmacen
 from aplicacion.servicios.session_manager import SessionManager
-from infraestructura.ui.flet.barra_superior import crear_barra_superior
+from infraestructura.ui.flet.barra_superior import SELECTOR_CLUB, crear_barra_superior
 
 
 @pytest.fixture
@@ -79,3 +79,36 @@ def test_ninguna_pantalla_repite_el_club_activo_en_el_subtitulo():
     ]
 
     assert repiten == []
+
+
+ATENAS = ClubDTO(idClub=7, nombre="Atenas")
+CORDOBA = ClubDTO(idClub=9, nombre="Córdoba")
+
+
+def selector(barra: ft.AppBar) -> ft.PopupMenuButton:
+    return next(c for c in barra.title.controls if isinstance(c, ft.PopupMenuButton) and c.key == SELECTOR_CLUB)
+
+
+def test_con_un_solo_club_el_titulo_queda_como_texto(page, sesion):
+    sesion.set_active_club(ATENAS)
+
+    barra = crear_barra_superior(page, sesion, [ATENAS], MagicMock())
+
+    assert barra.title.value == "StatsPro · Atenas"
+
+
+def test_con_varios_clubes_el_club_activo_es_un_menu_con_el_actual_marcado(page, sesion):
+    sesion.set_active_club(ATENAS)
+
+    menu = selector(crear_barra_superior(page, sesion, [ATENAS, CORDOBA], MagicMock()))
+
+    assert [(i.content, i.checked) for i in menu.items] == [("Atenas", True), ("Córdoba", False)]
+
+
+def test_elegir_otro_club_en_el_menu_avisa_su_id(page, sesion):
+    sesion.set_active_club(ATENAS)
+    al_elegir = MagicMock()
+
+    selector(crear_barra_superior(page, sesion, [ATENAS, CORDOBA], al_elegir)).items[1].on_click()
+
+    al_elegir.assert_called_once_with(9)

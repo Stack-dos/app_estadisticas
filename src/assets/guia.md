@@ -83,7 +83,7 @@ En **Mis clubes → Clubes rivales** podés renombrarlo. Si todavía no tiene pa
 Tiene que estar en la lista de buena fe del torneo (**Torneos → Listas**) y marcado como convocado.
 
 **Tengo más de un club.**
-Creá los dos en **Mis clubes** y elegí con *Usar este club* con cuál trabajar.
+Creá los dos en **Mis clubes** y elegí con *Usar este club* con cuál trabajar. Después podés cambiar de club desde cualquier pantalla, tocando su nombre en la barra de arriba.
 
 **¿Dónde se guardan los datos?**
 En tu computadora, en la carpeta `.statspro` de tu usuario. No hace falta internet.
