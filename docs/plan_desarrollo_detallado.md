@@ -2120,6 +2120,33 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   `src/infraestructura/ui/flet/screens/import_screen.py`, `tests/unit/test_misma_planilla.py`,
   `tests/integration/test_importar_tanda.py`.
 
+#### US-232 — Partidos de Todos los Clubes
+
+- **Esfuerzo:** XS (menos de 1 día) · **Prioridad:** Media · **Depende de:** US-112 · **Toca la
+  base:** no · **Estado:** 🔧 Implementada en `feature/us232-partidos-de-todos-los-clubes`
+- **Nueva (2026-12-24).** Sale de importar más de 100 planillas de la CABB: la mayoría son partidos
+  entre clubes que no son el activo, y la pantalla Partidos solo mostraba los del club activo.
+- **Narrativa:** Como DT, quiero ver los partidos de cualquier club, o de todos, para revisar lo que
+  importé y mirar a los rivales.
+- **Criterios de Aceptación:**
+  - **AC1:** Partidos tiene un desplegable **Club** que arranca en el club activo y ofrece «Todos
+    los clubes» y cada club.
+  - **AC2:** el filtro de competencias ofrece las inscripciones del club elegido, o todas las
+    competencias con «Todos los clubes». Si la competencia elegida no es del club nuevo, vuelve a
+    «Todas».
+  - **AC3:** «Victoria» o «Derrota» se mira desde el club elegido; con todos los clubes no hay
+    pastilla.
+- **Cómo quedó:** `resumen_por_club(None)` y `ListarPartidosPorClubUseCase.ejecutar(None)` traen
+  los partidos de todos los clubes, con la misma vista (`v_partidos_resumen`) y el mismo orden. No
+  hay caso de uso nuevo: es el mismo listado sin el filtro por club.
+- **Testing Mínimo:** _integración_ del repositorio con `None`; _unitarias_ de la pantalla: opciones
+  del desplegable, todos los clubes y otro club.
+- **Archivos:** `src/dominio/repositorios/partido_repositorio.py`,
+  `src/infraestructura/repositorios/sqlite_partido_repositorio.py`,
+  `src/aplicacion/casos_uso/partidos_por_club.py`,
+  `src/infraestructura/ui/flet/screens/partidos_screen.py`, `src/infraestructura/ui/flet/app.py` y
+  sus tests.
+
 ### Épica H2-E2: Motor Estadístico Avanzado (v1.2.0)
 
 > **pandas no está instalado (F12, #138, decisión D7 del 2026-12-20).** Se sacó porque nadie lo
