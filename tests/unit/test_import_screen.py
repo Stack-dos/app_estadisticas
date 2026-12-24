@@ -58,10 +58,12 @@ from infraestructura.ui.flet.screens.import_screen import (
     SELECTORES_TANDA,
     TABLA_TANDA,
     TEXTO_BOTON_ELEGIR,
+    TEXTO_BOTON_IMPORTAR_SELECCIONADOS,
     TEXTO_BOTON_RECALCULAR,
     TEXTO_BOTON_REVISAR,
     TEXTO_CONFIRMAR_RECALCULAR,
     TEXTO_INVERTIR,
+    TEXTO_SELECCIONAR_LISTOS,
     aviso_totales_recalculados,
     crear_import_view,
     extensiones_planilla,
@@ -511,6 +513,80 @@ def test_el_destino_y_la_fecha_elegidos_en_la_tanda_se_conservan_al_revisar_cada
     assert desplegable(vista, "Competencia").value == "11"
     assert campo(vista, CAMPO_FECHA).value == "2024-01-01"
     assert mocks["importar"].confirmar.call_args.args[1:4] == (11, 2, "2024-01-01")
+
+
+def boton_lote(vista: ft.View) -> ft.FilledButton:
+    return next(
+        c
+        for c in controles(vista)
+        if isinstance(c, ft.FilledButton) and str(c.content).startswith(TEXTO_BOTON_IMPORTAR_SELECCIONADOS)
+    )
+
+
+@pytest.fixture
+def tanda_de_tres(armar, mocks, monkeypatch):
+    """Dos archivos listos y uno con nombres por resolver: solo los listos se pueden tildar."""
+    con_ambiguos = replace(
+        PREVIEW,
+        local=replace(
+            lado("A"),
+            ambiguos=(
+                JugadorAmbiguoImportacionDTO(
+                    0, "PAZ, ANA", "Ana", "Paz", (CandidatoAmbiguoDTO(JugadorDTO("Ana Paz", 4, 2012), False, True),)
+                ),
+            ),
+        ),
+    )
+    mocks["importar"].preview.side_effect = [PREVIEW, PREVIEW, con_ambiguos]
+    planillas = {n: replace(PLANILLA, competencia=n) for n in ("uno.xlsx", "dos.xlsx", "tres.xlsx")}
+    monkeypatch.setattr(pantalla, "leer_planilla", lambda ruta: planillas[ruta.name])
+    mocks["selector"].pick_files = archivos(*(FIXTURES / n for n in planillas))
+    vista = armar()
+    elegir(vista)
+    return vista
+
+
+def test_seleccionar_todos_los_listos_deja_afuera_los_que_tienen_nombres_por_resolver(tanda_de_tres):
+    vista = tanda_de_tres
+    assert boton_lote(vista).disabled is True
+
+    casilla(vista, TEXTO_SELECCIONAR_LISTOS).value = True
+    casilla(vista, TEXTO_SELECCIONAR_LISTOS).on_change()
+
+    assert boton_lote(vista).content == f"{TEXTO_BOTON_IMPORTAR_SELECCIONADOS} (2)"
+    tildadas = [c for c in controles(por_clave(vista, TABLA_TANDA)) if isinstance(c, ft.Checkbox)]
+    assert [c.value for c in tildadas] == [True, True]  # el de ambiguos no tiene casilla
+
+
+def test_importar_seleccionados_sin_fecha_avisa_y_no_guarda(tanda_de_tres, mocks):
+    vista = tanda_de_tres
+    [primera, _] = [c for c in controles(por_clave(vista, TABLA_TANDA)) if isinstance(c, ft.Checkbox)]
+    primera.value = True
+    primera.on_change()
+
+    boton_lote(vista).on_click()
+
+    assert errores(vista)[0].startswith("Indicá la fecha (AAAA-MM-DD) para los partidos seleccionados")
+    mocks["importar"].confirmar.assert_not_called()
+
+
+def test_importar_seleccionados_guarda_cada_uno_y_uno_que_falla_no_frena_al_resto(tanda_de_tres, mocks):
+    vista = tanda_de_tres
+    mocks["importar"].confirmar.side_effect = [PartidoYaCargadoError("Ya está cargado."), None]
+    campo(vista, CAMPO_FECHA).value = "2024-01-01"
+    casilla(vista, TEXTO_SELECCIONAR_LISTOS).value = True
+    casilla(vista, TEXTO_SELECCIONAR_LISTOS).on_change()
+
+    boton_lote(vista).on_click()
+
+    assert [c.args[1:] for c in mocks["importar"].confirmar.call_args_list] == [(10, 2, "2024-01-01")] * 2
+    assert estados(vista) == [
+        (ESTADO_YA_CARGADO, "Ya está cargado."),
+        (ESTADO_IMPORTADO, ""),
+        (ESTADO_AMBIGUOS, ""),
+    ]
+    assert "Se importaron 1 de 2 partidos seleccionados." in textos(vista)
+    assert boton_lote(vista).disabled is True
 
 
 def test_tanda_de_cuatro_archivos_contra_sqlite_importa_solo_el_valido(db_conexion_sin_seed, page, sesion, monkeypatch):

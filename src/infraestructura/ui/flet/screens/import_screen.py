@@ -15,6 +15,10 @@ siguen.
 Una planilla que no coincide con su fila `TOTALES` se puede importar igual, con un aviso: la app reemplaza en
 `TOTALES` lo que no coincide por la suma de los jugadores (`con_totales_recalculados`).
 
+Los archivos "Listo para revisar" (sin nombres por resolver) se pueden tildar e importar juntos, sin revisarlos, con
+la fecha y el destino de la tanda. Cada uno va en su propia transaccion: si uno falla, queda con su causa y los
+demas se importan igual.
+
 No pide club activo: la planilla puede ser de dos clubes que no son del usuario.
 """
 
@@ -64,6 +68,8 @@ CAUSA_RECALCULADA = "TOTALES recalculados por la app con la suma de los jugadore
 TEXTO_INVERTIR = "Invertir local y visitante"
 PANEL_REVISION = "panel_revision_planilla"
 SELECTORES_TANDA = "selectores_tanda_planillas"
+TEXTO_SELECCIONAR_LISTOS = "Seleccionar todos los listos"
+TEXTO_BOTON_IMPORTAR_SELECCIONADOS = "Importar seleccionados"
 TABLA_TANDA = "tabla_tanda_planillas"
 COLUMNAS_TANDA = ("Archivo", "Partido", "Estado", "Detalle", "Acción")
 # Estados de cada archivo de la tanda (US-207 AC1)
@@ -199,6 +205,7 @@ def crear_import_view(
     actual: list[int] = []  # el indice del archivo en revision, si hay uno
     bloque_cuartos: list[BloquePuntosPorCuarto] = []
     ultimo_ya_cargado = [False]  # lo que dijo la ultima vista previa: si se descarta, cuenta como ya cargado
+    seleccionados: set[int] = set()  # indices de la tanda tildados para importar juntos
 
     error_archivo = crear_etiqueta_error()
     error_revision = crear_etiqueta_error()
@@ -247,14 +254,49 @@ def crear_import_view(
     def _boton_recalcular(indice: int) -> ft.TextButton:
         return ft.TextButton(TEXTO_BOTON_RECALCULAR, on_click=lambda: recalcular_totales(indice))
 
+    def _casilla(indice: int) -> ft.Checkbox:
+        casilla = ft.Checkbox(value=indice in seleccionados, tooltip="Importar sin revisar")
+
+        def alternar() -> None:
+            if casilla.value:
+                seleccionados.add(indice)
+            else:
+                seleccionados.discard(indice)
+            _dibujar_lote()
+            page.update()
+
+        casilla.on_change = alternar
+        return casilla
+
     def _accion(indice: int, archivo: ArchivoTanda) -> ft.Control | str:
+        if archivo.estado == ESTADO_LISTO:
+            return ft.Row([_casilla(indice), _boton_revisar(indice)], spacing=0, tight=True)
         if archivo.estado in ESTADOS_PENDIENTES:
             return _boton_revisar(indice)
         if archivo.motivo == "totales":
             return _boton_recalcular(indice)
         return ""
 
+    def _listos() -> set[int]:
+        return {i for i, a in enumerate(tanda) if a.estado == ESTADO_LISTO}
+
+    def _dibujar_lote() -> None:
+        seleccionados.intersection_update(_listos())
+        listos = _listos()
+        fila_lote.visible = bool(listos) and not actual
+        casilla_todos.value = bool(listos) and seleccionados == listos
+        boton_lote.disabled = not seleccionados
+        boton_lote.content = f"{TEXTO_BOTON_IMPORTAR_SELECCIONADOS} ({len(seleccionados)})"
+
+    def seleccionar_listos() -> None:
+        seleccionados.clear()
+        if casilla_todos.value:
+            seleccionados.update(_listos())
+        _dibujar_tanda()
+        page.update()
+
     def _dibujar_tanda() -> None:
+        _dibujar_lote()
         filas = [(a.nombre, a.partido, a.estado, a.causa, _accion(i, a)) for i, a in enumerate(tanda)]
         contenedor_tanda.controls = [crear_tabla_datos(COLUMNAS_TANDA, filas, clave=TABLA_TANDA)] if tanda else []
         # Los mismos controles que usa la revision: un control de Flet tiene un solo padre, se mueven de lugar
@@ -300,6 +342,7 @@ def crear_import_view(
         planilla = _planilla(actual[0])
         invertir = bool(casilla_invertir.value)
         selectores_tanda.controls = []
+        fila_lote.visible = False
         # Mientras la fecha no sea valida se revisa sin ella: no se puede saber si el partido ya esta cargado
         vista_previa = importar_planilla_uc.preview(
             planilla,
@@ -489,6 +532,40 @@ def crear_import_view(
         ejecutar_mostrando_errores(accion, error_revision, nombre="importar_planilla.confirmar")
         page.update()
 
+    def importar_seleccionados() -> None:
+        """Importa los tildados con la fecha y el destino de la tanda, cada uno por separado."""
+        importados = [0]
+
+        def accion() -> None:
+            fecha = fecha_iso(campo_fecha.value or "")
+            if fecha is None:
+                raise DatoInvalidoError(
+                    "Indicá la fecha (AAAA-MM-DD) para los partidos seleccionados: las planillas no la traen. "
+                    "Si no la sabés, poné una de esa temporada."
+                )
+            for indice in sorted(seleccionados):
+                archivo = tanda[indice]
+                try:
+                    importar_planilla_uc.confirmar(
+                        _planilla(indice), int(dd_competencia.value or 0), int(dd_categoria.value or 0), fecha
+                    )
+                except PartidoYaCargadoError as e:
+                    archivo.estado, archivo.causa, archivo.motivo = ESTADO_YA_CARGADO, registrar_error(e), "ya_cargado"
+                except Exception as e:  # uno que falla no frena a los demas (AC1)
+                    archivo.estado, archivo.causa, archivo.motivo = ESTADO_RECHAZADO, registrar_error(e), "error"
+                else:
+                    archivo.estado, archivo.causa = ESTADO_IMPORTADO, ""
+                    importados[0] += 1
+            resultado.value = f"Se importaron {importados[0]} de {len(seleccionados)} partidos seleccionados."
+            resultado.visible = True
+            seleccionados.clear()
+
+        error_archivo.value = ""
+        ejecutar_mostrando_errores(accion, error_archivo, nombre="importar_planilla.importar_seleccionados")
+        _dibujar_tanda()
+        _terminar_si_corresponde()
+        page.update()
+
     def descartar() -> None:
         """Cierra la vista previa sin guardar nada (US-217 AC2)."""
         if ultimo_ya_cargado[0]:
@@ -498,6 +575,14 @@ def crear_import_view(
         page.update()
 
     selectores_tanda = ft.Row(key=SELECTORES_TANDA, spacing=ESPACIO, visible=False)
+    casilla_todos = ft.Checkbox(label=TEXTO_SELECCIONAR_LISTOS, value=False, on_change=seleccionar_listos)
+    boton_lote = ft.FilledButton(
+        TEXTO_BOTON_IMPORTAR_SELECCIONADOS,
+        icon=ft.Icons.PLAYLIST_ADD_CHECK,
+        disabled=True,
+        on_click=importar_seleccionados,
+    )
+    fila_lote = ft.Row([casilla_todos, boton_lote], spacing=ESPACIO, visible=False)
     pagina_inicio = crear_pagina(
         "Importar planilla",
         [
@@ -515,6 +600,7 @@ def crear_import_view(
             resultado,
             resumen,
             selectores_tanda,
+            fila_lote,
             contenedor_tanda,
         ],
         subtitulo=f"Excel o PDF ({', '.join(extensiones_planilla())})",
