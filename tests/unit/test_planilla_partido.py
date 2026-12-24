@@ -62,6 +62,25 @@ def test_limpia_los_espacios_de_mas_del_titulo():
 @pytest.mark.parametrize(
     "titulo",
     [
+        pytest.param(TITULO.replace("Estadísticas", "Estadisticas"), id="sin-tilde"),
+        pytest.param(TITULO.replace("Estadísticas", "ESTADISTICAS"), id="mayusculas"),
+        pytest.param(TITULO.replace("CORDOBA - ", "CORDOBA -"), id="sin-espacio-despues-del-guion"),
+        pytest.param(TITULO.replace(" - ASOCIACIÓN", "- ASOCIACIÓN"), id="sin-espacio-antes-del-guion"),
+    ],
+)
+def test_acepta_las_variantes_de_titulo_de_los_excel_de_la_cabb(titulo):
+    assert separar_titulo(titulo) == separar_titulo(TITULO)
+
+
+def test_un_guion_pegado_de_los_dos_lados_es_parte_del_dato():
+    titulo = separar_titulo(TITULO.replace("CLUB A", "MACABI-NOAR"))
+
+    assert titulo.local == "MACABI-NOAR"
+
+
+@pytest.mark.parametrize(
+    "titulo",
+    [
         "",
         TITULO.replace("Estadísticas", "Jugadores"),
         TITULO.removesuffix(" - 2025"),
@@ -89,6 +108,12 @@ def test_el_error_de_una_fila_dice_de_quien_es():
 
     with pytest.raises(FormatoArchivoInvalidoError, match=r"PEREZ, JUAN.*mm:ss"):
         armar_fila(celdas)
+
+
+def test_una_fila_de_21_columnas_da_lo_mismo_que_una_de_22():
+    celdas = ["4", "PEREZ, JUAN", "16:30", "2", "1/1", "100", "0/0", "0", "0/0", "0", *map(str, range(10)), "5", "+3"]
+
+    assert armar_fila(celdas[:-1]) == armar_fila(celdas)
 
 
 def test_rechaza_una_fila_con_columnas_de_menos():

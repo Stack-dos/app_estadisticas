@@ -54,6 +54,10 @@ def test_un_guion_sin_espacios_es_parte_del_nombre():
     assert listado.nombres == ("ALVAREZ-LOPEZ, ANA",)
 
 
+def test_un_guion_con_espacio_de_un_solo_lado_separa_datos():
+    assert armar_listado(TITULO.replace("CORDOBA - ", "CORDOBA -"), []) == armar_listado(TITULO, [])
+
+
 @pytest.mark.parametrize(
     "titulo",
     [
