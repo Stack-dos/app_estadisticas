@@ -21,7 +21,7 @@ from infraestructura.ui.flet.errores import crear_etiqueta_error
 from infraestructura.ui.flet.estilo import ESPACIO
 from infraestructura.ui.flet.screens.detalle_partido_screen import ruta_detalle_partido
 
-NINGUN_PARTIDO_CARGADO = "Todavía no cargaste partidos de este club."
+NINGUN_PARTIDO_CARGADO = "Todavía no cargaste partidos de este club. Empezá con «Cargar partido»."
 TABLA_PARTIDOS = "tabla_partidos"
 COLUMNAS_PARTIDOS = ("Fecha", "Competencia", "Cat.", "Local", "Resultado", "Visitante", "", "")
 SIN_PARTIDOS = "No hay partidos para mostrar con los filtros elegidos."
@@ -172,9 +172,9 @@ def crear_partidos_view(
                 COLUMNAS_PARTIDOS,
                 filas,
                 numericas=("Resultado",),
-                # Con partidos cargados, si no se ve ninguno es por los filtros: ahi no hace falta cargar otro
+                # Con partidos cargados, si no se ve ninguno es por los filtros. El boton "Cargar partido" ya esta
+                # arriba: el estado vacio lo nombra en lugar de repetirlo
                 mensaje_vacio=SIN_PARTIDOS if partidos_cache else NINGUN_PARTIDO_CARGADO,
-                accion_vacio=None if partidos_cache else ("Cargar partido", ir_a_cargar),
                 clave=TABLA_PARTIDOS,
             )
         ]

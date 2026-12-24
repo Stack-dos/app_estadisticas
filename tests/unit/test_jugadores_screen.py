@@ -151,7 +151,7 @@ def test_exige_club_activo(page, mocks):
         )
 
 
-def test_muestra_el_plantel_del_club_activo_y_estado_vacio(page, armar, mocks):
+def test_muestra_el_plantel_del_club_activo_y_estado_vacio(armar, mocks):
     vista = armar()
     mocks["listar"].ejecutar.assert_called_once_with(7)
     contenido = textos(por_clave(vista, TABLA_JUGADORES))
@@ -162,8 +162,8 @@ def test_muestra_el_plantel_del_club_activo_y_estado_vacio(page, armar, mocks):
     vista_vacia = armar()
     tabla_vacia = por_clave(vista_vacia, TABLA_JUGADORES)
     assert SIN_JUGADORES in textos(tabla_vacia)
-    boton(tabla_vacia, "Nuevo jugador").on_click()
-    assert page.show_dialog.call_args.args[0].title.value.startswith("Nuevo jugador de")
+    # El boton "Nuevo jugador" ya esta arriba: la tabla vacia no lo repite
+    assert not any(isinstance(c, ft.FilledTonalButton) for c in controles(tabla_vacia))
 
 
 def test_alta_sin_coincidencias_registra_y_vincula_al_club_activo(page, armar, mocks):

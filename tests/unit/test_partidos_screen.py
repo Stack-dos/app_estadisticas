@@ -262,7 +262,7 @@ def test_exige_club_activo(page, mocks):
         )
 
 
-def test_lista_partidos_y_filtra_solo_competencias_con_inscripcion(armar, mocks, page):
+def test_lista_partidos_y_filtra_solo_competencias_con_inscripcion(armar, mocks):
     vista = armar()
 
     mocks["listar_partidos"].ejecutar.assert_called_once_with(7)
@@ -291,8 +291,8 @@ def test_lista_partidos_y_filtra_solo_competencias_con_inscripcion(armar, mocks,
     vista_vacia = armar()
     tabla_vacia = por_clave(vista_vacia, TABLA_PARTIDOS)
     assert NINGUN_PARTIDO_CARGADO in textos(tabla_vacia)
-    boton(tabla_vacia, "Cargar partido").on_click()
-    page.navigate.assert_called_once_with("/partidos/cargar")
+    # El boton "Cargar partido" ya esta arriba: la tabla vacia no lo repite
+    assert not any(isinstance(c, ft.FilledTonalButton) for c in controles(tabla_vacia))
 
 
 def test_si_los_filtros_no_dejan_ninguno_no_ofrece_cargar_un_partido(armar, mocks):
