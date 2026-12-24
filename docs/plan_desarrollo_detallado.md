@@ -2132,8 +2132,20 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   título con otros totales → no); _integración_: tanda de cuatro archivos (uno válido, uno ya
   cargado, uno con `TOTALES` que no coincide y el PDF del válido): se importa solo el válido.
 - **Archivos:** `src/aplicacion/servicios/misma_planilla.py`,
-  `src/infraestructura/ui/flet/screens/import_screen.py`, `tests/unit/test_misma_planilla.py`,
-  `tests/integration/test_importar_tanda.py`.
+  `src/infraestructura/ui/flet/screens/import_screen.py`, `tests/unit/test_misma_planilla.py` y
+  `tests/unit/test_import_screen.py` (la tanda de cuatro archivos sobre SQLite va con los demás tests
+  de la pantalla, que usan los ayudantes de Flet de `tests/unit`, como Listas de buena fe).
+- **Decisión tomada (2026-12-24):**
+  - La tanda reemplaza la elección de un archivo: `FilePicker` siempre con `allow_multiple=True`. Con
+    un solo archivo se abre directo su revisión, como en la US-217.
+  - Al elegir, cada archivo se lee y se clasifica con `preview()` sin fecha y con el destino sugerido:
+    listo, con ambiguos, rechazado (formato, `TOTALES` o nombres inválidos, con la causa) o repetido
+    en la tanda (`misma_planilla` contra los anteriores que no se rechazaron).
+  - "Ya cargado" se sabe al revisar, cuando hay fecha: si la vista previa lo detecta y se descarta, o si
+    `confirmar()` lanza `PartidoYaCargadoError`, el archivo queda como ya cargado y se sigue con los
+    demás. La fecha se conserva de un archivo al siguiente (una fecha completa es el caso común).
+  - En el resumen un repetido cuenta como rechazado. Al log van las cantidades y un código de causa
+    por archivo (`formato`, `totales`, `repetido`, `ya_cargado`, `error`), sin nombres (F02).
 
 ### Épica H2-E2: Motor Estadístico Avanzado (v1.2.0)
 
