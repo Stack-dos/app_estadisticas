@@ -110,6 +110,12 @@ def test_el_error_de_una_fila_dice_de_quien_es():
         armar_fila(celdas)
 
 
+def test_una_fila_de_21_columnas_da_lo_mismo_que_una_de_22():
+    celdas = ["4", "PEREZ, JUAN", "16:30", "2", "1/1", "100", "0/0", "0", "0/0", "0", *map(str, range(10)), "5", "+3"]
+
+    assert armar_fila(celdas[:-1]) == armar_fila(celdas)
+
+
 def test_rechaza_una_fila_con_columnas_de_menos():
     with pytest.raises(FormatoArchivoInvalidoError, match="3 columnas"):
         armar_fila(["4", "PEREZ, JUAN", "16:30"])

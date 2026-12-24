@@ -13,8 +13,8 @@ from dominio.exceptions import FormatoArchivoInvalidoError
 from infraestructura.ingest.excel import filas_de_excel
 from infraestructura.ingest.listado_jugadores import limpiar
 from infraestructura.ingest.planilla_partido import (
-    ENCABEZADOS,
     ERROR_SIN_TITULO,
+    FORMATOS_ENCABEZADOS,
     GRUPOS,
     armar_equipo,
     armar_planilla,
@@ -59,8 +59,8 @@ def leer_equipo(filas: Iterator[Fila]) -> EquipoPlanillaDTO:
             valor no se puede convertir.
     """
     club = _buscar_club(filas)
-    inicio = _buscar_primera_columna(next(filas, []), club)
-    return armar_equipo(club, (fila[inicio : inicio + len(ENCABEZADOS)] for fila in filas))
+    inicio, largo = _buscar_primera_columna(next(filas, []), club)
+    return armar_equipo(club, (fila[inicio : inicio + largo] for fila in filas))
 
 
 def _buscar_titulo(filas: Iterator[Fila]) -> str:
@@ -83,12 +83,17 @@ def _buscar_club(filas: Iterator[Fila]) -> str:
     raise FormatoArchivoInvalidoError(f"No se encontró la fila de grupos de un equipo ({', '.join(GRUPOS)}).")
 
 
-def _buscar_primera_columna(fila: Fila, club: str) -> int:
-    """Devuelve la posicion (desde 0) donde empiezan los `ENCABEZADOS`, que tienen que estar todos y en orden."""
+def _buscar_primera_columna(fila: Fila, club: str) -> tuple[int, int]:
+    """
+    Devuelve la posicion (desde 0) donde empiezan los encabezados y cuantos son.
+
+    Tienen que estar todos y en orden, en alguno de los `FORMATOS_ENCABEZADOS`.
+    """
     for inicio in range(len(fila)):
-        if tuple(fila[inicio : inicio + len(ENCABEZADOS)]) == ENCABEZADOS:
-            return inicio
+        for formato in FORMATOS_ENCABEZADOS:
+            if tuple(fila[inicio : inicio + len(formato)]) == formato:
+                return inicio, len(formato)
     raise FormatoArchivoInvalidoError(
-        f"Los encabezados de '{club}' no son los esperados ({', '.join(ENCABEZADOS)}). "
+        f"Los encabezados de '{club}' no son los esperados ({', '.join(FORMATOS_ENCABEZADOS[0])}). "
         f"Se leyó: {', '.join(texto for texto in fila if texto)}."
     )

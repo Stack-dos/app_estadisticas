@@ -44,6 +44,33 @@ ENCABEZADOS = (
     "VAL",
     "+/-",
 )
+# Los Excel de la CABB de 2024 nombran distinto las columnas y no traen `+/-`. Las 20 primeras significan lo
+# mismo en los dos formatos: es lo unico que lee `armar_fila`.
+ENCABEZADOS_2024 = (
+    "Num.",
+    "Nombre",
+    "Min",
+    "PTS",
+    "A/I",
+    "%",
+    "A/I",
+    "%",
+    "A/I",
+    "%",
+    "Def.",
+    "Ofe.",
+    "Tot.",
+    "AS",
+    "REC",
+    "PÉR",
+    "Com.",
+    "Rec.",
+    "Com.",
+    "Rec.",
+    "V",
+)
+FORMATOS_ENCABEZADOS = (ENCABEZADOS, ENCABEZADOS_2024)
+COLUMNAS_LEIDAS = 20
 NOMBRE_TOTALES = "TOTALES"
 
 # En las dos: \d es un digito, + es "uno o mas", y cada par de parentesis guarda un numero (partes[1], partes[2]).
@@ -131,18 +158,20 @@ def convertir_entero(texto: str) -> int:
 
 def armar_fila(celdas: Sequence[str]) -> FilaPlanillaDTO:
     """
-    Arma la fila de un jugador, o la de `TOTALES`, con sus celdas en el orden de `ENCABEZADOS`.
+    Arma la fila de un jugador, o la de `TOTALES`, con sus celdas en el orden de uno de los `FORMATOS_ENCABEZADOS`.
 
-    Los `%`, `Num.`, `Tot.`, `VAL` y `+/-` se ignoran.
+    Los `%`, `Num.`, `Tot.` y lo que sigue a las faltas (`VAL`, `+/-` o `V`) se ignoran.
 
     Raises:
         FormatoArchivoInvalidoError: Si faltan o sobran celdas, o si un valor no se puede convertir. El mensaje
             dice de quien es la fila.
     """
-    if len(celdas) != len(ENCABEZADOS):
-        raise FormatoArchivoInvalidoError(f"Una fila tiene {len(celdas)} columnas y se esperaban {len(ENCABEZADOS)}.")
-    _, nombre, minutos, pts, tiros2, _, tiros3, _, tiros1, _, def_, of, _, *resto = celdas
-    ast, rec, per, tap_c, tap_r, fal_c, fal_r, _, _ = resto
+    largos = sorted({len(formato) for formato in FORMATOS_ENCABEZADOS})
+    if len(celdas) not in largos:
+        esperados = " o ".join(map(str, largos))
+        raise FormatoArchivoInvalidoError(f"Una fila tiene {len(celdas)} columnas y se esperaban {esperados}.")
+    _, nombre, minutos, pts, tiros2, _, tiros3, _, tiros1, _, def_, of, _, *resto = celdas[:COLUMNAS_LEIDAS]
+    ast, rec, per, tap_c, tap_r, fal_c, fal_r = resto
     nombre = limpiar(nombre)
     try:
         t2c, t2l = convertir_tiros(tiros2)
@@ -178,7 +207,7 @@ def armar_equipo(club: str, filas: Iterable[Sequence[str]]) -> EquipoPlanillaDTO
 
     Args:
         club (str): El nombre del club, tal cual esta en el archivo.
-        filas (Iterable[Sequence[str]]): Las celdas de cada fila, en el orden de `ENCABEZADOS`.
+        filas (Iterable[Sequence[str]]): Las celdas de cada fila, en el orden de sus encabezados.
 
     Raises:
         FormatoArchivoInvalidoError: Si falta la fila `TOTALES` o si un valor no se puede convertir.
