@@ -62,6 +62,25 @@ def test_limpia_los_espacios_de_mas_del_titulo():
 @pytest.mark.parametrize(
     "titulo",
     [
+        pytest.param(TITULO.replace("Estadísticas", "Estadisticas"), id="sin-tilde"),
+        pytest.param(TITULO.replace("Estadísticas", "ESTADISTICAS"), id="mayusculas"),
+        pytest.param(TITULO.replace("CORDOBA - ", "CORDOBA -"), id="sin-espacio-despues-del-guion"),
+        pytest.param(TITULO.replace(" - ASOCIACIÓN", "- ASOCIACIÓN"), id="sin-espacio-antes-del-guion"),
+    ],
+)
+def test_acepta_las_variantes_de_titulo_de_los_excel_de_la_cabb(titulo):
+    assert separar_titulo(titulo) == separar_titulo(TITULO)
+
+
+def test_un_guion_pegado_de_los_dos_lados_es_parte_del_dato():
+    titulo = separar_titulo(TITULO.replace("CLUB A", "MACABI-NOAR"))
+
+    assert titulo.local == "MACABI-NOAR"
+
+
+@pytest.mark.parametrize(
+    "titulo",
+    [
         "",
         TITULO.replace("Estadísticas", "Jugadores"),
         TITULO.removesuffix(" - 2025"),

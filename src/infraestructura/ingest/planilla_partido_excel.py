@@ -16,9 +16,9 @@ from infraestructura.ingest.planilla_partido import (
     ENCABEZADOS,
     ERROR_SIN_TITULO,
     GRUPOS,
-    INICIO_TITULO,
     armar_equipo,
     armar_planilla,
+    es_inicio_titulo,
 )
 
 Fila = list[str]
@@ -67,7 +67,7 @@ def _buscar_titulo(filas: Iterator[Fila]) -> str:
     """Avanza hasta la primera celda que empieza con `Estadísticas` y devuelve su texto."""
     for fila in filas:
         for texto in fila:
-            if texto.startswith(INICIO_TITULO):
+            if es_inicio_titulo(texto):
                 return texto
     raise FormatoArchivoInvalidoError(ERROR_SIN_TITULO)
 

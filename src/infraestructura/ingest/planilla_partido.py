@@ -9,7 +9,8 @@ from typing import NamedTuple
 
 from aplicacion.dtos.ingest_dto import EquipoPlanillaDTO, FilaPlanillaDTO, PlanillaPartidoDTO
 from dominio.exceptions import FormatoArchivoInvalidoError
-from infraestructura.ingest.listado_jugadores import PARTES_TITULO, SEPARADOR_TITULO, limpiar
+from infraestructura.ingest.listado_jugadores import PARTES_TITULO, limpiar, partir_titulo
+from utils import normalizar_texto
 
 INICIO_TITULO = "Estadísticas"
 SEPARADOR_CLUBES = " vs "
@@ -53,6 +54,11 @@ FORMATO_MINUTOS = re.compile(r"(\d+):([0-5]\d)")
 FORMATO_TIROS = re.compile(r"(\d+)\s*/\s*(\d+)")
 
 
+def es_inicio_titulo(texto: str) -> bool:
+    """Si el texto empieza con `Estadísticas`, con o sin tilde: los Excel de la CABB dicen `Estadisticas`."""
+    return normalizar_texto(texto).startswith(normalizar_texto(INICIO_TITULO))
+
+
 class TituloPlanilla(NamedTuple):
     """Los 8 datos del titulo de la planilla, tal cual el archivo los nombra."""
 
@@ -74,8 +80,9 @@ def separar_titulo(titulo: str) -> TituloPlanilla:
         FormatoArchivoInvalidoError: Si el titulo no tiene las 8 partes, no empieza con `Estadísticas`, le falta
             un dato o no nombra a dos clubes separados por ` vs `.
     """
-    partes = [limpiar(parte) for parte in titulo.split(SEPARADOR_TITULO)]
-    if len(partes) == PARTES_TITULO and partes[0] == INICIO_TITULO and "" not in partes:
+    partes = partir_titulo(titulo)
+    inicio = normalizar_texto(partes[0]) == normalizar_texto(INICIO_TITULO)
+    if len(partes) == PARTES_TITULO and inicio and "" not in partes:
         clubes = partes[1].split(SEPARADOR_CLUBES)
         if len(clubes) == 2:
             return TituloPlanilla(*clubes, *partes[2:])
