@@ -5,7 +5,8 @@
 - **Producto:** StatsPro Basketball
 - **Ingeniería:** equipo de 2 ingenieros
 - **Clasificación:** interno
-- **Stack principal:** SQLite · Python/Pandas · Flet (UI, ver ADR-002)
+- **Stack principal:** SQLite · Python · FastAPI + Next.js en una ventana pywebview (UI desde la
+  v1.2.0, ver ADR-014; hasta la v1.1.0, Flet, ver ADR-002)
 
 > Al final del documento hay una sección **"Estado real del código vs. plan"** con los hallazgos
 > e inconsistencias encontrados al hacer esta transcripción — ver sección 20.
@@ -591,7 +592,7 @@ Centraliza las reglas obligatorias del dominio para que desarrollo y testing sea
 | ID      | Título                     | Estado                                                                                                               | Decisión                                                                                                                                           | Bloquea         |
 | ------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
 | ADR-001 | Arquitectura Local-First   | Aprobado (`docs/adr/ADR-001-arquitectura-local-first.md`)                                                            | SQLite + offline-first                                                                                                                             | Hito 1          |
-| ADR-002 | Framework UI               | Aprobado (`docs/adr/ADR-002-framework-ui.md`)                                                                        | Flet (Python puro); se descarta Compose Multiplatform. Desde 2026-10-31 es la única interfaz (la CLI se retira)                                    | US-105          |
+| ADR-002 | Framework UI               | Aprobado (`docs/adr/ADR-002-framework-ui.md`)                                                                        | Flet (Python puro); se descarta Compose Multiplatform. Desde 2026-10-31 es la única interfaz (la CLI se retira). **Reemplazado por ADR-014 desde la v1.2.0** | US-105          |
 | ADR-003 | Protocolo de Ingesta       | Aprobado (`docs/adr/ADR-003-protocolo-ingesta-excel.md`)                                                             | Mapeo fijo en código buscando encabezados por texto; openpyxl directo para el Excel (US-206); pdfplumber para el PDF (US-210)                      | US-201, US-206  |
 | ADR-004 | Versionado de DB           | Aprobado (`docs/adr/ADR-004-versionado-db.md`)                                                                       | `yoyo-migrations` desde su API Python; sin SQLAlchemy; migraciones aditivas y backfills técnicos explícitos (sección 3)                            | US-204          |
 | ADR-005 | Reportes PDF               | Aprobado (`docs/adr/ADR-005-reportes-pdf.md`)                                                                        | `reportlab`; se descarta `weasyprint`                                                                                                              | US-302          |
@@ -603,6 +604,7 @@ Centraliza las reglas obligatorias del dominio para que desarrollo y testing sea
 | ADR-011 | Logs estructurados         | Aprobado, ya implementado (`docs/adr/ADR-011-logs-estructurados.md`)                                                 | `logging` de la biblioteca estándar con formatter JSON propio y `ContextVar` para el `correlation_id`; sin structlog ni servicio externo           | US-110          |
 | ADR-012 | Sincronización local-first | Aprobado para la preparación local; proveedor pendiente del spike (`docs/adr/ADR-012-sincronizacion-local-first.md`) | SQLite local + UUID de sincronización, outbox transaccional y tombstones; Supabase candidato para Hito 5                                           | US-231 / Hito 5 |
 | ADR-013 | Reconstrucción de tablas en migraciones | Aprobado (`docs/adr/ADR-013-reconstruccion-de-tablas.md`) | Única excepción a la regla aditiva: crear `X_nueva`, copiar, borrar y renombrar, con las tres piezas en el mismo archivo | F10 (#136) |
+| ADR-014 | Interfaz web para escritorio y navegador | Aprobado; lo confirma el spike de la US-235 (`docs/adr/ADR-014-interfaz-web-y-escritorio.md`) | Next.js (static export) + API FastAPI; en el escritorio, ventana pywebview y repos SQLite; en la web (Hito 5), Vercel + Supabase. Flet queda congelado en la v1.1.0 | H2-E4 |
 
 Estructura canónica de un ADR (ver `docs/documentacion_app_estadistica/ADR/template_adr.md`): Contexto → Alternativas Consideradas → Decisión Tomada → Ventajas y Desventajas. Los ADR escritos viven en `docs/adr/` (no en el submódulo de documentación, que es de otro repositorio). ADR-006 conserva preguntas para el Hito 4; ADR-012 deja pendiente la validación del proveedor y del protocolo remoto hasta completar el spike.
 
@@ -1540,9 +1542,17 @@ benchmark"` en `pyproject.toml`); el job `benchmark` los corre en cada PR y en c
 confiables, exponerlas en pantallas de la GUI y asegurar la evolución del esquema de la base
 **sin perder nunca los datos de un usuario** (sección 3, "Evolución del esquema desde v1.0.0").
 
-**Versiones:** H2-E1 → **v1.1.0** · H2-E2 → **v1.2.0** · H2-E3 → **v2.0.0** (cierra el hito).
+**Versiones:** H2-E1 → **v1.1.0** · H2-E4 → **v1.2.0** · H2-E2 → **v1.3.0** · H2-E3 →
+**v2.0.0** (cierra el hito).
 
-**Épicas:** 3 · **Historias:** 31 · **Esfuerzo total estimado:** ~53–55 días·persona
+**Épicas:** 4 · **Historias:** 42 · **Esfuerzo total estimado:** ~89–91 días·persona
+
+> **Cambio de interfaz (2026-12-24, ADR-014).** Flet queda congelado en la v1.1.0. La H2-E4 pasa
+> las pantallas actuales a una interfaz Next.js que se abre con pywebview y le habla a una API
+> FastAPI local. Esa misma interfaz y esa misma API serán la web del Hito 5. La épica se numera E4
+> para no renumerar las issues y etiquetas que ya existen en GitHub, pero se publica antes que la
+> H2-E2: por eso la H2-E2 pasa a la v1.3.0. Las historias de la H2-E2 que no son de pantalla
+> (US-202, US-218 a US-223, US-233) se pueden tomar en paralelo con la H2-E4.
 
 > **Rearmado (2026-11-27).** Las 7 historias que tenía el hito (US-201 a US-207) se dividieron en
 > historias chicas, cada una con un objetivo, sus dependencias y lo que deja hecho para las demás
@@ -1976,6 +1986,9 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   lugar en el esquema y no se guardan. `VAL` se puede recalcular (US-202). El resto, si algún día
   hace falta, es una historia nueva con una **migración aditiva** (sección 3). `+/-` no se puede
   recalcular: necesita el minuto a minuto.
+- **Revisada (2026-12-24):** dorsal, titular, `VAL` y `+/-` se guardan desde la US-233. Ya vienen
+  en el archivo y son lo único que da información de quintetos sin cargar el partido en vivo.
+  Capitán y entrenador siguen sin guardarse.
 - **Cómo quedó:**
   - `leer_planilla` acepta `.pdf`. El Excel y el PDF del partido real dan el mismo DTO.
   - Se lee línea por línea, como el listado (US-210). Cada línea se corta desde la derecha: los 20
@@ -2204,7 +2217,144 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   `src/infraestructura/ui/flet/screens/partidos_screen.py`, `src/infraestructura/ui/flet/app.py` y
   sus tests.
 
-### Épica H2-E2: Motor Estadístico Avanzado (v1.2.0)
+### Épica H2-E4: Interfaz Nueva de Escritorio (v1.2.0)
+
+> **Por qué (ADR-014):** Flet deja todas las apps con el mismo aspecto genérico, con pocos estilos y
+> casi sin animaciones, y no sirve para la web que viene en el Hito 5. Esta épica no agrega
+> funciones: deja la app de la v1.1.0 igual, pero con la interfaz nueva. `dominio`, `aplicacion`,
+> `ingest` y la persistencia no cambian.
+>
+> **Archivos de las historias siguientes:** desde la v1.2.0, cuando una historia nombra
+> `ui/flet/...`, `tabla_datos` o `crear_pagina`, se lee como su equivalente en `web/` y en la API.
+> Cada historia corrige sus archivos en el PRD al tomarla.
+>
+> **Orden:** la US-235 es un punto de decisión. Si falla en lo del escritorio, se vuelve a Flet y
+> esta épica se borra.
+
+#### US-235 — Spike: Una Pantalla con pywebview, Next.js y FastAPI
+
+- **Esfuerzo:** M (3-5 días) · **Prioridad:** Urgente (es la primera de la épica) · **Depende
+  de:** ADR-014 · **Toca la base:** no
+- **Objetivo:** comprobar con poco código que la combinación anda, antes de migrar todas las
+  pantallas.
+- **Entrega:** un informe en `docs/spike/spike_interfaz_web.md` con los resultados y un prototipo
+  que se puede tirar.
+- **Criterios de Aceptación:**
+  - **AC1 — Escritorio:** un `.exe` de PyInstaller abre una ventana de pywebview con el build
+    estático de Next.js, y muestra la lista de Partidos de una base SQLite real a través de la API
+    local.
+  - **AC2 — Arranque:** abre en menos de 3 s (NFR-5) en una PC sin Python, en Windows; se anota
+    también lo que da en Linux.
+  - **AC3 — API local:** escucha solo en `127.0.0.1` con un token por arranque, y el firewall de
+    Windows no pide permiso.
+  - **AC4 — Web:** una función Python de Vercel (plan Hobby) importa `src/infraestructura/ingest`
+    y lee un fixture de planilla. Si no puede, el informe dice cómo empaquetar el código
+    compartido.
+  - **AC5 — Decisión:** el informe dice si se sigue con la épica o se vuelve a Flet.
+- **Archivos:** `docs/spike/spike_interfaz_web.md`; el prototipo no entra a `main`.
+
+#### US-236 — API Local con FastAPI
+
+- **Esfuerzo:** M (3-5 días) · **Prioridad:** Alta · **Depende de:** US-235 · **Toca la base:** no
+- **Objetivo:** que los casos de uso que hoy llama Flet se puedan llamar por HTTP, sin cambiarlos.
+- **Entrega:** `src/infraestructura/api/` con la app FastAPI, su _composition root_ SQLite, el token
+  de arranque y el manejo de errores. La usan todas las historias de la épica y la web del Hito 5.
+- **Criterios de Aceptación:**
+  - **AC1:** cada caso de uso que usa la GUI de la v1.1.0 tiene su endpoint. Los DTO actuales son
+    los cuerpos de los pedidos y de las respuestas.
+  - **AC2:** los errores de dominio vuelven con un código HTTP y el mismo mensaje que ve hoy el
+    usuario. Un error inesperado vuelve como 500, sin el traceback, y queda en el log con su
+    `correlation_id` (ADR-011).
+  - **AC3:** sin el token correcto, todo devuelve 401.
+  - **AC4:** la sesión y el club activo siguen como en la US-106 ("Recordarme" incluido).
+- **Testing Mínimo:** _integración_ con el `TestClient` de FastAPI sobre SQLite en memoria: un
+  pedido correcto, un error de dominio y uno sin token por área.
+- **Archivos:** `src/infraestructura/api/`, `pyproject.toml`/`uv.lock` (+ fastapi, uvicorn),
+  `tests/integration/test_api_*.py`.
+
+#### US-237 — Base del Front en Next.js
+
+- **Esfuerzo:** M (3-5 días) · **Prioridad:** Alta · **Depende de:** US-235 · **Toca la base:** no
+- **Objetivo:** resolver una sola vez lo que comparten todas las pantallas, como hizo la US-111 en
+  Flet.
+- **Entrega:** `web/` con Next.js (`output: 'export'`), Tailwind, shadcn/ui, el tema (los colores
+  del logo de `estilo.py`), el menú lateral, la barra superior con el club activo, la tabla de
+  datos y el cliente de la API. Lo usan las US-238 a US-241.
+- **Criterios de Aceptación:**
+  - **AC1:** modo oscuro por defecto, que se verifica primero, y modo claro.
+  - **AC2:** la tabla alinea los números a la derecha y, vacía, dice qué hacer (como en Flet).
+  - **AC3:** el cliente de la API toma la URL base y el token de la ventana. Sin API, muestra un
+    error claro.
+  - **AC4:** lint (ESLint) y tests (Vitest) corren en el CI junto a los de Python.
+- **Archivos:** `web/`, `.github/workflows/MainAction.yml`.
+
+#### US-238 — Cuenta, Clubes y Jugadores en la Interfaz Nueva
+
+- **Esfuerzo:** M (3-5 días) · **Prioridad:** Alta · **Depende de:** US-236, US-237 · **Toca la
+  base:** no
+- **Objetivo:** pasar las pantallas de la US-104, US-106, US-112 y US-211 sin perder nada.
+- **Criterios de Aceptación:** **AC1:** login, registro, "Recordarme", elegir y cambiar el club
+  activo, Mis clubes, Jugadores (con buscador, alta, edición, baja y "sumar al que ya existe")
+  hacen lo mismo que en la v1.1.0. **AC2:** la guía de uso se pasa a esta interfaz.
+- **Testing Mínimo:** _manual guiado_ contra la lista de la v1.1.0; _unitarias_ de los formularios.
+- **Archivos:** `web/app/` (pantallas), `web/components/`.
+
+#### US-239 — Torneos, Inscripciones y Listas de Buena Fe en la Interfaz Nueva
+
+- **Esfuerzo:** M (3-5 días) · **Prioridad:** Alta · **Depende de:** US-236, US-237 · **Toca la
+  base:** no
+- **Objetivo:** pasar las pantallas de la US-107 y la importación de listas (US-213).
+- **Criterios de Aceptación:** **AC1:** competencias, categorías, inscripciones y listas de buena
+  fe hacen lo mismo que en la v1.1.0. **AC2:** importar una lista desde Excel o PDF, con la vista
+  previa y los ambiguos, igual que en la US-213.
+- **Testing Mínimo:** _manual guiado_ contra la v1.1.0 con los fixtures de listas.
+- **Archivos:** `web/app/` (pantallas), `src/infraestructura/api/` (subir archivos).
+
+#### US-240 — Partidos, Detalle y Carga Manual en la Interfaz Nueva
+
+- **Esfuerzo:** L (6-10 días) · **Prioridad:** Alta · **Depende de:** US-236, US-237 · **Toca la
+  base:** no
+- **Objetivo:** pasar Inicio, Partidos (US-232 incluida), el detalle de partido y el asistente de
+  carga (US-113, US-114).
+- **Criterios de Aceptación:**
+  - **AC1:** Inicio, Partidos y el detalle muestran lo mismo que en la v1.1.0, con edición y
+    borrado.
+  - **AC2:** la planilla de carga se maneja con el teclado como un Excel, y marca el jugador y la
+    columna de cada error.
+  - **AC3:** no se guarda nada a medias (la transacción ya está en el caso de uso).
+- **Testing Mínimo:** _manual guiado_ de una carga completa; _unitarias_ de la planilla.
+- **Archivos:** `web/app/` (pantallas), `web/components/planilla-boxscore/`.
+
+#### US-241 — Importar Planillas de Partido en la Interfaz Nueva
+
+- **Esfuerzo:** M (3-5 días) · **Prioridad:** Alta · **Depende de:** US-236, US-240 · **Toca la
+  base:** no
+- **Objetivo:** pasar la importación de una planilla (US-217) y la carga masiva (US-207).
+- **Criterios de Aceptación:** **AC1:** la vista previa, los ambiguos, recalcular TOTALES con
+  aviso y la tanda con archivos tildados funcionan como en la v1.1.0. **AC2:** los archivos van de
+  a uno por pedido a la API, para que la web del Hito 5 no choque con el límite de tamaño de
+  Vercel.
+- **Testing Mínimo:** _manual guiado_ con una tanda de los fixtures.
+- **Archivos:** `web/app/` (pantallas), `src/infraestructura/api/`.
+
+#### US-242 — Instalador con pywebview y Retiro de Flet
+
+- **Esfuerzo:** M (3-5 días) · **Prioridad:** Alta · **Depende de:** US-238 a US-241 · **Toca la
+  base:** no (la abre como hoy, con las migraciones y la copia previa)
+- **Objetivo:** que el release publique la app nueva y que Flet salga del proyecto.
+- **Criterios de Aceptación:**
+  - **AC1:** `release.yml` arma el front, empaqueta con PyInstaller y publica los mismos
+    artefactos que hoy (instalador y portable de Windows, `.deb` de Linux).
+  - **AC2:** instalar la v1.2.0 encima de la v1.1.0 abre la misma base, con los mismos datos y la
+    sesión recordada.
+  - **AC3:** el aviso de versión nueva y el error de arranque claro siguen andando.
+  - **AC4:** se borran `src/infraestructura/ui/flet/` y la dependencia de Flet, y `version.py` deja
+    de mencionar `flet build`.
+- **Testing Mínimo:** el AC14 de la US-109 con el binario nuevo, sobre una base de la v1.1.0.
+- **Archivos:** `.github/workflows/release.yml`, `empaquetado/`, `pyproject.toml`/`uv.lock`,
+  `src/main.py`, `src/config/version.py`, `RUNBOOK.md`.
+
+### Épica H2-E2: Motor Estadístico Avanzado (v1.3.0)
 
 > **pandas no está instalado (F12, #138, decisión D7 del 2026-12-20).** Se sacó porque nadie lo
 > importaba y viajaba en el instalador. Las menciones a `DataFrame`, `pandas.read_sql()` y
@@ -2215,12 +2365,73 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
 Las tres primeras historias son funciones puras sobre `DataFrame` y no dependen de nada: se pueden
 tomar en paralelo con la H2-E1. La US-203 tampoco depende de nada y abre la lectura de datos.
 
+> **Agregadas tras comparar con otras apps (2026-12-24).** FIBA LiveStats, Swish (NBN23) y Synergy
+> arman el boxscore a partir del jugada por jugada, y de ahí sacan quintetos y +/-. Esta app parte
+> del boxscore de la federación, así que aprovecha lo que el archivo ya trae (US-233). Para las
+> métricas de equipo prioriza los cuatro factores de Dean Oliver, que salen del boxscore de los
+> dos equipos (US-202). Antes de los rankings de la H2-E3 hace falta poder fusionar jugadores
+> duplicados (US-234).
+
+#### US-233 — Guardar Dorsal, Titular, VAL y +/- de la Planilla
+
+- **Esfuerzo:** S (1-2 días) · **Prioridad:** Alta · **Depende de:** US-201, US-214, US-216 ·
+  **Toca la base:** sí, migración aditiva en `jugadorPartido`
+- **Nueva (2026-12-24).** Revierte en parte la decisión del 2026-10-31 de la US-214.
+- **Objetivo:** guardar los datos del archivo que hoy se descartan. `+/-` es lo único que mide
+  quintetos sin cargar el partido en vivo, y no se puede recalcular. `VAL` sirve para controlar las
+  fórmulas de la US-202.
+- **Narrativa:** Como DT, quiero ver el +/- de cada jugador y comparar titulares contra suplentes
+  para saber qué rotaciones funcionan.
+- **Entrega:** columnas `dorsal`, `titular`, `valoracion` y `masMenos` en `jugadorPartido`, todas
+  opcionales, y su lectura en los lectores de la planilla. Las usan la US-224 y la US-202.
+- **Criterios de Aceptación:**
+  - **AC1 — Migración:** las cuatro columnas son `NULL` por defecto. Los partidos ya cargados no
+    cambian y `NULL` significa «el archivo no lo traía», no cero.
+  - **AC2 — Formatos:** el Excel 2026 trae `+/-`; el de la CABB 2024 no (queda `NULL`). `titular`
+    solo sale del PDF (`*`); en el Excel queda `NULL`.
+  - **AC3 — Validación:** `+/-` acepta negativos; un dorsal o una `VAL` que no es número rechaza el
+    archivo con el mismo mensaje que los otros campos.
+  - **AC4 — Carga manual:** el formulario de la US-113 permite cargar dorsal y titular; `+/-` y
+    `VAL` no se piden.
+- **Testing Mínimo:** _integración_ de la migración sobre una base con partidos; _unitarias_ de los
+  lectores con los dos formatos de Excel y el PDF.
+- **Archivos:** `src/infraestructura/persistencia/sql/migrations/0004_*.sql` (o el próximo
+  número), `src/infraestructura/ingest/`
+  (lectores de la planilla), DTO de la planilla, `src/dominio/entidades/` (`BoxscoreFila`),
+  repositorio de partidos y sus tests.
+
+#### US-234 — Fusionar Jugadores Duplicados
+
+- **Esfuerzo:** M (3-5 días) · **Prioridad:** Alta (antes de la H2-E3) · **Depende de:** US-211,
+  US-231, US-238 (pantalla de Jugadores nueva) · **Toca la base:** no cambia el esquema; mueve filas
+- **Nueva (2026-12-24).** Sale de la revisión integral del 2026-12-20: los jugadores se identifican
+  por nombre, y un error de tipeo o un apellido con guion distinto crea dos jugadores. Las apps
+  federativas no tienen el problema porque usan un id único; acá hace falta una herramienta.
+- **Objetivo:** juntar dos jugadores que son la misma persona sin perder partidos ni vínculos, para
+  que los líderes y los promedios salgan bien.
+- **Narrativa:** Como DT, quiero unir a «PEREZ, LUCAS» y «PEREZ , LUCAS» en un solo jugador para que
+  sus partidos sumen juntos.
+- **Criterios de Aceptación:**
+  - **AC1 — Elegir:** se elige el jugador que queda y el que se absorbe, con una vista previa de
+    cuántos partidos, vínculos y listas se mueven.
+  - **AC2 — Mover en una transacción:** `jugadorPartido`, `jugadorClub` y `jugadorListaBuenaFe`
+    pasan al que queda. Si falla a la mitad no cambia nada.
+  - **AC3 — Conflictos:** si los dos jugaron el mismo partido, no se fusiona y se dice cuál.
+  - **AC4 — Sincronización:** el absorbido queda con `deleted_at` (tombstone, ADR-012) y cada
+    cambio entra al `sync_outbox`.
+  - **AC5 — Sugerencias:** la pantalla de Jugadores puede listar pares con el mismo
+    `normalizar_texto`, para encontrarlos sin buscarlos a mano.
+- **Testing Mínimo:** _integración_ de la fusión (partidos movidos, conflicto, transacción que se
+  deshace) y _manual guiado_ de la pantalla.
+- **Archivos:** `src/aplicacion/casos_uso/fusionar_jugadores.py`, repositorio de jugadores,
+  la pantalla de Jugadores de la interfaz nueva (US-238) y sus tests.
+
 #### US-202 — Fórmulas de Tiro y Eficiencia
 
 - **Esfuerzo:** S (1-2 días) · **Prioridad:** Alta · **Depende de:** — · **Toca la base:** no
 - **Objetivo:** tener las métricas avanzadas como funciones puras determinísticas, probadas con
   valores calculados a mano.
-- **Narrativa:** Como DT, quiero ver métricas como eFG%, EFF, PPP y PER para evaluar el impacto real
+- **Narrativa:** Como DT, quiero ver métricas como eFG%, EFF, PPP y los cuatro factores para evaluar el impacto real
   de mis jugadores y comparar a mi equipo contra el rival.
 - **Entrega:** `infraestructura/analytics/formulas.py` y `CalculationError` (datos inconsistentes,
   ej. lanzamientos negativos). Las usan la US-223, la US-224, la US-226, la US-227, la US-229 y la
@@ -2231,13 +2442,22 @@ tomar en paralelo con la H2-E1. La US-203 tampoco depende de nada y abre la lect
   - **Posesiones (estimación FIBA):** `(T2L + T3L) + 0.44 × T1L + PERD − REB_OF`.
   - **PPP:** `Puntos / Posesiones`.
   - **% de Rebotes:** rebotes capturados sobre el total disponible (recibe los dos equipos).
-  - **PER simplificado:** la fórmula exacta se elige y se documenta en esta US (hasta ahora el PRD
-    lo nombraba sin definirlo).
+  - **Cuatro factores (Dean Oliver), por equipo** (cambio del 2026-12-24): explican casi todo el
+    resultado de un partido y solo necesitan el boxscore de los dos equipos.
+    - **Tiro:** eFG% (arriba).
+    - **Pérdidas:** `TOV% = PERD / Posesiones`.
+    - **Rebote ofensivo:** `ORB% = REB_OF / (REB_OF + REB_DEF del rival)`.
+    - **Tiros libres:** `FTr = T1C / (T2L + T3L)`.
+  - **PER:** se posterga (cambio del 2026-12-24). Necesita constantes de liga que no hay en
+    formativas y cuesta explicárselo a un DT. Si hace falta, es una historia nueva.
 - **Criterios de Aceptación:**
   - **AC1:** cada fórmula acepta `pd.DataFrame` y devuelve serie o escalar; división por cero →
     0.0; nunca `NaN` ni `inf`.
   - **AC2:** cada fórmula documenta su fuente.
   - **AC3:** `formulas.py` no accede a la base ni hace I/O.
+  - **AC4 — Control contra `VAL`:** un test compara EFF con la `VAL` de los fixtures de planilla
+    (US-233). Si no coinciden, la US documenta qué fórmula usa la federación (probablemente la PIR
+    de FIBA, que también cuenta faltas) y decide si EFF la adopta.
 - **Testing Mínimo:** `tests/unit/test_formulas.py` con cobertura del **100 %**, valores calculados
   a mano y casos límite (ceros).
 - **Archivos:** `src/infraestructura/analytics/formulas.py`, `src/dominio/exceptions.py`
@@ -2381,15 +2601,16 @@ club).
 
 #### US-224 — Métricas Avanzadas en el Detalle de Partido
 
-- **Esfuerzo:** M (3-5 días) · **Prioridad:** Alta · **Depende de:** US-202, US-203 · **Toca la
+- **Esfuerzo:** M (3-5 días) · **Prioridad:** Alta · **Depende de:** US-202, US-203, US-240 (detalle en la interfaz nueva) · **Toca la
   base:** no
 - **Objetivo:** que el DT vea las métricas avanzadas de un partido en la pantalla de detalle que ya
-  existe. Es lo visible de la v1.2.0.
+  existe. Es lo visible de la v1.3.0.
 - **Entrega:** `CalcularEstadisticasPartidoUseCase` con `MetricasPartidoDTO` y `MetricasJugadorDTO`.
   Los usa la US-309 (informe PDF).
 - **Criterios de Aceptación:**
-  - **AC1:** `DetallePartidoScreen` suma eFG%, EFF, posesiones, PPP y % de rebotes por equipo, y EFF
-    y eFG% por jugador, en `tabla_datos` con alineación numérica.
+  - **AC1:** `DetallePartidoScreen` suma eFG%, EFF, posesiones, PPP, % de rebotes y los cuatro
+    factores por equipo, y EFF, eFG% y `+/-` (si el archivo lo traía, US-233) por jugador, en
+    `tabla_datos` con alineación numérica.
   - **AC2:** un equipo cargado solo con totales muestra sus métricas de equipo, sin filas por
     jugador.
   - **AC3:** los valores coinciden con `formulas.py`; sin datos → mensaje, no traceback.
@@ -2426,7 +2647,8 @@ club).
 
 #### US-226 — Caso de Uso de Líderes de una Competencia
 
-- **Esfuerzo:** S (1-2 días) · **Prioridad:** Alta · **Depende de:** US-220, US-202, US-219 · **Toca
+- **Esfuerzo:** S (1-2 días) · **Prioridad:** Alta · **Depende de:** US-220, US-202, US-219,
+  US-234 (sin fusionar duplicados, un jugador partido en dos sale mal en el ranking) · **Toca
   la base:** no
 - **Objetivo:** el top-N de jugadores de una competencia y categoría por PTS, REB, AST y EFF.
 - **Entrega:** `ObtenerLideresTemporadaUseCase` en versión básica y `LiderDTO`. Los usan la US-205 y
@@ -2559,6 +2781,13 @@ aprobados.
 | US-311 | `ScoutingScreen`                                   | US-303, US-225                 | S      | US-303  |
 | US-312 | Exportar el scouting a PDF                         | US-303, US-302, US-311         | S      | US-303  |
 
+> **Orden sugerido (2026-12-24):** primero la US-307 (tablero del club) y el camino US-302 →
+> US-309 → US-310 (resumen del partido para compartir). Después los líderes ampliados (US-306 y
+> US-308) y el scouting. Las apps que más se usan (GameChanger, Swish) abren con "tu último partido
+> y cómo viene la temporada", y la estadística llega a jugadores y familias por WhatsApp. **Queda
+> sujeto a la decisión de la app web** (ver la sección 16): si la visualización se mueve a la web,
+> este orden se aplica allá.
+
 ### Épica H3-E1: Dashboards e Informes (v2.1.0)
 
 #### US-301 — Generador de Gráficos
@@ -2686,6 +2915,10 @@ aprobados.
   - **AC3 — Robustez:** ruta sin permisos o disco lleno → error controlado con mensaje de qué hacer,
     no un crash. Queda en el log con resultado (regla de la sección 6).
   - **AC4:** el glosario incluye cada métrica que aparece en las tablas.
+  - **AC5 — Para compartir (2026-12-24):** la primera página también se puede exportar sola como
+    imagen PNG, del tamaño justo para mandarla por WhatsApp.
+  - **AC6 — Menores de edad:** una opción muestra solo el dorsal y las iniciales en lugar del
+    nombre completo, y viene activada por defecto.
 - **Fuera de alcance:** el informe de temporada (lo nombraba el objetivo viejo, sin criterios). Si
   hace falta, es una historia nueva sobre la US-302.
 - **Testing Mínimo:** _integración_: PDF completo desde un `idPartido` de `seed.sql` (válido, nombre
@@ -2764,6 +2997,12 @@ distribuir la aplicación también en Android.
 **Decisión previa requerida:** ADR-006 (seguridad) sigue con dos preguntas abiertas: viabilidad de
 SQLCipher en Android (bloquea la US-416) y fuente de la lista de contraseñas comprometidas (bloquea
 la US-413). ADR-002 (Flet) está aprobado.
+
+> **Cambio de interfaz (2026-12-24, ADR-014):** la GUI ya no es Flet, sino la interfaz Next.js de la
+> H2-E4. Las US-401, US-405, US-406, US-407 y US-408 se hacen en `web/`. La US-404 (APK de
+> Android) **se cae**: en el celular se usa la web del Hito 5. La US-416 ya no depende de la
+> viabilidad de SQLCipher en Android. La US-417 (macOS) y la US-418 (guía) se ajustan al instalador
+> con PyInstaller y pywebview de la US-242.
 
 > **Rearmado (2026-11-27):** las US-401 a US-404 se dividieron como las del Hito 2. Cambios de fondo:
 >
@@ -3082,7 +3321,7 @@ Una Historia de Usuario se considera **Hecha** cuando cumple TODOS los siguiente
 6. **ADR documentado:** si la US requirió una decisión arquitectónica, el ADR correspondiente está aprobado y en el repositorio.
 7. **Sin imports cruzados:** verificado con una herramienta de linting de arquitectura.
 8. **Docstring mínimo:** todos los métodos públicos tienen docstring de una línea; los métodos complejos documentan sus parámetros.
-9. **Si incluye UI:** validada manualmente en desktop (Windows, y Linux si hay entorno gráfico); desde la US-404 (Hito 4), también en Android. Desde la US-111, la pantalla usa `crear_pagina`, sus formularios usan `crear_formulario` y no define colores ni espaciados propios.
+9. **Si incluye UI:** validada manualmente en desktop (Windows, y Linux si hay entorno gráfico), primero en modo oscuro. Hasta la v1.1.0 (Flet), la pantalla usa `crear_pagina`, sus formularios usan `crear_formulario` y no define colores ni espaciados propios. Desde la v1.2.0 (ADR-014), usa los componentes y el tema de `web/` (US-237) y no define colores propios; desde el Hito 5, también se prueba en el navegador.
 10. **Trazabilidad:** eventos de log relevantes implementados con `correlation_id` (desde la US-110; las historias anteriores usan el logger actual).
 11. **Pipeline CI en verde:** lint + tests + cobertura.
 12. **Base de datos (desde el Hito 2):** si cambia tablas, lo hace con una migración aditiva nueva y no edita ninguna existente (sección 3); si cambia una vista, ajusta a sus consumidores y sus tests.
@@ -3112,7 +3351,7 @@ entre versiones (sección 3).
 | Hito | Épicas y versión                                                                                      |
 | ---- | ----------------------------------------------------------------------------------------------------- |
 | H1   | cierre del hito → **v1.0.0** (la primera versión; los tags `v0.1.0-rc.*` fueron pruebas del workflow) |
-| H2   | H2-E1 → v1.1.0 · H2-E2 → v1.2.0 · H2-E3 → **v2.0.0**                                                  |
+| H2   | H2-E1 → v1.1.0 · H2-E4 → v1.2.0 · H2-E2 → v1.3.0 · H2-E3 → **v2.0.0** (la E4 se publica antes que la E2, ver ADR-014) |
 | H3   | H3-E1 → v2.1.0 · H3-E2 → v2.2.0 · H3-E3 → **v3.0.0**                                                  |
 | H4   | H4-E1 → v3.1.0 · H4-E2 → v3.2.0 · H4-E3 → v3.3.0 · H4-E4 → **v4.0.0**                                 |
 
@@ -3179,14 +3418,21 @@ vX.Y.Z+1`; `release.yml` publica el patch.
 
 ## 16. Roadmap Futuro (Hitos 5–9, visión de producto)
 
-- **Hito 5 · Ecosistema Conectado y Colaborativo (v5.0.0):** sincronizar en segundo plano los
+- **Hito 5 · Web y Ecosistema Conectado (v5.0.0), según el ADR-014:** publicar la interfaz de la
+  H2-E4 como web en Vercel (plan Hobby), con la misma API FastAPI en funciones Python y
+  repositorios Postgres en Supabase (Auth + RLS, un espacio de datos por DT o club). Las planillas se
+  leen en memoria y no se guardan. Reemplaza al APK de Android (US-404): en el celular se usa la
+  web. Además, sincronizar en segundo plano los
   agregados locales preparados en Hito 2, manteniendo SQLite como base operativa y la app 100%
   funcional offline. Supabase es el candidato inicial; el spike (`docs/spike/spike_supabase.md`)
   debe validar el transporte, autenticación/RLS, conflictos, seguridad y costo antes de elegirlo
   frente a FastAPI + PostgreSQL. También incluye exportación de "Match Cards" y una base compartida
   de scouting entre DTs, con consentimiento explícito.
 - **Hito 6 · Inteligencia Táctica con IA (v6.0.0):** pasar de análisis descriptivo a prescriptivo. Motor de recomendación de quinteto (scikit-learn/XGBoost); detección automática de patrones (rachas de tiro, degradación defensiva por fatiga, pérdidas en momentos de presión — z-score, ARIMA); explicabilidad con SHAP values; integración de video scouting; marco de experimentación A/B de estrategias.
-- **Hito 7 · Live Stats y Cancha Digital (v7.0.0):** captura de datos en tiempo real. Módulo de captura en vivo en tablet (<200ms por acción); dashboard en vivo para el banco (PPP por posesión, eFG% acumulado, +/- por jugador); mapa de tiro interactivo por zonas; control de carga/fatiga con alertas.
+- **Hito 7 · Live Stats y Cancha Digital (v7.0.0):** captura de datos en tiempo real, en la web
+  (PWA que guarda los eventos en el dispositivo sin conexión y los sube al cerrar el partido). Los
+  eventos se guardan en una tabla nueva y el boxscore se calcula a partir de ellos, así las
+  estadísticas siguen leyendo `jugadorPartido`. Módulo de captura en vivo en tablet (<200ms por acción); dashboard en vivo para el banco (PPP por posesión, eFG% acumulado, +/- por jugador); mapa de tiro interactivo por zonas; control de carga/fatiga con alertas.
 - **Hito 8 · Plataforma Federativa y Competición Multi-Liga (v8.0.0):** escalar de club a federación. Integración con APIs federativas (CABB, FIBA); vista multi-club para oficiales de liga; reportería regulatoria automatizada; benchmarking anónimo inter-club; gestión de árbitros y planilleros.
 - **Hito 9 · Multi-Deporte y Ecosistema de Formación (v9.0.0):** extender más allá del básquet. Motor estadístico multi-deporte configurable (voleibol, fútbol sala, handball); seguimiento de desarrollo a largo plazo entre categorías; modelado de riesgo de lesión por carga acumulada; módulo de formación para entrenadores; portal de seguimiento para familias (solo lectura, opt-in).
 
@@ -3205,6 +3451,7 @@ fuentes, por si se prefiere consultar esta vista en vez de la de "Registro de De
 | ADR-004 | Versionado de DB           | US-204          | ✅ `yoyo-migrations` por API Python; migraciones aditivas y backfills explícitos de metadatos técnicos                                  |
 | ADR-012 | Sincronización Local-First | US-231 / Hito 5 | ✅ Preparar UUID/outbox/tombstones en Hito 2; Supabase y protocolo remoto sujetos al spike                                              |
 | ADR-013 | Reconstrucción de tablas | F10 (#136) | ✅ Excepción acotada a la guardia; primera aplicación en la migración 0003 (tope de 50 minutos) |
+| ADR-014 | Interfaz web para escritorio y navegador | H2-E4 / Hito 5 | ✅ Next.js + FastAPI en una ventana pywebview; la misma interfaz y la misma API son la web del Hito 5 (Vercel + Supabase). Sujeto al spike de la US-235 |
 | ADR-005 | Reportes PDF               | US-302          | ✅ `reportlab` (ya definido, ver `docs/adr/ADR-005`)                                                                                    |
 | ADR-006 | Seguridad y Cifrado        | US-413/414/416  | ✅ v1.0.0: `pbkdf2_hmac` con salt **dinámico**. Hito 4: SQLCipher + bcrypt/argon2, con preguntas abiertas de viabilidad multiplataforma |
 | ADR-007 | Motor de Visualización     | US-301          | ✅ `matplotlib` (ya definido, ver `docs/adr/ADR-007`)                                                                                   |
