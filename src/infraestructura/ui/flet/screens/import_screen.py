@@ -34,7 +34,7 @@ from aplicacion.servicios.session_manager import SessionManager
 from dominio.exceptions import DatoInvalidoError, PartidoYaCargadoError
 from infraestructura.ingest.lectores import LECTORES_PLANILLA, leer_planilla
 from infraestructura.logger import get_logger
-from infraestructura.ui.flet.components.pagina import crear_pagina, crear_vista_interna
+from infraestructura.ui.flet.components.pagina import contenido_desplazable, crear_pagina, crear_vista_interna
 from infraestructura.ui.flet.components.puntos_por_cuarto import BloquePuntosPorCuarto, etiqueta_periodo
 from infraestructura.ui.flet.components.tabla_datos import crear_tabla_datos
 from infraestructura.ui.flet.components.vista_previa_planilla import (
@@ -389,6 +389,8 @@ def crear_import_view(
         if error_archivo.value:
             _cerrar_revision()
         page.update()
+        # La columna conserva el scroll de la tabla (larga con muchos archivos): la revision arranca arriba
+        page.run_task(contenido_desplazable(vista).scroll_to, offset=0)
 
     async def elegir_archivos() -> None:
         """Abre el selector nativo, con varios archivos y las extensiones de `LECTORES_PLANILLA`."""

@@ -40,6 +40,7 @@ from infraestructura.repositorios.sqlite_club_repositorio import SqliteClubRepos
 from infraestructura.repositorios.sqlite_competencia_repositorio import SqliteCompetenciaRepositorio
 from infraestructura.repositorios.sqlite_jugador_repositorio import SqliteJugadorRepositorio
 from infraestructura.repositorios.sqlite_partido_repositorio import SqlitePartidoRepositorio
+from infraestructura.ui.flet.components.pagina import contenido_desplazable
 from infraestructura.ui.flet.components.puntos_por_cuarto import clave_casillero_cuarto
 from infraestructura.ui.flet.components.vista_previa_planilla import (
     TEXTO_BOTON_CONFIRMAR_PLANILLA,
@@ -176,6 +177,13 @@ def test_al_elegir_el_archivo_sugiere_el_destino_y_muestra_la_vista_previa_sin_f
         call(PLANILLA, 10, 2, fecha=None, invertir=False),
     ]
     assert any("todavía no se guardó nada" in t for t in textos(vista))
+
+
+def test_revisar_lleva_el_scroll_al_principio(armar, page):
+    vista = armar()
+    elegir(vista)
+
+    page.run_task.assert_called_with(contenido_desplazable(vista).scroll_to, offset=0)
 
 
 def test_cargar_la_fecha_o_invertir_vuelve_a_pedir_la_vista_previa(armar, mocks):
