@@ -33,6 +33,7 @@ from aplicacion.casos_uso.eliminar_jugador import EliminarJugadorUseCase
 from aplicacion.casos_uso.eliminar_partido import EliminarPartidoUseCase
 from aplicacion.casos_uso.habilitar_categoria_competencia import HabilitarCategoriaEnCompetenciaUseCase
 from aplicacion.casos_uso.importar_lista_buena_fe import ImportarListaBuenaFeUseCase
+from aplicacion.casos_uso.importar_planilla_partido import ImportarPlanillaPartidoUseCase
 from aplicacion.casos_uso.inscribir_club_competencia import InscribirClubEnCompetenciaUseCase
 from aplicacion.casos_uso.listar_categorias import ListarCategoriasUseCase
 from aplicacion.casos_uso.listar_categorias_competencia import ListarCategoriasDeCompetenciaUseCase
@@ -87,6 +88,7 @@ from infraestructura.ui.flet.screens.clubes_screen import crear_clubes_view
 from infraestructura.ui.flet.screens.competencias_screen import crear_competencias_view
 from infraestructura.ui.flet.screens.detalle_partido_screen import crear_detalle_partido_view
 from infraestructura.ui.flet.screens.guia_screen import crear_guia_view
+from infraestructura.ui.flet.screens.import_screen import crear_import_view
 from infraestructura.ui.flet.screens.inicio_screen import crear_inicio_view
 from infraestructura.ui.flet.screens.inscripciones_screen import crear_inscripciones_view
 from infraestructura.ui.flet.screens.jugadores_screen import crear_jugadores_view
@@ -110,6 +112,7 @@ RUTA_PARTIDOS = "/partidos"
 RUTA_CARGAR_PARTIDO = "/partidos/cargar"
 RUTA_EDITAR_PARTIDO = "/partidos/editar"  # lleva el id al final: "/partidos/editar/5"
 RUTA_DETALLE_PARTIDO = "/partidos/ver"  # lleva el id al final: "/partidos/ver/5"
+RUTA_IMPORTAR_PLANILLA = "/partidos/importar"  # sin club activo: la planilla puede ser de dos clubes ajenos
 RUTA_GUIA = "/guia"  # se puede abrir con o sin sesion
 RUTAS_PUBLICAS = {RUTA_LOGIN, RUTA_REGISTRO}
 RUTAS_CON_CLUB = {
@@ -121,7 +124,7 @@ RUTAS_CON_CLUB = {
     RUTA_PARTIDOS,
     RUTA_CARGAR_PARTIDO,
 }
-RUTAS_INTERNAS = {RUTA_INICIO, RUTA_CLUBES, *RUTAS_CON_CLUB}
+RUTAS_INTERNAS = {RUTA_INICIO, RUTA_CLUBES, RUTA_IMPORTAR_PLANILLA, *RUTAS_CON_CLUB}
 RUTAS_CON_ID = {RUTA_EDITAR_PARTIDO, RUTA_DETALLE_PARTIDO}  # internas, con club activo y con un id al final
 AVISO_REQUIERE_CLUB = "Elegí o creá un club activo para trabajar en esa sección."
 # Con STATSPRO_SIN_AVISO_VERSION=1 la app no consulta GitHub al arrancar (privacidad; RUNBOOK)
@@ -173,6 +176,7 @@ class Dependencias:
     obtener_totales_uc: ObtenerTotalesPartidoUseCase
     listar_lideres_uc: ListarLideresClubUseCase
     cargar_partido_uc: CargarPartidoUseCase
+    importar_planilla_uc: ImportarPlanillaPartidoUseCase
     obtener_partido_uc: ObtenerPartidoUseCase
     eliminar_partido_uc: EliminarPartidoUseCase
     listar_clubes_rivales_uc: ListarClubesRivalesUseCase
@@ -210,6 +214,8 @@ def construir_dependencias(
     agregar_jugador_lista_uc = AgregarJugadorAListaBuenaFeUseCase(
         repo_competencia, repo_jugador, unidad_de_trabajo=unidad_de_trabajo
     )
+    importar_lista_uc = ImportarListaBuenaFeUseCase(repo_club, repo_competencia, repo_jugador, unidad_de_trabajo)
+    cargar_partido_uc = CargarPartidoUseCase(repo_partido, repo_competencia, repo_jugador, repo_club, unidad_de_trabajo)
     # RestaurarSesionUseCase no va en Dependencias: lo usa el arranque, no una pantalla.
     RestaurarSesionUseCase(almacen, repo_usuario, cambiar_club_uc, sesion).ejecutar()
     return Dependencias(
@@ -242,7 +248,7 @@ def construir_dependencias(
             repo_competencia, unidad_de_trabajo=unidad_de_trabajo
         ),
         vaciar_lista_uc=VaciarListaBuenaFeUseCase(repo_competencia, unidad_de_trabajo=unidad_de_trabajo),
-        importar_lista_uc=ImportarListaBuenaFeUseCase(repo_club, repo_competencia, repo_jugador, unidad_de_trabajo),
+        importar_lista_uc=importar_lista_uc,
         listar_lista_uc=ListarListaBuenaFeUseCase(repo_competencia, repo_jugador),
         listar_jugadores_club_uc=ListarJugadoresClubUseCase(repo_jugador),
         registrar_jugador_uc=RegistrarJugadorUseCase(repo_jugador, unidad_de_trabajo=unidad_de_trabajo),
@@ -256,8 +262,9 @@ def construir_dependencias(
         obtener_boxscore_uc=ObtenerBoxscorePartidoUseCase(repo_partido),
         obtener_totales_uc=ObtenerTotalesPartidoUseCase(repo_partido),
         listar_lideres_uc=ListarLideresClubUseCase(repo_partido),
-        cargar_partido_uc=CargarPartidoUseCase(
-            repo_partido, repo_competencia, repo_jugador, repo_club, unidad_de_trabajo
+        cargar_partido_uc=cargar_partido_uc,
+        importar_planilla_uc=ImportarPlanillaPartidoUseCase(
+            importar_lista_uc, cargar_partido_uc, repo_partido, unidad_de_trabajo
         ),
         obtener_partido_uc=ObtenerPartidoUseCase(repo_partido),
         eliminar_partido_uc=EliminarPartidoUseCase(repo_partido, unidad_de_trabajo=unidad_de_trabajo),
@@ -507,6 +514,9 @@ def _main(page: ft.Page, deps: Dependencias, aviso_version: Callable[[ft.Page], 
             deps.sesion,
         ),
         RUTA_CARGAR_PARTIDO: lambda: _construir_carga_partido(None),
+        RUTA_IMPORTAR_PLANILLA: lambda: crear_import_view(
+            page, deps.importar_planilla_uc, deps.listar_competencias_uc, deps.listar_categorias_uc, deps.sesion
+        ),
         RUTA_GUIA: lambda: crear_guia_view(page, deps.sesion),
     }
     # Rutas con un id al final: reciben el id ya separado ("/partidos/editar/5" -> 5)

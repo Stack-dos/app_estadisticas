@@ -35,6 +35,8 @@ DESTINOS = (
         ft.Icons.SPORTS_BASKETBALL,
         subrutas=("/partidos/cargar", "/partidos/editar", "/partidos/ver"),
     ),
+    # Va aparte de Partidos y sin pedir club activo: la planilla puede ser de dos clubes ajenos (US-217)
+    Destino("/partidos/importar", "Importar planilla", ft.Icons.UPLOAD_FILE_OUTLINED, ft.Icons.UPLOAD_FILE),
     Destino(
         "/competencias",
         "Torneos",
