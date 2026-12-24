@@ -64,6 +64,7 @@ from infraestructura.ui.flet.app import (
     _main,
     requiere_club_activo,
     resolver_ruta,
+    ruta_tras_cambiar_club,
     separar_ruta,
 )
 from infraestructura.ui.flet.errores import MENSAJE_ERROR_INESPERADO
@@ -433,3 +434,49 @@ def test_si_falla_inicio_volver_a_inicio_la_vuelve_a_dibujar(page, con_club):
 
     page.navigate.assert_not_called()
     assert "No se pudo abrir esta pantalla" not in textos(page.views[0])
+
+
+@pytest.mark.parametrize(
+    ("ruta", "esperado"),
+    [("/jugadores", "/jugadores"), ("/partidos/ver/5", "/partidos"), ("/partidos/editar/5", "/partidos")],
+)
+def test_al_cambiar_de_club_se_queda_en_la_pantalla_salvo_la_de_un_partido(ruta, esperado):
+    assert ruta_tras_cambiar_club(ruta) == esperado
+
+
+def _elegir_en_la_barra(page: MagicMock, nombre: str) -> None:
+    menu = next(c for c in page.views[0].appbar.title.controls if isinstance(c, ft.PopupMenuButton))
+    next(i for i in menu.items if i.content == nombre).on_click()
+
+
+def test_cambiar_de_club_desde_la_barra_lo_activa_y_redibuja_la_misma_pantalla(page, con_club):
+    cordoba = ClubDTO(idClub=9, nombre="Córdoba")
+    con_club.listar_clubes_uc.ejecutar.return_value = [ClubDTO(idClub=7, nombre="Atenas"), cordoba]
+    con_club.cambiar_club_uc.ejecutar.return_value = cordoba
+    _main(page, con_club)
+    page.route = "/jugadores"
+    page.on_route_change()
+    page.navigate.reset_mock()
+
+    _elegir_en_la_barra(page, "Córdoba")
+
+    con_club.cambiar_club_uc.ejecutar.assert_called_once_with(1, 9)
+    assert con_club.sesion.club_activo() == cordoba
+    page.navigate.assert_not_called()
+    assert page.views[0].route == "/jugadores"
+    assert page.views[0].appbar.title.controls[1].content.controls[0].value == "Córdoba"
+
+
+def test_cambiar_de_club_desde_un_partido_vuelve_a_la_lista_de_partidos(page, con_club):
+    cordoba = ClubDTO(idClub=9, nombre="Córdoba")
+    con_club.listar_clubes_uc.ejecutar.return_value = [ClubDTO(idClub=7, nombre="Atenas"), cordoba]
+    con_club.cambiar_club_uc.ejecutar.return_value = cordoba
+    _main(page, con_club)
+    page.route = "/partidos"
+    page.on_route_change()
+    page.route = "/partidos/editar/5"
+    page.navigate.reset_mock()
+
+    _elegir_en_la_barra(page, "Córdoba")
+
+    page.navigate.assert_called_once_with("/partidos")
