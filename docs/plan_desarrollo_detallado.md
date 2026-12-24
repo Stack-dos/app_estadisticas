@@ -2138,7 +2138,10 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
     pastilla.
 - **Cómo quedó:** `resumen_por_club(None)` y `ListarPartidosPorClubUseCase.ejecutar(None)` traen
   los partidos de todos los clubes, con la misma vista (`v_partidos_resumen`) y el mismo orden. No
-  hay caso de uso nuevo: es el mismo listado sin el filtro por club.
+  hay caso de uso nuevo: es el mismo listado sin el filtro por club. El detalle de un partido
+  (`detalle_partido_screen.py`) también busca entre todos: si no, "Ver" en un partido de otro club
+  decía que no existía. Ahí la pastilla solo aparece si el club activo jugó el partido. Editar y
+  eliminar quedan disponibles para cualquier partido, así se pueden corregir los importados.
 - **Testing Mínimo:** _integración_ del repositorio con `None`; _unitarias_ de la pantalla: opciones
   del desplegable, todos los clubes y otro club.
 - **Archivos:** `src/dominio/repositorios/partido_repositorio.py`,
