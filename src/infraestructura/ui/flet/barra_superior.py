@@ -1,6 +1,7 @@
 """Barra superior compartida por todas las pantallas internas (US-106; repaso visual de la US-111).
 
-Muestra el club activo y "Cerrar sesión". La navegacion entre secciones (Inicio, Clubes...) paso al
+Muestra el club activo y "Cerrar sesión". Es el unico lugar que dice cual es el club activo: las pantallas no lo
+repiten en el subtitulo (F17). La navegacion entre secciones (Inicio, Clubes...) paso al
 menu lateral en la US-111 (`components/menu_lateral.py`), que tambien lleva el logo. Se arma de nuevo
 con cada pantalla (el router reconstruye la `View` en cada cambio de ruta), asi que siempre refleja el
 club actual sin tener que "avisarle" nada.

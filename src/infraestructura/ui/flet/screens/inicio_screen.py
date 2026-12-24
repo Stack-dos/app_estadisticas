@@ -14,7 +14,7 @@ from aplicacion.dtos.partido_dto import LiderClubDTO, PartidoResumenDTO
 from aplicacion.servicios.session_manager import SessionManager
 from infraestructura.ui.flet.components.pagina import crear_pagina, crear_vista_interna
 from infraestructura.ui.flet.components.tabla_datos import crear_tabla_datos
-from infraestructura.ui.flet.estilo import ESPACIO, ESPACIO_CHICO, RADIO
+from infraestructura.ui.flet.estilo import COLOR_ACENTO, COLOR_SOBRE_ACENTO, ESPACIO, ESPACIO_CHICO, RADIO
 
 TARJETA_ULTIMO_PARTIDO = "tarjeta_ultimo_partido"
 TABLA_LIDERES = "tabla_lideres"
@@ -99,7 +99,11 @@ def crear_inicio_view(
         accesos = ft.Row(
             [
                 ft.FilledButton(
-                    "Cargar partido", icon=ft.Icons.ADD_CHART, on_click=lambda: page.navigate("/partidos/cargar")
+                    "Cargar partido",
+                    icon=ft.Icons.ADD_CHART,
+                    bgcolor=COLOR_ACENTO,
+                    color=COLOR_SOBRE_ACENTO,
+                    on_click=lambda: page.navigate("/partidos/cargar"),
                 ),
                 ft.OutlinedButton("Ver partidos", icon=ft.Icons.LIST, on_click=lambda: page.navigate("/partidos")),
                 ft.OutlinedButton("Jugadores", icon=ft.Icons.GROUPS, on_click=lambda: page.navigate("/jugadores")),
@@ -130,6 +134,5 @@ def crear_inicio_view(
                 ],
             ),
         ]
-    subtitulo = f"Club activo: {club.nombre}." if club is not None else None
-    contenido = crear_pagina(f"Hola, {usuario.nombre}", controles, subtitulo=subtitulo)
+    contenido = crear_pagina(f"Hola, {usuario.nombre}", controles)
     return crear_vista_interna(page, sesion, "/inicio", contenido)

@@ -1,5 +1,7 @@
 """Tests de la barra superior compartida (US-106) sin ventana. La navegacion esta en test_componentes_base.py."""
 
+import ast
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import flet as ft
@@ -64,3 +66,16 @@ def test_cerrar_sesion_cierra_antes_de_navegar(page, sesion):
     accion(crear_barra_superior(page, sesion), "Cerrar sesión").on_click()
 
     assert autenticado_al_navegar == [False]
+
+
+def test_ninguna_pantalla_repite_el_club_activo_en_el_subtitulo():
+    """El club activo se muestra solo en la barra (F17)."""
+    pantallas = Path(__file__).parents[2] / "src" / "infraestructura" / "ui" / "flet" / "screens"
+    repiten = [
+        archivo.name
+        for archivo in pantallas.glob("*.py")
+        for nodo in ast.walk(ast.parse(archivo.read_text(encoding="utf-8")))
+        if isinstance(nodo, ast.keyword) and nodo.arg == "subtitulo" and "club.nombre" in ast.unparse(nodo.value)
+    ]
+
+    assert repiten == []

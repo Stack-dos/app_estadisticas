@@ -696,7 +696,6 @@ def crear_lista_buena_fe_view(
             acciones_lista,
             error_tabla,
         ],
-        subtitulo=f"Club activo: {club.nombre}",
         lateral=lateral,
     )
     vista = crear_vista_interna(page, sesion, "/listas", contenido)
