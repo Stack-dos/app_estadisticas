@@ -863,3 +863,17 @@ def test_editar_avisa_si_un_jugador_ya_no_esta_en_la_lista(armar, mocks, partido
     vista = armar(55)
 
     assert any("Ex Jugador" in t and "se pierden" in t for t in textos(vista))
+
+
+def test_los_datos_del_partido_van_en_dos_filas_en_la_ventana_minima_y_en_la_de_arranque(armar):
+    """F14: con los cinco campos en una fila, a 1280 px "Local" y "Visitante" se partian en dos lineas."""
+    vista = armar()
+    [grilla] = [
+        c
+        for c in controles(por_clave(vista, "paso_datos"))
+        if isinstance(c, ft.ResponsiveRow) and desplegable(vista, "Rival") in list(controles(c))
+    ]
+
+    # "md" vale desde 768 px y ningun campo define uno mayor: 960 y 1280 px se ven igual
+    assert [c.col["md"] for c in grilla.controls] == [8, 4, 4, 3, 5]
+    assert all(set(c.col) == {"sm", "md"} for c in grilla.controls)
