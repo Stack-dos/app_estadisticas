@@ -313,6 +313,16 @@ def test_construir_vista_no_accede_a_page_services_con_views_vacio(mocks, sesion
     assert mocks["selector"] in vista.services
 
 
+def test_el_selector_de_archivos_no_lleva_key(armar, mocks):
+    """Con una `key` fija, la segunda visita a la pantalla no se dibujaba (Flet 1.1.3)."""
+    mocks["selector"] = None  # sin selector inyectado, la pantalla crea el suyo como en la app real
+
+    [selector] = armar().services
+
+    assert isinstance(selector, ft.FilePicker)
+    assert selector.key is None
+
+
 def test_boton_importar_usa_extensiones_dinamicas_de_leer_listado(armar, mocks, monkeypatch):
     """AC1: el FilePicker arma su filtro desde LECTORES_LISTADO sin hardcodear extensiones."""
     monkeypatch.setitem(lectores.LECTORES_LISTADO, ".csv", lambda _r: None)
