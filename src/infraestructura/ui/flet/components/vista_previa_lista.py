@@ -91,7 +91,7 @@ def crear_vista_previa_lista(
     Returns:
         ft.Column: La vista previa completa.
     """
-    desplegables = {ambiguo.indice: _desplegable_ambiguo(ambiguo) for ambiguo in vista_previa.ambiguos}
+    desplegables = {ambiguo.indice: desplegable_ambiguo(ambiguo) for ambiguo in vista_previa.ambiguos}
     casillas = {repetido.indice: _casilla_repetido(repetido) for repetido in vista_previa.repetidos}
     estado = ft.Text(weight=ft.FontWeight.W_600)
     por_resolver = ft.Text(color=ft.Colors.ON_TERTIARY_CONTAINER, weight=ft.FontWeight.W_600)
@@ -142,7 +142,7 @@ def crear_vista_previa_lista(
     ]
     if diferencias:
         partes.append(
-            _aviso(
+            aviso(
                 ft.Icons.WARNING_AMBER,
                 ["Revisá el destino antes de confirmar:", *(f"• {d}" for d in diferencias)],
                 fondo=ft.Colors.TERTIARY_CONTAINER,
@@ -151,7 +151,7 @@ def crear_vista_previa_lista(
         )
     if creaciones := _textos_creaciones(vista_previa):
         partes.append(
-            _aviso(
+            aviso(
                 ft.Icons.INFO_OUTLINE,
                 creaciones,
                 fondo=ft.Colors.SURFACE_CONTAINER_LOW,
@@ -161,7 +161,7 @@ def crear_vista_previa_lista(
     partes.append(_contadores(vista_previa, por_resolver))
     if vista_previa.ambiguos:
         partes.append(_seccion("Por resolver: hay más de un jugador posible"))
-        partes.extend(_fila_ambiguo(a, desplegables[a.indice]) for a in vista_previa.ambiguos)
+        partes.extend(fila_ambiguo(a, desplegables[a.indice]) for a in vista_previa.ambiguos)
     if casillas:
         # Un nombre que aparece dos veces no se descarta en silencio: el entrenador decide si es otro chico (F07)
         partes += [
@@ -231,7 +231,7 @@ def _seccion(titulo: str) -> ft.Text:
     return ft.Text(titulo, weight=ft.FontWeight.W_600)
 
 
-def _aviso(icono: ft.IconData, lineas: Sequence[str], *, fondo: ft.Colors, color: ft.Colors) -> ft.Container:
+def aviso(icono: ft.IconData, lineas: Sequence[str], *, fondo: ft.Colors, color: ft.Colors) -> ft.Container:
     return ft.Container(
         ft.Row(
             [
@@ -282,7 +282,7 @@ def _etiqueta_candidato(candidato: CandidatoAmbiguoDTO) -> str:
     return " · ".join(partes)
 
 
-def _desplegable_ambiguo(ambiguo: JugadorAmbiguoImportacionDTO) -> ft.Dropdown:
+def desplegable_ambiguo(ambiguo: JugadorAmbiguoImportacionDTO) -> ft.Dropdown:
     opciones = [ft.dropdown.Option(key=str(c.jugador.id), text=_etiqueta_candidato(c)) for c in ambiguo.candidatos]
     opciones.append(
         ft.dropdown.Option(
@@ -300,7 +300,7 @@ def _casilla_repetido(repetido: JugadorRepetidoImportacionDTO) -> ft.Checkbox:
     )
 
 
-def _fila_ambiguo(ambiguo: JugadorAmbiguoImportacionDTO, desplegable: ft.Dropdown) -> ft.ResponsiveRow:
+def fila_ambiguo(ambiguo: JugadorAmbiguoImportacionDTO, desplegable: ft.Dropdown) -> ft.ResponsiveRow:
     return ft.ResponsiveRow(
         [
             ft.Container(ft.Text(ambiguo.nombre_original), col={"sm": 12, "md": 4}),

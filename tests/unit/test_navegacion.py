@@ -26,6 +26,7 @@ from aplicacion.casos_uso.eliminar_jugador import EliminarJugadorUseCase
 from aplicacion.casos_uso.eliminar_partido import EliminarPartidoUseCase
 from aplicacion.casos_uso.habilitar_categoria_competencia import HabilitarCategoriaEnCompetenciaUseCase
 from aplicacion.casos_uso.importar_lista_buena_fe import ImportarListaBuenaFeUseCase
+from aplicacion.casos_uso.importar_planilla_partido import ImportarPlanillaPartidoUseCase
 from aplicacion.casos_uso.inscribir_club_competencia import InscribirClubEnCompetenciaUseCase
 from aplicacion.casos_uso.listar_categorias import ListarCategoriasUseCase
 from aplicacion.casos_uso.listar_categorias_competencia import ListarCategoriasDeCompetenciaUseCase
@@ -106,8 +107,8 @@ def test_con_sesion_y_sin_club_las_rutas_operativas_van_a_clubes(ruta):
     assert resolver_ruta(ruta, autenticado=True, tiene_club=False) == "/clubes"
 
 
-@pytest.mark.parametrize("ruta", ["/inicio", "/clubes"])
-def test_con_sesion_y_sin_club_inicio_y_clubes_se_respetan(ruta):
+@pytest.mark.parametrize("ruta", ["/inicio", "/clubes", "/partidos/importar"])
+def test_con_sesion_y_sin_club_inicio_clubes_e_importar_se_respetan(ruta):
     assert resolver_ruta(ruta, autenticado=True, tiene_club=False) == ruta
 
 
@@ -194,6 +195,7 @@ def deps():
         obtener_totales_uc=MagicMock(spec=ObtenerTotalesPartidoUseCase, **{"ejecutar.return_value": []}),
         listar_lideres_uc=MagicMock(spec=ListarLideresClubUseCase, **{"ejecutar.return_value": []}),
         cargar_partido_uc=MagicMock(spec=CargarPartidoUseCase),
+        importar_planilla_uc=MagicMock(spec=ImportarPlanillaPartidoUseCase),
         obtener_partido_uc=MagicMock(spec=ObtenerPartidoUseCase, **{"ejecutar.return_value": None}),
         eliminar_partido_uc=MagicMock(spec=EliminarPartidoUseCase),
         listar_clubes_rivales_uc=MagicMock(spec=ListarClubesRivalesUseCase, **{"ejecutar.return_value": []}),
