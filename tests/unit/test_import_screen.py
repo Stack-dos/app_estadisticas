@@ -54,6 +54,7 @@ from infraestructura.ui.flet.screens.import_screen import (
     ESTADO_REPETIDO,
     ESTADO_YA_CARGADO,
     PANEL_REVISION,
+    SELECTORES_TANDA,
     TABLA_TANDA,
     TEXTO_BOTON_ELEGIR,
     TEXTO_BOTON_REVISAR,
@@ -444,6 +445,33 @@ def test_al_terminar_la_tanda_muestra_el_resumen_y_lo_deja_en_el_log_sin_nombres
     assert (registro.archivos, registro.importados, registro.descartados, registro.rechazados) == (3, 1, 1, 1)
     assert registro.causas == ["repetido"]
     assert "AROMOS" not in registro.getMessage() and FIXTURE_EXCEL.name not in str(registro.__dict__)
+
+
+def test_el_destino_y_la_fecha_elegidos_en_la_tanda_se_conservan_al_revisar_cada_archivo(armar, mocks, monkeypatch):
+    otra_competencia = CompetenciaDTO(idCompetencia=11, nombre="Federativo", anio=2024, tipo="FEDERATIVO")
+    mocks["listar_comp"].ejecutar.return_value = [ASOCIACION, otra_competencia]
+    mocks["importar"].confirmar.return_value = IngestReportDTO(
+        7, resultado_lista("AROMOS", 12), resultado_lista("RIBERA", 12), 0
+    )
+    otra = replace(PLANILLA, competencia="OTRA")
+    mocks["selector"].pick_files = archivos(FIXTURE_EXCEL, FIXTURE_EXCEL.with_name("otra.xlsx"))
+    monkeypatch.setattr(
+        pantalla, "leer_planilla", lambda ruta: otra if ruta.name == "otra.xlsx" else leer_planilla(ruta)
+    )
+    vista = armar()
+    elegir(vista)
+    assert desplegable(vista, "Competencia").value == "10"  # la sugerencia de la primera planilla
+    assert campo(vista, CAMPO_FECHA) in por_clave(vista, SELECTORES_TANDA).controls
+
+    desplegable(vista, "Competencia").value = "11"  # se elige una vez, arriba de la tabla
+    campo(vista, CAMPO_FECHA).value = "2024-01-01"
+    revisar(vista, 0)
+    boton(vista, TEXTO_BOTON_CONFIRMAR_PLANILLA).on_click()
+    revisar(vista, 0)
+
+    assert desplegable(vista, "Competencia").value == "11"
+    assert campo(vista, CAMPO_FECHA).value == "2024-01-01"
+    assert mocks["importar"].confirmar.call_args.args[1:4] == (11, 2, "2024-01-01")
 
 
 def test_tanda_de_cuatro_archivos_contra_sqlite_importa_solo_el_valido(db_conexion_sin_seed, page, sesion, monkeypatch):

@@ -8,6 +8,10 @@ revisan y se confirman de a uno, porque la planilla no trae la fecha. Un archivo
 el Excel y el PDF del mismo partido se detectan con `misma_planilla` antes de guardar ninguno. La tanda vive en la
 pantalla: no hay casos de uso nuevos. Con un solo archivo se abre directo su revision.
 
+La fecha, la competencia y la categoria son de la tanda: se eligen una vez arriba de la tabla (la primera planilla
+sugiere el destino) y se conservan al revisar cada archivo. Cambiarlas en una revision las cambia para los que
+siguen.
+
 No pide club activo: la planilla puede ser de dos clubes que no son del usuario.
 """
 
@@ -50,6 +54,7 @@ TEXTO_BOTON_ELEGIR = "Elegir planillas"
 TEXTO_BOTON_REVISAR = "Revisar"
 TEXTO_INVERTIR = "Invertir local y visitante"
 PANEL_REVISION = "panel_revision_planilla"
+SELECTORES_TANDA = "selectores_tanda_planillas"
 TABLA_TANDA = "tabla_tanda_planillas"
 COLUMNAS_TANDA = ("Archivo", "Partido", "Estado", "Detalle", "Acción")
 # Estados de cada archivo de la tanda (US-207 AC1)
@@ -176,7 +181,9 @@ def crear_import_view(
     contenedor_tanda = ft.Column()
     panel_revision = ft.Container(key=PANEL_REVISION, visible=False)
 
-    campo_fecha = ft.TextField(label="Fecha (AAAA-MM-DD)", hint_text="La planilla no la trae")
+    campo_fecha = ft.TextField(
+        label="Fecha (AAAA-MM-DD)", hint_text="La planilla no la trae: si no la sabés, una de esa temporada"
+    )
     selector_fecha = ft.DatePicker(first_date=datetime(2000, 1, 1), last_date=datetime(2100, 12, 31))
     campo_fecha.suffix_icon = ft.IconButton(
         icon=ft.Icons.CALENDAR_MONTH, tooltip="Elegir fecha", on_click=lambda: page.show_dialog(selector_fecha)
@@ -197,6 +204,16 @@ def crear_import_view(
             raise RuntimeError(f"El archivo {indice} de la tanda no tiene planilla para revisar")
         return planilla
 
+    def _sugerir_destino_si_falta(planilla: PlanillaPartidoDTO) -> None:
+        """La primera planilla de la tanda propone el destino; despues se respeta lo que se eligio."""
+        if any(str(c.idCompetencia) == dd_competencia.value for c in competencias) and any(
+            str(c.idCategoria) == dd_categoria.value for c in categorias
+        ):
+            return
+        competencia, categoria = sugerir_destino(planilla, competencias, categorias)
+        dd_competencia.value = str(competencia.idCompetencia)
+        dd_categoria.value = str(categoria.idCategoria)
+
     def _boton_revisar(indice: int) -> ft.TextButton:
         # Funcion aparte para que cada boton capture su propio `indice` y no el ultimo del bucle.
         return ft.TextButton(TEXTO_BOTON_REVISAR, on_click=lambda: revisar(indice))
@@ -207,6 +224,9 @@ def crear_import_view(
             for i, a in enumerate(tanda)
         ]
         contenedor_tanda.controls = [crear_tabla_datos(COLUMNAS_TANDA, filas, clave=TABLA_TANDA)] if tanda else []
+        # Los mismos controles que usa la revision: un control de Flet tiene un solo padre, se mueven de lugar
+        selectores_tanda.controls = [campo_fecha, dd_competencia, dd_categoria] if tanda else []
+        selectores_tanda.visible = bool(tanda)
 
     def _terminar_si_corresponde() -> None:
         """Cuando no queda nada por revisar, muestra el resumen y deja el mismo detalle en el log (AC3)."""
@@ -246,6 +266,7 @@ def crear_import_view(
         archivo = tanda[actual[0]]
         planilla = _planilla(actual[0])
         invertir = bool(casilla_invertir.value)
+        selectores_tanda.controls = []
         # Mientras la fecha no sea valida se revisa sin ella: no se puede saber si el partido ya esta cargado
         vista_previa = importar_planilla_uc.preview(
             planilla,
@@ -313,8 +334,10 @@ def crear_import_view(
                 ruta.name, planilla, ESTADO_REPETIDO, f"Es el mismo partido que {previo.nombre}.", "repetido"
             )
         try:
-            competencia, categoria = sugerir_destino(planilla, competencias, categorias)
-            vista_previa = importar_planilla_uc.preview(planilla, competencia.idCompetencia, categoria.idCategoria)
+            _sugerir_destino_si_falta(planilla)
+            vista_previa = importar_planilla_uc.preview(
+                planilla, int(dd_competencia.value or 0), int(dd_categoria.value or 0)
+            )
         except Exception as e:
             return ArchivoTanda(ruta.name, planilla, ESTADO_RECHAZADO, registrar_error(e), "error")
         if vista_previa.diferencias:
@@ -354,13 +377,9 @@ def crear_import_view(
         page.update()
 
     def revisar(indice: int) -> None:
-        """Abre la vista previa de un archivo de la tanda con el destino sugerido."""
+        """Abre la vista previa de un archivo de la tanda con la fecha y el destino de la tanda."""
 
         def accion() -> None:
-            planilla = _planilla(indice)
-            competencia, categoria = sugerir_destino(planilla, competencias, categorias)
-            dd_competencia.value = str(competencia.idCompetencia)
-            dd_categoria.value = str(categoria.idCategoria)
             casilla_invertir.value = False
             bloque_cuartos[:] = [BloquePuntosPorCuarto(al_cambiar=page.update)]
             actual[:] = [indice]
@@ -420,6 +439,7 @@ def crear_import_view(
             _marcar(ESTADO_DESCARTADO)
         page.update()
 
+    selectores_tanda = ft.Row(key=SELECTORES_TANDA, spacing=ESPACIO, visible=False)
     pagina_inicio = crear_pagina(
         "Importar planilla",
         [
@@ -436,6 +456,7 @@ def crear_import_view(
             error_archivo,
             resultado,
             resumen,
+            selectores_tanda,
             contenedor_tanda,
         ],
         subtitulo=f"Excel o PDF ({', '.join(extensiones_planilla())})",
