@@ -5,8 +5,9 @@ Es la primera pantalla que cambia sin navegar: al crear un club, la lista se reh
 estando en "/clubes" no serviria: la ruta no cambia, asi que Flet no dispara `on_route_change`.
 
 US-114: abajo, "Clubes rivales" lista los clubes sin usuario (los que se crearon al cargar partidos) para
-corregirles el nombre o borrar los que no tienen partidos (por ejemplo uno mal escrito). Como en la
-maqueta, cada club se ve con un circulo con sus iniciales y un resumen ("3 categorías · 41 jugadores").
+corregirles el nombre o borrar los que no tienen partidos (por ejemplo uno mal escrito). Arranca cerrada, con
+la cantidad en el titulo, porque puede ser larga y se usa poco. Como en la maqueta,
+cada club se ve con un circulo con sus iniciales y un resumen ("3 categorías · 41 jugadores").
 """
 
 import flet as ft
@@ -97,6 +98,7 @@ def crear_clubes_view(
     error = crear_etiqueta_error()
     lista = ft.Column(key=LISTA_CLUBES, spacing=0)
     lista_rivales = ft.Column(key=LISTA_RIVALES, spacing=0)
+    titulo_rivales = ft.Text(weight=ft.FontWeight.W_600)
 
     def _avatar(club: ClubDTO) -> ft.CircleAvatar:
         return ft.CircleAvatar(
@@ -161,6 +163,7 @@ def crear_clubes_view(
 
     def refrescar_rivales() -> None:
         rivales = listar_rivales_uc.ejecutar()
+        titulo_rivales.value = f"Clubes rivales ({len(rivales)})"
         lista_rivales.controls = [renglon_rival(c) for c in rivales] or [
             ft.Text(SIN_RIVALES, color=ft.Colors.ON_SURFACE_VARIANT)
         ]
@@ -256,12 +259,18 @@ def crear_clubes_view(
     controles_principales += [
         ft.Text("Tus clubes", weight=ft.FontWeight.W_600),
         _tarjeta(lista),
-        ft.Text("Clubes rivales", weight=ft.FontWeight.W_600),
-        ft.Text(
-            "Se crean solos al cargar un partido contra un club nuevo. Si escribiste mal un nombre, corregilo acá.",
-            color=ft.Colors.ON_SURFACE_VARIANT,
+        _tarjeta(
+            ft.ExpansionTile(
+                title=titulo_rivales,
+                subtitle=ft.Text(
+                    "Se crean solos al cargar un partido contra un club nuevo. "
+                    "Si escribiste mal un nombre, corregilo acá.",
+                    color=ft.Colors.ON_SURFACE_VARIANT,
+                ),
+                controls=[lista_rivales],
+                shape=ft.RoundedRectangleBorder(),  # sin las lineas que Material dibuja al abrirlo: ya hay recuadro
+            )
         ),
-        _tarjeta(lista_rivales),
     ]
     contenido = crear_pagina("Mis clubes", controles_principales, lateral=alta)
     return crear_vista_interna(page, sesion, "/clubes", contenido)
