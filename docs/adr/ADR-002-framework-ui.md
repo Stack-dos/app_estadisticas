@@ -1,6 +1,6 @@
 # ADR-002: Framework de UI (Flet)
 
-- **Estado**: Aprobado
+- **Estado**: Aprobado. **Reemplazado por ADR-014 desde la v1.2.0:** Flet queda congelado en la v1.1.0.
 - **Fecha**: 2026-10-03
 
 ## Contexto
