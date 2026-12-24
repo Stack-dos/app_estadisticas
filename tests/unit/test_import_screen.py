@@ -58,8 +58,11 @@ from infraestructura.ui.flet.screens.import_screen import (
     SELECTORES_TANDA,
     TABLA_TANDA,
     TEXTO_BOTON_ELEGIR,
+    TEXTO_BOTON_RECALCULAR,
     TEXTO_BOTON_REVISAR,
+    TEXTO_CONFIRMAR_RECALCULAR,
     TEXTO_INVERTIR,
+    aviso_totales_recalculados,
     crear_import_view,
     extensiones_planilla,
     pares_cuartos,
@@ -400,6 +403,34 @@ def test_una_planilla_que_no_coincide_con_totales_queda_rechazada(armar, mocks):
     assert estados(vista) == [(ESTADO_RECHAZADO, "La planilla no coincide con su fila TOTALES.")]
     assert errores(vista) == ["La planilla no coincide con su fila TOTALES."]
     assert not revisando(vista)
+
+
+def test_una_planilla_rechazada_por_totales_se_puede_importar_con_los_totales_recalculados(
+    armar, mocks, page, monkeypatch
+):
+    mal = replace(PLANILLA, local=replace(PLANILLA.local, totales=replace(PLANILLA.local.totales, faltasCometidas=99)))
+    monkeypatch.setattr(pantalla, "leer_planilla", lambda ruta: mal)
+    mocks["importar"].preview.side_effect = [replace(PREVIEW, diferencias=(Diferencia("A", "faltas", 1, 9),)), PREVIEW]
+    vista = armar()
+    elegir(vista)
+    assert estados(vista)[0] == (ESTADO_RECHAZADO, "La planilla no coincide con su fila TOTALES.")
+
+    boton(vista, TEXTO_BOTON_RECALCULAR).on_click()
+    [dialogo] = page.show_dialog.call_args.args
+    assert "faltasCometidas: jugadores" in dialogo.content.value
+    next(b for b in dialogo.actions if b.content == TEXTO_CONFIRMAR_RECALCULAR).on_click()
+
+    assert estados(vista)[0] == (ESTADO_LISTO, "TOTALES recalculados por la app con la suma de los jugadores.")
+    assert mocks["importar"].preview.call_args.args[0] == PLANILLA  # la suma de los jugadores es la del fixture
+
+
+def test_el_aviso_de_totales_recalculados_dice_si_cambia_el_resultado():
+    sin_puntos = aviso_totales_recalculados(PLANILLA, [Diferencia("CLUB LOS AROMOS", "faltasCometidas", 12, 13)])
+    mal = replace(PLANILLA, local=replace(PLANILLA.local, totales=replace(PLANILLA.local.totales, puntos=40)))
+    con_puntos = aviso_totales_recalculados(mal, [Diferencia("CLUB LOS AROMOS", "puntos", 35, 40)])
+
+    assert "faltasCometidas: jugadores 12, TOTALES 13" in sin_puntos and "resultado" not in sin_puntos
+    assert "Atención: cambia el resultado del partido. 40-58 pasa a 35-58." in con_puntos
 
 
 def test_ya_cargado_al_confirmar_marca_el_archivo_y_vuelve_a_la_tanda(armar, mocks):

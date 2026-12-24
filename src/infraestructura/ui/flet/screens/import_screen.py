@@ -12,6 +12,9 @@ La fecha, la competencia y la categoria son de la tanda: se eligen una vez arrib
 sugiere el destino) y se conservan al revisar cada archivo. Cambiarlas en una revision las cambia para los que
 siguen.
 
+Una planilla que no coincide con su fila `TOTALES` se puede importar igual, con un aviso: la app reemplaza en
+`TOTALES` lo que no coincide por la suma de los jugadores (`con_totales_recalculados`).
+
 No pide club activo: la planilla puede ser de dos clubes que no son del usuario.
 """
 
@@ -27,13 +30,15 @@ from aplicacion.casos_uso.listar_categorias import ListarCategoriasUseCase
 from aplicacion.casos_uso.listar_competencias import ListarCompetenciasUseCase
 from aplicacion.dtos.categoria_dto import CategoriaDTO
 from aplicacion.dtos.competencia_dto import CompetenciaDTO
-from aplicacion.dtos.ingest_dto import IngestReportDTO, PlanillaPartidoDTO
+from aplicacion.dtos.ingest_dto import Diferencia, IngestReportDTO, PlanillaPartidoDTO
 from aplicacion.dtos.partido_dto import CuartoDTO
 from aplicacion.servicios.misma_planilla import misma_planilla
 from aplicacion.servicios.session_manager import SessionManager
+from aplicacion.servicios.validar_totales import con_totales_recalculados, validar_totales
 from dominio.exceptions import DatoInvalidoError, PartidoYaCargadoError
 from infraestructura.ingest.lectores import LECTORES_PLANILLA, leer_planilla
 from infraestructura.logger import get_logger
+from infraestructura.ui.flet.components.confirmacion import pedir_confirmacion
 from infraestructura.ui.flet.components.pagina import contenido_desplazable, crear_pagina, crear_vista_interna
 from infraestructura.ui.flet.components.puntos_por_cuarto import BloquePuntosPorCuarto, etiqueta_periodo
 from infraestructura.ui.flet.components.tabla_datos import crear_tabla_datos
@@ -52,6 +57,10 @@ logger = get_logger(__name__)
 RUTA_IMPORTAR = "/partidos/importar"
 TEXTO_BOTON_ELEGIR = "Elegir planillas"
 TEXTO_BOTON_REVISAR = "Revisar"
+TEXTO_BOTON_RECALCULAR = "Recalcular totales"
+TEXTO_CONFIRMAR_RECALCULAR = "Importar con los totales recalculados"
+CAUSA_TOTALES = "La planilla no coincide con su fila TOTALES."
+CAUSA_RECALCULADA = "TOTALES recalculados por la app con la suma de los jugadores."
 TEXTO_INVERTIR = "Invertir local y visitante"
 PANEL_REVISION = "panel_revision_planilla"
 SELECTORES_TANDA = "selectores_tanda_planillas"
@@ -120,6 +129,23 @@ def resumen_importacion(reporte: IngestReportDTO, fecha: str) -> str:
         f"{reporte.jugadores_procesados} jugadores: {reporte.jugadores_creados} nuevos y "
         f"{reporte.jugadores_existentes} que ya estaban."
     )
+
+
+def aviso_totales_recalculados(planilla: PlanillaPartidoDTO, diferencias: list[Diferencia]) -> str:
+    """Lo que va a cambiar si se recalculan los `TOTALES`; si cambian los puntos, lo dice aparte: es el resultado."""
+    lineas = [
+        "La fila TOTALES no coincide con la suma de los jugadores:",
+        *(f"• {d.equipo}, {d.columna}: jugadores {d.suma:g}, TOTALES {d.total:g}" for d in diferencias),
+        "",
+        "Se va a importar con la suma de los jugadores en lugar de esos valores de TOTALES.",
+    ]
+    if any(d.columna == "puntos" for d in diferencias):
+        nueva = con_totales_recalculados(planilla)
+        lineas.append(
+            f"Atención: cambia el resultado del partido. {planilla.local.totales.puntos}-"
+            f"{planilla.visitante.totales.puntos} pasa a {nueva.local.totales.puntos}-{nueva.visitante.totales.puntos}."
+        )
+    return "\n".join(lineas)
 
 
 def contar_tanda(tanda: list[ArchivoTanda]) -> dict[str, int]:
@@ -218,11 +244,18 @@ def crear_import_view(
         # Funcion aparte para que cada boton capture su propio `indice` y no el ultimo del bucle.
         return ft.TextButton(TEXTO_BOTON_REVISAR, on_click=lambda: revisar(indice))
 
+    def _boton_recalcular(indice: int) -> ft.TextButton:
+        return ft.TextButton(TEXTO_BOTON_RECALCULAR, on_click=lambda: recalcular_totales(indice))
+
+    def _accion(indice: int, archivo: ArchivoTanda) -> ft.Control | str:
+        if archivo.estado in ESTADOS_PENDIENTES:
+            return _boton_revisar(indice)
+        if archivo.motivo == "totales":
+            return _boton_recalcular(indice)
+        return ""
+
     def _dibujar_tanda() -> None:
-        filas = [
-            (a.nombre, a.partido, a.estado, a.causa, _boton_revisar(i) if a.estado in ESTADOS_PENDIENTES else "")
-            for i, a in enumerate(tanda)
-        ]
+        filas = [(a.nombre, a.partido, a.estado, a.causa, _accion(i, a)) for i, a in enumerate(tanda)]
         contenedor_tanda.controls = [crear_tabla_datos(COLUMNAS_TANDA, filas, clave=TABLA_TANDA)] if tanda else []
         # Los mismos controles que usa la revision: un control de Flet tiene un solo padre, se mueven de lugar
         selectores_tanda.controls = [campo_fecha, dd_competencia, dd_categoria] if tanda else []
@@ -333,19 +366,42 @@ def crear_import_view(
             return ArchivoTanda(
                 ruta.name, planilla, ESTADO_REPETIDO, f"Es el mismo partido que {previo.nombre}.", "repetido"
             )
+        return _clasificar_planilla(ruta.name, planilla)
+
+    def _clasificar_planilla(nombre: str, planilla: PlanillaPartidoDTO) -> ArchivoTanda:
+        """El estado de una planilla ya leida segun su vista previa: rechazada, con ambiguos o lista."""
         try:
             _sugerir_destino_si_falta(planilla)
             vista_previa = importar_planilla_uc.preview(
                 planilla, int(dd_competencia.value or 0), int(dd_categoria.value or 0)
             )
         except Exception as e:
-            return ArchivoTanda(ruta.name, planilla, ESTADO_RECHAZADO, registrar_error(e), "error")
+            return ArchivoTanda(nombre, planilla, ESTADO_RECHAZADO, registrar_error(e), "error")
         if vista_previa.diferencias:
-            return ArchivoTanda(
-                ruta.name, planilla, ESTADO_RECHAZADO, "La planilla no coincide con su fila TOTALES.", "totales"
-            )
+            return ArchivoTanda(nombre, planilla, ESTADO_RECHAZADO, CAUSA_TOTALES, "totales")
         con_ambiguos = vista_previa.local.tiene_ambiguos or vista_previa.visitante.tiene_ambiguos
-        return ArchivoTanda(ruta.name, planilla, ESTADO_AMBIGUOS if con_ambiguos else ESTADO_LISTO)
+        return ArchivoTanda(nombre, planilla, ESTADO_AMBIGUOS if con_ambiguos else ESTADO_LISTO)
+
+    def recalcular_totales(indice: int) -> None:
+        """Pide confirmacion con lo que cambia y, si se acepta, deja el archivo para revisar con los TOTALES nuevos."""
+        archivo, planilla = tanda[indice], _planilla(indice)
+
+        def aceptar() -> None:
+            nuevo = _clasificar_planilla(archivo.nombre, con_totales_recalculados(planilla))
+            if nuevo.estado in ESTADOS_PENDIENTES:
+                nuevo.causa, nuevo.motivo = CAUSA_RECALCULADA, "totales_recalculados"
+            tanda[indice] = nuevo
+            error_archivo.value = ""
+            _dibujar_tanda()
+            page.update()
+
+        pedir_confirmacion(
+            page,
+            TEXTO_CONFIRMAR_RECALCULAR,
+            aviso_totales_recalculados(planilla, validar_totales(planilla)),
+            aceptar,
+            texto_confirmar=TEXTO_CONFIRMAR_RECALCULAR,
+        )
 
     def cargar_tanda(rutas: list[Path]) -> None:
         """Lee los archivos elegidos y muestra cada uno con su estado; con uno solo abre su revision."""
