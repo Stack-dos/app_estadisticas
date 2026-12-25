@@ -427,6 +427,7 @@ También se corrigieron los pasos de la action de mypy, que se llamaban "Instala
 
 **Qué queda pendiente.** Los jobs `check_dep`, `lint` y `static` siguen haciendo `checkout` con `submodules: recursive`, o sea que **clonan el repositorio de documentación** (el submódulo) en cada corrida sin necesitarlo.
 Se puede sacar esa línea de cada uno (es un cambio de 2 líneas por job; no se hizo porque no fue parte del pedido).
+**Resuelto después:** los workflows ya no usan `submodules`, y el submódulo se quitó del repositorio.
 
 **Cómo comprobar.** En el log del paso de instalación de cada job aparecen las líneas `+ ruff==0.16.8` y `+ mypy==2.3.1`, que tienen que coincidir con `pyproject.toml`. En tu máquina: `uv run ruff --version`.
 
