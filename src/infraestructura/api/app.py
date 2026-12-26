@@ -38,8 +38,17 @@ ROUTERS_CON_SESION = (
 RUTA_DOCS = "/docs"
 RUTA_OPENAPI = "/openapi.json"
 # Para la documentacion: cualquier endpoint puede devolver estos errores, siempre con la misma forma
+# Con descripcion propia: la que pone FastAPI sale de Python y cambia con su version (el 422, en la 3.13)
 RESPUESTAS_ERROR: dict[int | str, dict[str, Any]] = {
-    estado: {"model": ErrorRespuesta} for estado in (401, 404, 409, 422, 500, 503)
+    estado: {"model": ErrorRespuesta, "description": descripcion}
+    for estado, descripcion in {
+        401: "Falta el token o la sesión",
+        404: "No existe",
+        409: "Choca con algo que ya está guardado",
+        422: "Un dato no sirve",
+        500: "Error inesperado",
+        503: "La base no pudo guardar",
+    }.items()
 }
 
 
