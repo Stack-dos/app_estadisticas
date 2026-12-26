@@ -40,3 +40,15 @@ api:
 # Front (US-237): los mismos chequeos que el job "web" del CI. La primera vez: cd web && npm ci
 web_check:
 	cd web && npm run lint && npm run tipos && npm test && npm run build
+
+# API y front juntos, con recarga al guardar. Usa la base real de ~/.statspro/.
+web:
+	cd src && uv run python -m infraestructura.api.desarrollo
+
+# Despues de tocar un endpoint o un DTO: el contrato de la API (web/openapi.json) y los tipos del front
+tipos_api:
+	cd src && uv run python -m infraestructura.api.exportar_esquema
+	cd web && npm run tipos:api
+
+# "web" tambien es una carpeta: sin esto, make cree que ya esta hecho
+.PHONY: web
