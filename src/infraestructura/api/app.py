@@ -15,16 +15,18 @@ from fastapi.routing import APIRoute
 from fastapi.security import HTTPBearer
 
 from config.version import VERSION
-from infraestructura.api.contexto import ContextoApi, crear_gestor_db
+from infraestructura.api.contexto import ContextoApi, crear_gestor_db, exigir_sesion
 from infraestructura.api.errores import ErrorRespuesta, registrar_manejadores
 from infraestructura.api.middlewares import MiddlewareAccion, MiddlewareToken
-from infraestructura.api.rutas import sesion, version
+from infraestructura.api.rutas import clubes, sesion, version
 from infraestructura.composicion import restaurar_sesion
 from infraestructura.logger import get_logger
 from infraestructura.observabilidad import nueva_accion
 
 logger = get_logger(__name__)
 
+# Exigen un usuario logueado, como las pantallas internas de la GUI
+ROUTERS_CON_SESION = (clubes.router,)
 RUTA_DOCS = "/docs"
 RUTA_OPENAPI = "/openapi.json"
 # Para la documentacion: cualquier endpoint puede devolver estos errores, siempre con la misma forma
@@ -89,8 +91,10 @@ def crear_api(contexto: ContextoApi, token: str, *, con_docs: bool = False) -> F
     app.state.contexto = contexto
     app.state.error_arranque = None
     registrar_manejadores(app)
-    app.include_router(version.router, prefix="/api")
-    app.include_router(sesion.router, prefix="/api")
+    for publico in (version.router, sesion.router):  # se usan antes de iniciar sesion
+        app.include_router(publico, prefix="/api")
+    for privado in ROUTERS_CON_SESION:
+        app.include_router(privado, prefix="/api", dependencies=[Depends(exigir_sesion)])
     return app
 
 
