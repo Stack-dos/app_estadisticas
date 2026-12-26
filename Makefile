@@ -36,3 +36,7 @@ changelog:
 # API local sola, con la documentacion en /docs (US-236). Usa la base real de ~/.statspro/.
 api:
 	cd src && uv run python -m infraestructura.api.servidor
+
+# Front (US-237): los mismos chequeos que el job "web" del CI. La primera vez: cd web && npm ci
+web_check:
+	cd web && npm run lint && npm run tipos && npm test && npm run build
