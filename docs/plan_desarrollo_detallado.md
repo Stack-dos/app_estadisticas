@@ -2274,8 +2274,19 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   - **AC4:** la sesión y el club activo siguen como en la US-106 ("Recordarme" incluido).
 - **Testing Mínimo:** _integración_ con el `TestClient` de FastAPI sobre SQLite en memoria: un
   pedido correcto, un error de dominio y uno sin token por área.
-- **Archivos:** `src/infraestructura/api/`, `pyproject.toml`/`uv.lock` (+ fastapi, uvicorn),
-  `tests/integration/test_api_*.py`.
+- **Cómo se divide (2026-12-26):** son unos 45 casos de uso, demasiado para una PR que se lea en una sentada. Van
+  tres PR encadenadas: **(1)** la base (token, errores, logs, conexión, arranque) con sesión y versión; **(2)**
+  clubes, jugadores, torneos y listas de buena fe; **(3)** partidos e importación de archivos.
+- **Decisiones:**
+  - El armado de los casos de uso sale de `ui/flet/app.py` a `infraestructura/composicion.py`, y los mensajes de
+    error a `infraestructura/errores_usuario.py`: Flet y la API usan los mismos.
+  - Una conexión SQLite por pedido; la sesión, en cambio, es una sola mientras la API está prendida.
+  - El token va en `Authorization: Bearer`. Lo exige un middleware, así que un endpoint nuevo nace protegido.
+  - Los tests usan una base en un archivo temporal y no `:memory:`: con una conexión por pedido, cada `:memory:`
+    sería una base distinta.
+- **Archivos:** `src/infraestructura/api/`, `src/infraestructura/composicion.py`,
+  `src/infraestructura/errores_usuario.py`, `pyproject.toml`/`uv.lock` (+ fastapi, uvicorn, python-multipart),
+  `docs/info_modulo/15-api-local-fastapi.md`, `tests/integration/test_api_*.py`.
 
 #### US-237 — Base del Front en Next.js
 
