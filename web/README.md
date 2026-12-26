@@ -7,10 +7,11 @@ Hace falta Node 24.15 o más nuevo. La primera vez, en esta carpeta: `npm ci`.
 
 | Comando | Qué hace |
 |---|---|
-| `npm run dev` | abre el front en `http://localhost:3000` y recarga al guardar |
+| `make web` (desde la raíz) | levanta la API y el front juntos, y recarga al guardar. Imprime la dirección para abrir |
 | `npm run lint` | estilo (ESLint) |
-| `npm run tipos` | tipos (TypeScript) |
+| `npm run tipos` | tipos (TypeScript), y que los de la API estén al día |
 | `npm test` | tests (Vitest). `npm run test:mirar` los repite al guardar |
 | `npm run build` | genera los archivos estáticos en `out/` |
+| `make tipos_api` (desde la raíz) | regenera los tipos después de cambiar la API |
 
 `make web_check`, desde la raíz, corre los cuatro chequeos del CI.
