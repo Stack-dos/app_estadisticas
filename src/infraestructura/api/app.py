@@ -18,7 +18,7 @@ from config.version import VERSION
 from infraestructura.api.contexto import ContextoApi, crear_gestor_db, exigir_sesion
 from infraestructura.api.errores import ErrorRespuesta, registrar_manejadores
 from infraestructura.api.middlewares import MiddlewareAccion, MiddlewareToken
-from infraestructura.api.rutas import clubes, sesion, version
+from infraestructura.api.rutas import clubes, jugadores, sesion, version
 from infraestructura.composicion import restaurar_sesion
 from infraestructura.logger import get_logger
 from infraestructura.observabilidad import nueva_accion
@@ -26,7 +26,10 @@ from infraestructura.observabilidad import nueva_accion
 logger = get_logger(__name__)
 
 # Exigen un usuario logueado, como las pantallas internas de la GUI
-ROUTERS_CON_SESION = (clubes.router,)
+ROUTERS_CON_SESION = (
+    clubes.router,
+    jugadores.router,
+)
 RUTA_DOCS = "/docs"
 RUTA_OPENAPI = "/openapi.json"
 # Para la documentacion: cualquier endpoint puede devolver estos errores, siempre con la misma forma
