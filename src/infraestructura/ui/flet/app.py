@@ -8,62 +8,18 @@ import os
 import sqlite3
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
 
 import flet as ft
 
 import config.rutas as r
-from aplicacion.casos_uso.agregar_jugador_lista import AgregarJugadorAListaBuenaFeUseCase
-from aplicacion.casos_uso.agregar_jugadores_lista import AgregarJugadoresAListaBuenaFeUseCase
 from aplicacion.casos_uso.buscar_actualizacion import BuscarActualizacionUseCase
-from aplicacion.casos_uso.buscar_jugadores_por_nombre import BuscarJugadoresPorNombreUseCase
-from aplicacion.casos_uso.cambiar_club_activo import CambiarClubActivoUseCase
-from aplicacion.casos_uso.cargar_partido import CargarPartidoUseCase
-from aplicacion.casos_uso.crear_categoria import CrearCategoriaUseCase
-from aplicacion.casos_uso.crear_club import CrearClubUseCase
-from aplicacion.casos_uso.crear_competencia import CrearCompetenciaUseCase
-from aplicacion.casos_uso.desvincular_jugador_club import DesvincularJugadorDeClubUseCase
-from aplicacion.casos_uso.editar_jugador import EditarJugadorUseCase
-from aplicacion.casos_uso.eliminar_categoria import EliminarCategoriaUseCase
-from aplicacion.casos_uso.eliminar_club import EliminarClubUseCase
-from aplicacion.casos_uso.eliminar_competencia import EliminarCompetenciaUseCase
-from aplicacion.casos_uso.eliminar_inscripcion import EliminarInscripcionUseCase
-from aplicacion.casos_uso.eliminar_jugador import EliminarJugadorUseCase
-from aplicacion.casos_uso.eliminar_partido import EliminarPartidoUseCase
-from aplicacion.casos_uso.habilitar_categoria_competencia import HabilitarCategoriaEnCompetenciaUseCase
-from aplicacion.casos_uso.importar_lista_buena_fe import ImportarListaBuenaFeUseCase
-from aplicacion.casos_uso.importar_planilla_partido import ImportarPlanillaPartidoUseCase
-from aplicacion.casos_uso.inscribir_club_competencia import InscribirClubEnCompetenciaUseCase
-from aplicacion.casos_uso.listar_categorias import ListarCategoriasUseCase
-from aplicacion.casos_uso.listar_categorias_competencia import ListarCategoriasDeCompetenciaUseCase
-from aplicacion.casos_uso.listar_clubes import ListarClubesUseCase
-from aplicacion.casos_uso.listar_clubes_rivales import ListarClubesRivalesUseCase
-from aplicacion.casos_uso.listar_clubes_usr import ListarClubesUsuarioUseCase
-from aplicacion.casos_uso.listar_competencias import ListarCompetenciasUseCase
-from aplicacion.casos_uso.listar_inscripciones_club import ListarInscripcionesClubUseCase
-from aplicacion.casos_uso.listar_jugador_club import ListarJugadoresClubUseCase
-from aplicacion.casos_uso.listar_jugadores_todos import ListarJugadoresTodosUseCase
-from aplicacion.casos_uso.listar_lideres_club import ListarLideresClubUseCase
-from aplicacion.casos_uso.listar_lista_buena_fe import ListarListaBuenaFeUseCase
-from aplicacion.casos_uso.login_local import LoginLocalUseCase
-from aplicacion.casos_uso.obtener_boxscore_partido import ObtenerBoxscorePartidoUseCase
-from aplicacion.casos_uso.obtener_partido import ObtenerPartidoUseCase
-from aplicacion.casos_uso.obtener_totales_partido import ObtenerTotalesPartidoUseCase
 from aplicacion.casos_uso.omitir_version import OmitirVersionUseCase
-from aplicacion.casos_uso.partidos_por_club import ListarPartidosPorClubUseCase
-from aplicacion.casos_uso.quitar_categoria_competencia import QuitarCategoriaDeCompetenciaUseCase
-from aplicacion.casos_uso.quitar_jugador_lista import QuitarJugadorDeListaBuenaFeUseCase
-from aplicacion.casos_uso.registrar_entrenador import RegistrarEntrenadorUseCase
-from aplicacion.casos_uso.registrar_jugador import RegistrarJugadorUseCase
-from aplicacion.casos_uso.renombrar_club import RenombrarClubUseCase
-from aplicacion.casos_uso.restaurar_sesion import RestaurarSesionUseCase
-from aplicacion.casos_uso.vaciar_lista_buena_fe import VaciarListaBuenaFeUseCase
-from aplicacion.casos_uso.vincular_jugador_club import VincularJugadorAClubUseCase
 from aplicacion.servicios.sesion_almacen import SesionAlmacen
 from aplicacion.servicios.session_manager import SessionManager
 from config.version import VERSION
 from dominio.servicios.password_hasher import PasswordHasher
+from infraestructura.composicion import VAR_SIN_AVISO_VERSION, Dependencias, armar_dependencias, restaurar_sesion
 from infraestructura.github_releases_fuente import GithubReleasesFuente
 from infraestructura.logger import get_logger
 from infraestructura.observabilidad import nueva_accion
@@ -71,12 +27,6 @@ from infraestructura.persistencia.database_manager import SQLiteManager
 from infraestructura.persistencia.json_estado_aviso_almacen import JsonEstadoAvisoAlmacen
 from infraestructura.persistencia.json_sesion_almacen import JsonSesionAlmacen
 from infraestructura.persistencia.migraciones import MigracionError
-from infraestructura.persistencia.unidad_de_trabajo import SqliteUnidadDeTrabajo
-from infraestructura.repositorios.sqlite_club_repositorio import SqliteClubRepositorio
-from infraestructura.repositorios.sqlite_competencia_repositorio import SqliteCompetenciaRepositorio
-from infraestructura.repositorios.sqlite_jugador_repositorio import SqliteJugadorRepositorio
-from infraestructura.repositorios.sqlite_partido_repositorio import SqlitePartidoRepositorio
-from infraestructura.repositorios.sqlite_usuario_repositorio import SqliteUsuarioRepositorio
 from infraestructura.security.password_hasher import Pbkdf2PasswordHasher
 from infraestructura.ui.flet.barra_superior import crear_barra_superior
 from infraestructura.ui.flet.components.aviso_version import buscar_version_en_segundo_plano
@@ -127,61 +77,6 @@ RUTAS_CON_CLUB = {
 RUTAS_INTERNAS = {RUTA_INICIO, RUTA_CLUBES, RUTA_IMPORTAR_PLANILLA, *RUTAS_CON_CLUB}
 RUTAS_CON_ID = {RUTA_EDITAR_PARTIDO, RUTA_DETALLE_PARTIDO}  # internas, con club activo y con un id al final
 AVISO_REQUIERE_CLUB = "Elegí o creá un club activo para trabajar en esa sección."
-# Con STATSPRO_SIN_AVISO_VERSION=1 la app no consulta GitHub al arrancar (privacidad; RUNBOOK)
-VAR_SIN_AVISO_VERSION = "STATSPRO_SIN_AVISO_VERSION"
-
-
-@dataclass
-class Dependencias:
-    """Lo que usan las pantallas: la sesion y los casos de uso (nunca repositorios ni la conexion).
-
-    Solo la tabla de rutas la recibe entera; cada pantalla recibe unicamente los campos que usa.
-    """
-
-    sesion: SessionManager
-    registrar_uc: RegistrarEntrenadorUseCase
-    login_uc: LoginLocalUseCase
-    crear_club_uc: CrearClubUseCase
-    listar_clubes_uc: ListarClubesUsuarioUseCase
-    listar_clubes_todos_uc: ListarClubesUseCase
-    cambiar_club_uc: CambiarClubActivoUseCase
-    crear_competencia_uc: CrearCompetenciaUseCase
-    listar_competencias_uc: ListarCompetenciasUseCase
-    crear_categoria_uc: CrearCategoriaUseCase
-    listar_categorias_uc: ListarCategoriasUseCase
-    habilitar_categoria_uc: HabilitarCategoriaEnCompetenciaUseCase
-    listar_categorias_comp_uc: ListarCategoriasDeCompetenciaUseCase
-    quitar_categoria_uc: QuitarCategoriaDeCompetenciaUseCase
-    eliminar_competencia_uc: EliminarCompetenciaUseCase
-    eliminar_categoria_uc: EliminarCategoriaUseCase
-    inscribir_club_uc: InscribirClubEnCompetenciaUseCase
-    listar_inscripciones_uc: ListarInscripcionesClubUseCase
-    eliminar_inscripcion_uc: EliminarInscripcionUseCase
-    agregar_jugador_lista_uc: AgregarJugadorAListaBuenaFeUseCase
-    agregar_jugadores_lista_uc: AgregarJugadoresAListaBuenaFeUseCase
-    quitar_jugador_lista_uc: QuitarJugadorDeListaBuenaFeUseCase
-    vaciar_lista_uc: VaciarListaBuenaFeUseCase
-    importar_lista_uc: ImportarListaBuenaFeUseCase
-    listar_lista_uc: ListarListaBuenaFeUseCase
-    listar_jugadores_club_uc: ListarJugadoresClubUseCase
-    registrar_jugador_uc: RegistrarJugadorUseCase
-    vincular_jugador_uc: VincularJugadorAClubUseCase
-    desvincular_jugador_uc: DesvincularJugadorDeClubUseCase
-    buscar_jugadores_uc: BuscarJugadoresPorNombreUseCase
-    listar_jugadores_todos_uc: ListarJugadoresTodosUseCase
-    editar_jugador_uc: EditarJugadorUseCase
-    eliminar_jugador_uc: EliminarJugadorUseCase
-    listar_partidos_uc: ListarPartidosPorClubUseCase
-    obtener_boxscore_uc: ObtenerBoxscorePartidoUseCase
-    obtener_totales_uc: ObtenerTotalesPartidoUseCase
-    listar_lideres_uc: ListarLideresClubUseCase
-    cargar_partido_uc: CargarPartidoUseCase
-    importar_planilla_uc: ImportarPlanillaPartidoUseCase
-    obtener_partido_uc: ObtenerPartidoUseCase
-    eliminar_partido_uc: EliminarPartidoUseCase
-    listar_clubes_rivales_uc: ListarClubesRivalesUseCase
-    renombrar_club_uc: RenombrarClubUseCase
-    eliminar_club_uc: EliminarClubUseCase
 
 
 def construir_dependencias(
@@ -203,75 +98,9 @@ def construir_dependencias(
     Returns:
         Dependencias: La sesion (restaurada o vacia) y los casos de uso listos para usar.
     """
-    repo_usuario = SqliteUsuarioRepositorio(conexion)
-    repo_club = SqliteClubRepositorio(conexion)
-    repo_competencia = SqliteCompetenciaRepositorio(conexion)
-    repo_jugador = SqliteJugadorRepositorio(conexion)
-    repo_partido = SqlitePartidoRepositorio(conexion)
-    unidad_de_trabajo = SqliteUnidadDeTrabajo(conexion)
     sesion = SessionManager(almacen)
-    cambiar_club_uc = CambiarClubActivoUseCase(repo_club)
-    agregar_jugador_lista_uc = AgregarJugadorAListaBuenaFeUseCase(
-        repo_competencia, repo_jugador, unidad_de_trabajo=unidad_de_trabajo
-    )
-    importar_lista_uc = ImportarListaBuenaFeUseCase(repo_club, repo_competencia, repo_jugador, unidad_de_trabajo)
-    cargar_partido_uc = CargarPartidoUseCase(repo_partido, repo_competencia, repo_jugador, repo_club, unidad_de_trabajo)
-    # RestaurarSesionUseCase no va en Dependencias: lo usa el arranque, no una pantalla.
-    RestaurarSesionUseCase(almacen, repo_usuario, cambiar_club_uc, sesion).ejecutar()
-    return Dependencias(
-        sesion=sesion,
-        registrar_uc=RegistrarEntrenadorUseCase(repo_usuario, hasher, unidad_de_trabajo=unidad_de_trabajo),
-        login_uc=LoginLocalUseCase(repo_usuario, hasher),
-        crear_club_uc=CrearClubUseCase(repo_club, unidad_de_trabajo=unidad_de_trabajo),
-        listar_clubes_uc=ListarClubesUsuarioUseCase(repo_club),
-        listar_clubes_todos_uc=ListarClubesUseCase(repo_club),
-        cambiar_club_uc=cambiar_club_uc,
-        crear_competencia_uc=CrearCompetenciaUseCase(repo_competencia, unidad_de_trabajo=unidad_de_trabajo),
-        listar_competencias_uc=ListarCompetenciasUseCase(repo_competencia),
-        crear_categoria_uc=CrearCategoriaUseCase(repo_competencia, unidad_de_trabajo=unidad_de_trabajo),
-        listar_categorias_uc=ListarCategoriasUseCase(repo_competencia),
-        habilitar_categoria_uc=HabilitarCategoriaEnCompetenciaUseCase(
-            repo_competencia, unidad_de_trabajo=unidad_de_trabajo
-        ),
-        listar_categorias_comp_uc=ListarCategoriasDeCompetenciaUseCase(repo_competencia),
-        quitar_categoria_uc=QuitarCategoriaDeCompetenciaUseCase(repo_competencia, unidad_de_trabajo=unidad_de_trabajo),
-        eliminar_competencia_uc=EliminarCompetenciaUseCase(repo_competencia, unidad_de_trabajo=unidad_de_trabajo),
-        eliminar_categoria_uc=EliminarCategoriaUseCase(repo_competencia, unidad_de_trabajo=unidad_de_trabajo),
-        inscribir_club_uc=InscribirClubEnCompetenciaUseCase(
-            repo_competencia, repo_club, unidad_de_trabajo=unidad_de_trabajo
-        ),
-        listar_inscripciones_uc=ListarInscripcionesClubUseCase(repo_competencia),
-        eliminar_inscripcion_uc=EliminarInscripcionUseCase(repo_competencia, unidad_de_trabajo=unidad_de_trabajo),
-        agregar_jugador_lista_uc=agregar_jugador_lista_uc,
-        agregar_jugadores_lista_uc=AgregarJugadoresAListaBuenaFeUseCase(agregar_jugador_lista_uc),
-        quitar_jugador_lista_uc=QuitarJugadorDeListaBuenaFeUseCase(
-            repo_competencia, unidad_de_trabajo=unidad_de_trabajo
-        ),
-        vaciar_lista_uc=VaciarListaBuenaFeUseCase(repo_competencia, unidad_de_trabajo=unidad_de_trabajo),
-        importar_lista_uc=importar_lista_uc,
-        listar_lista_uc=ListarListaBuenaFeUseCase(repo_competencia, repo_jugador),
-        listar_jugadores_club_uc=ListarJugadoresClubUseCase(repo_jugador),
-        registrar_jugador_uc=RegistrarJugadorUseCase(repo_jugador, unidad_de_trabajo=unidad_de_trabajo),
-        vincular_jugador_uc=VincularJugadorAClubUseCase(repo_jugador, repo_club, unidad_de_trabajo=unidad_de_trabajo),
-        desvincular_jugador_uc=DesvincularJugadorDeClubUseCase(repo_jugador, unidad_de_trabajo=unidad_de_trabajo),
-        buscar_jugadores_uc=BuscarJugadoresPorNombreUseCase(repo_jugador),
-        listar_jugadores_todos_uc=ListarJugadoresTodosUseCase(repo_jugador),
-        editar_jugador_uc=EditarJugadorUseCase(repo_jugador, unidad_de_trabajo=unidad_de_trabajo),
-        eliminar_jugador_uc=EliminarJugadorUseCase(repo_jugador, unidad_de_trabajo=unidad_de_trabajo),
-        listar_partidos_uc=ListarPartidosPorClubUseCase(repo_partido),
-        obtener_boxscore_uc=ObtenerBoxscorePartidoUseCase(repo_partido),
-        obtener_totales_uc=ObtenerTotalesPartidoUseCase(repo_partido),
-        listar_lideres_uc=ListarLideresClubUseCase(repo_partido),
-        cargar_partido_uc=cargar_partido_uc,
-        importar_planilla_uc=ImportarPlanillaPartidoUseCase(
-            importar_lista_uc, cargar_partido_uc, repo_partido, unidad_de_trabajo
-        ),
-        obtener_partido_uc=ObtenerPartidoUseCase(repo_partido),
-        eliminar_partido_uc=EliminarPartidoUseCase(repo_partido, unidad_de_trabajo=unidad_de_trabajo),
-        listar_clubes_rivales_uc=ListarClubesRivalesUseCase(repo_club),
-        renombrar_club_uc=RenombrarClubUseCase(repo_club, unidad_de_trabajo=unidad_de_trabajo),
-        eliminar_club_uc=EliminarClubUseCase(repo_club, unidad_de_trabajo=unidad_de_trabajo),
-    )
+    restaurar_sesion(conexion, almacen, sesion)
+    return armar_dependencias(conexion, hasher, sesion)
 
 
 def separar_ruta(ruta: str) -> tuple[str, int | None]:
