@@ -267,6 +267,9 @@ uv run pytest tests/benchmarks -m benchmark --benchmark-only -k partido   # solo
 # Vulnerabilidades conocidas en las dependencias: ver el comando de la sección 8
 ```
 
+El front (`web/`) tiene los suyos y necesita **Node 24.15 o más nuevo**. La primera vez: `cd web && npm ci`. Después, `make web_check` corre ESLint,
+TypeScript, Vitest y el build, igual que el job `web` del CI. Uno por uno: [web/README.md](web/README.md).
+
 Estos mismos chequeos se ejecutan automáticamente en GitHub (`.github/workflows/MainAction.yml`) en cada Pull Request y en cada `push` a `main`: lint, tipos, tests en Linux, Windows y Docker,
 auditoría de dependencias (`pip-audit`) y revisión de los propios workflows (`actionlint`). Los tests de Linux se repiten con **Python 3.12, 3.13 y 3.14**; Windows y Docker corren una sola vez (3.13) y mypy una sola vez (contra la 3.12). El lint incluye `ruff format --check`, y los jobs de tests prueban antes que la app importe sin errores (`python -c "import main"`, sin abrir ninguna ventana).
 Un job final, `ci-ok`, queda en rojo si cualquiera de los anteriores falló: es el que se marca como obligatorio en GitHub para que un PR con el CI en rojo no se pueda mergear.
