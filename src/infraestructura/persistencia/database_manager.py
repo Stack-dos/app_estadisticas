@@ -25,6 +25,9 @@ class SQLiteManager:
             Si es ``None`` :meth:`cargar_seed` no ejecutará ningún script.
         limpieza_path (str | None): Ruta al archivo SQL de limpieza de datos.
             Si es ``None`` :meth:`limpieza` no ejecutará ningún script.
+        un_solo_hilo (bool): Si ``sqlite3`` rechaza el uso desde otro hilo (su
+            default). La API lo apaga: FastAPI puede abrir la conexión en un hilo
+            y usarla en otro, siempre de a uno y dentro del mismo pedido (US-236).
 
     Attributes:
         conexion (sqlite3.Connection | None): Conexión activa a la base de
@@ -38,12 +41,14 @@ class SQLiteManager:
         views_path: str,
         seed_path: str | None = None,
         limpieza_path: str | None = None,
+        un_solo_hilo: bool = True,
     ):
         self.db_path = db_path
         self.migrations_dir = migrations_dir
         self.views_path = views_path
         self.seed_path = seed_path
         self.limpieza_path = limpieza_path
+        self.un_solo_hilo = un_solo_hilo
         self.conexion: sqlite3.Connection | None = None
 
     def connect(self) -> sqlite3.Connection:
@@ -60,7 +65,7 @@ class SQLiteManager:
             sqlite3.Connection: conexión activa a la base de datos.
         """
         if self.conexion is None:
-            self.conexion = sqlite3.connect(self.db_path)
+            self.conexion = sqlite3.connect(self.db_path, check_same_thread=self.un_solo_hilo)
             self.conexion.execute("PRAGMA foreign_keys = ON;")  # Activo las claves foraneas
             self.conexion.row_factory = sqlite3.Row  # Habilito acceso por nombre de columnas
         return self.conexion
