@@ -5,3 +5,7 @@
 
 # El fixture PDF de la US-210 no tiene bytes NUL y git lo tomaria como texto: con CRLF se rompen sus offsets.
 *.pdf     binary
+
+# Generados desde la API (make tipos_api): LF para poder compararlos en cualquier sistema, y plegados en las PR.
+web/openapi.json          text eol=lf linguist-generated
+web/lib/api/esquema.ts    text eol=lf linguist-generated
