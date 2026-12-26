@@ -2284,6 +2284,10 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   - El token va en `Authorization: Bearer`. Lo exige un middleware, así que un endpoint nuevo nace protegido.
   - Los tests usan una base en un archivo temporal y no `:memory:`: con una conexión por pedido, cada `:memory:`
     sería una base distinta.
+  - Importar es en tres pasos sin estado: la lectura devuelve el archivo en JSON, y el front lo manda de nuevo en la
+    vista previa y al confirmar. No se guarda ningún archivo, y sirve igual en Vercel (Hito 5).
+- **Cómo quedó:** los casos de uso de la GUI tienen su endpoint, y `test_api_cobertura.py` lo verifica. Todas las
+  rutas están en la sección 12 de la guía. La pantalla "Guía" no usa casos de uso: la resuelve el front.
 - **Archivos:** `src/infraestructura/api/`, `src/infraestructura/composicion.py`,
   `src/infraestructura/errores_usuario.py`, `pyproject.toml`/`uv.lock` (+ fastapi, uvicorn, python-multipart),
   `docs/info_modulo/15-api-local-fastapi.md`, `tests/integration/test_api_*.py`.
