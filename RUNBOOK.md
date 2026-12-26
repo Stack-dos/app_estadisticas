@@ -86,6 +86,18 @@ Al ser editable, usa el código de esta carpeta y la **misma** base que `uv run`
 
 ---
 
+### La API local (en desarrollo)
+
+La interfaz nueva (épica H2-E4) va a hablar con una API que corre en la misma PC. Todavía no la usa la app, pero se puede levantar sola:
+
+```bash
+make api        # o: cd src && uv run python -m infraestructura.api.servidor
+```
+
+Imprime la dirección, que cambia en cada arranque, y el **token**. En `/docs` está la documentación interactiva: apretá **Authorize**, pegá el token
+y probá cada endpoint con "Try it out". **Trabaja sobre tu base real** (`~/.statspro/estadisticas.db`): lo que crees o borres ahí queda. Cómo funciona,
+en [docs/info_modulo/15-api-local-fastapi.md](docs/info_modulo/15-api-local-fastapi.md).
+
 ## 3. Qué se puede hacer hoy
 
 1. **Crear una cuenta:** en "Crear cuenta", completar nombre, email y contraseña (mínimo 6 caracteres). Al registrarse, la sesión queda iniciada.
