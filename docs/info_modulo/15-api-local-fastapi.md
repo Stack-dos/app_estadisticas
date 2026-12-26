@@ -16,6 +16,7 @@
 9. [Cómo agregar un endpoint](#9-cómo-agregar-un-endpoint)
 10. [Cómo se testea](#10-cómo-se-testea)
 11. [Errores comunes](#11-errores-comunes)
+12. [Los endpoints](#12-los-endpoints)
 
 ---
 
@@ -246,3 +247,36 @@ Un solo archivo, `test_api_servidor.py`, levanta uvicorn de verdad: prueba el pu
 - **Un manejador de errores sin `async`.** FastAPI lo corre en otro hilo y el log queda sin traceback.
 - **Una ruta fija después de una con parámetro.** Las rutas se prueban en orden: si `/clubes/{id_club}` está antes que
   `/clubes/rivales`, "rivales" se toma como un id y da 422. Las fijas van primero.
+
+## 12. Los endpoints
+
+Todas las rutas empiezan con `/api`. Las de "Sesión" y "Versión" responden sin usuario logueado; las demás piden sesión.
+
+| Área | Ruta | Métodos |
+|---|---|---|
+| Versión | `/version`, `/version/nueva` | `GET` |
+| Versión | `/version/omitida` | `POST` |
+| Sesión | `/usuarios` | `POST` (registrarse) |
+| Sesión | `/sesion` | `GET`, `POST` (login), `DELETE` (cerrar) |
+| Sesión | `/sesion/club` | `PUT` (club activo) |
+| Clubes | `/clubes` | `GET`, `POST` |
+| Clubes | `/clubes/propios`, `/clubes/rivales` | `GET` |
+| Clubes | `/clubes/{id}` | `PUT`, `DELETE` (solo rivales) |
+| Clubes | `/clubes/{id}/jugadores`, `/clubes/{id}/inscripciones` | `GET` |
+| Jugadores | `/jugadores` | `GET`, `POST` |
+| Jugadores | `/jugadores/busqueda?texto=` | `GET` |
+| Jugadores | `/jugadores/{id}` | `PUT`, `DELETE` |
+| Jugadores | `/jugadores/{id}/vinculo`, `/jugadores/{id}/vinculo/cierre` | `POST` (alta y baja en un club) |
+| Torneos | `/competencias` | `GET`, `POST` |
+| Torneos | `/competencias/{id}` | `DELETE` |
+| Torneos | `/competencias/{id}/categorias` | `GET` |
+| Torneos | `/competencias/{id}/categorias/{id}` | `POST`, `DELETE` |
+| Torneos | `/categorias`, `/categorias/{id}` | `GET` y `POST`; `DELETE` |
+| Torneos | `/inscripciones`, `/inscripciones/{id}` | `POST`; `DELETE` |
+| Torneos | `/inscripciones/{id}/jugadores` | `GET`, `POST` (agregar varios), `DELETE` (vaciar) |
+| Torneos | `/inscripciones/{id}/jugadores/{id}` | `DELETE` |
+
+**Cómo se eligieron las rutas (REST).** La ruta nombra una *cosa* en plural y el método dice qué hacerle: `DELETE /clubes/7`
+y no `POST /borrarClub`. Lo que pertenece a otra cosa cuelga de ella: la lista de buena fe es
+`/inscripciones/{id}/jugadores` porque cada inscripción tiene una sola. La baja de un jugador es `POST .../vinculo/cierre`
+y no un `DELETE` porque no borra nada: el vínculo queda en la historia, con su fecha de fin.
