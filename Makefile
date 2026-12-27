@@ -41,6 +41,10 @@ api:
 web_check:
 	cd web && npm run lint && npm run tipos && npm test && npm run build
 
+# Tests E2E (US-238): un navegador contra la API real y el front compilado, con una base temporal
+web_e2e:
+	cd web && npm run build && npm run e2e
+
 # API y front juntos, con recarga al guardar. Usa la base real de ~/.statspro/.
 web:
 	cd src && uv run python -m infraestructura.api.desarrollo

@@ -9,6 +9,7 @@
     "tipos": "next typegen && tsc --noEmit && openapi-typescript openapi.json --output lib/api/esquema.ts --check",
     "test": "vitest run",
     "test:mirar": "vitest",
+    "e2e": "playwright test",
     "tipos:api": "openapi-typescript openapi.json --output lib/api/esquema.ts"
   },
   "dependencies": {
@@ -23,6 +24,7 @@
     "swr": "2.5.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "8.0.0",
