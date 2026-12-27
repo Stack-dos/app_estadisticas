@@ -32,6 +32,9 @@ export class ErrorApi extends Error {
 
 export const errorSinConexion = (estado = 0) => new ErrorApi(CODIGO_SIN_CONEXION, MENSAJE_SIN_CONEXION, estado);
 
+/** Un dato que no llega a mandarse, porque la API ni siquiera podria leerlo. */
+export const errorDeDato = (mensaje: string) => new ErrorApi("dato_invalido", mensaje, 422);
+
 const esErrorRespuesta = (cuerpo: unknown): cuerpo is ErrorRespuesta =>
   typeof cuerpo === "object" && cuerpo !== null && "codigo" in cuerpo && "mensaje" in cuerpo;
 

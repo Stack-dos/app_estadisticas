@@ -8,6 +8,8 @@ export const CLAVE = "clave-larga-1";
 /** Lo que un test hace directo contra la API, para llegar rapido a la pantalla que quiere probar. */
 export interface Api {
   registrar: () => Promise<{ email: string }>;
+  /** Crea un club propio y lo deja activo. Hace falta haber registrado una cuenta. */
+  usarClubNuevo: () => Promise<string>;
 }
 
 /**
@@ -29,6 +31,12 @@ export const test = base.extend<{ api: Api }>({
           const respuesta = await pedidos.post("/api/usuarios", { data: { nombre: "Ana", email, password: CLAVE } });
           expect(respuesta.status()).toBe(201);
           return { email };
+        },
+        usarClubNuevo: async () => {
+          const nombre = `Club ${randomUUID().slice(0, 8)}`;
+          const { idClub } = await (await pedidos.post("/api/clubes", { data: { nombre } })).json();
+          expect((await pedidos.put("/api/sesion/club", { data: { idClub } })).status()).toBe(200);
+          return nombre;
         },
       });
       await pedidos.dispose();

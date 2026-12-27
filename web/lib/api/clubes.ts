@@ -5,9 +5,9 @@ import useSWR, { useSWRConfig } from "swr";
 import { api, pedir } from "@/lib/api/cliente";
 import type { ErrorApi } from "@/lib/api/errores";
 import type { components } from "@/lib/api/esquema";
+import type { Jugador } from "@/lib/api/jugadores";
 
 export type Club = components["schemas"]["ClubDTO"];
-export type Jugador = components["schemas"]["JugadorDTO"];
 
 const CLAVE_PROPIOS = "/api/clubes/propios";
 const CLAVE_RIVALES = "/api/clubes/rivales";
