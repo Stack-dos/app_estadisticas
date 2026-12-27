@@ -11,7 +11,7 @@ interface Props {
   alReintentar?: () => void;
 }
 
-/** Un error de la API: que fallo, que hacer y el codigo para encontrarlo en el log. */
+/** Un error de la API: que fallo y que hacer. Si es una falla nuestra, tambien el codigo para encontrarla en el log. */
 export function AvisoError({ error, titulo, alReintentar }: Props) {
   return (
     <Alert variant="destructive" className="max-w-xl">
@@ -19,7 +19,9 @@ export function AvisoError({ error, titulo, alReintentar }: Props) {
       <AlertTitle>{titulo}</AlertTitle>
       <AlertDescription className="space-y-3">
         <p>{error.message}</p>
-        {error.correlationId && <p className="text-muted-foreground">Código del error: {error.correlationId}</p>}
+        {error.correlationId && error.estado >= 500 && (
+          <p className="text-muted-foreground">Código del error: {error.correlationId}</p>
+        )}
         {alReintentar && (
           <Button variant="outline" size="sm" onClick={alReintentar}>
             Reintentar

@@ -7,6 +7,8 @@ import type { ErrorApi } from "@/lib/api/errores";
 import type { components } from "@/lib/api/esquema";
 
 export type Sesion = components["schemas"]["SesionRespuesta"];
+type Credenciales = components["schemas"]["IniciarSesionPedido"];
+type CuentaNueva = components["schemas"]["RegistrarDTO"];
 
 const CLAVE_SESION = "/api/sesion";
 
@@ -26,6 +28,10 @@ export function useAccionesSesion() {
   }
 
   return {
+    iniciarSesion: async (credenciales: Credenciales) =>
+      reemplazar(await pedir(api.POST("/api/sesion", { body: credenciales }))),
+    /** Crea la cuenta y queda logueado, sin recordar la sesion. */
+    registrar: async (cuenta: CuentaNueva) => reemplazar(await pedir(api.POST("/api/usuarios", { body: cuenta }))),
     elegirClub: async (idClub: number) =>
       reemplazar(await pedir(api.PUT("/api/sesion/club", { body: { idClub } }))),
     cerrarSesion: async () => {

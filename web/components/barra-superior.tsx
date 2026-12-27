@@ -2,7 +2,6 @@
 
 import { ChevronDown, CircleQuestionMark, LogOut } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
 import useSWR from "swr";
 
 import { AvisoError } from "@/components/aviso-error";
@@ -18,24 +17,14 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useAccion } from "@/lib/api/accion";
 import { api, pedir } from "@/lib/api/cliente";
-import { ErrorApi } from "@/lib/api/errores";
 import { type Sesion, useAccionesSesion } from "@/lib/api/sesion";
 
 /** El menu, el club activo, la guia, el modo y "Cerrar sesión". Es el unico lugar que dice cual es el club: las pantallas no lo repiten. */
 export function BarraSuperior({ sesion }: { sesion: Sesion }) {
   const { elegirClub, cerrarSesion } = useAccionesSesion();
-  const [fallo, setFallo] = useState<{ titulo: string; error: ErrorApi } | null>(null);
-
-  async function intentar(titulo: string, accion: () => Promise<void>) {
-    setFallo(null);
-    try {
-      await accion();
-    } catch (error) {
-      if (!(error instanceof ErrorApi)) throw error;
-      setFallo({ titulo, error });
-    }
-  }
+  const { fallo, ejecutar } = useAccion();
 
   return (
     <header className="mx-auto max-w-[90rem] space-y-3 px-4 py-4 sm:px-8">
@@ -50,7 +39,7 @@ export function BarraSuperior({ sesion }: { sesion: Sesion }) {
         <div className="ml-auto flex min-w-0 items-center">
           <ClubActivo
             club={sesion.club_activo}
-            alElegir={(id) => intentar("No se pudo cambiar de club", () => elegirClub(id))}
+            alElegir={(id) => ejecutar("No se pudo cambiar de club", () => elegirClub(id))}
           />
           <Button asChild variant="ghost" size="icon">
             <Link href="/guia" aria-label="Guía" title="Guía">
@@ -63,7 +52,7 @@ export function BarraSuperior({ sesion }: { sesion: Sesion }) {
             size="icon"
             aria-label="Cerrar sesión"
             title="Cerrar sesión"
-            onClick={() => intentar("No se pudo cerrar la sesión", cerrarSesion)}
+            onClick={() => ejecutar("No se pudo cerrar la sesión", cerrarSesion)}
           >
             <LogOut aria-hidden />
           </Button>

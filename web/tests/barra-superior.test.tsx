@@ -6,7 +6,8 @@ import { MarcoInterno } from "@/components/marco-interno";
 
 import { DatosNuevos, SESION, simularApi } from "./api-falsa";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/inicio" }));
+const router = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/inicio" }));
 
 const ATENAS = { idClub: 7, nombre: "Atenas" };
 const UNION = { idClub: 8, nombre: "Unión" };
@@ -62,7 +63,7 @@ it("si no se puede cambiar de club lo avisa y deja el que estaba", async () => {
   expect(screen.getByRole("button", { name: "Atenas" })).toBeInTheDocument();
 });
 
-it("al cerrar la sesion deja de mostrar la pantalla", async () => {
+it("al cerrar la sesion deja de mostrar la pantalla y vuelve al login", async () => {
   simularApi({
     "GET /api/sesion": { cuerpo: SESION },
     "GET /api/clubes/propios": { cuerpo: [ATENAS] },
@@ -70,6 +71,6 @@ it("al cerrar la sesion deja de mostrar la pantalla", async () => {
   });
   mostrar();
   await userEvent.click(await screen.findByRole("button", { name: "Cerrar sesión" }));
-  expect(await screen.findByText("Iniciá sesión para continuar.")).toBeInTheDocument();
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login"));
   expect(screen.queryByText("contenido")).not.toBeInTheDocument();
 });
