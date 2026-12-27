@@ -19,9 +19,14 @@ export default function Login() {
           iniciarSesion({ email, password, recordar: recordar !== undefined })
         }
         secundarios={
-          <Button asChild variant="ghost">
-            <Link href="/registro">Crear cuenta</Link>
-          </Button>
+          <>
+            <Button asChild variant="ghost">
+              <Link href="/registro">Crear cuenta</Link>
+            </Button>
+            <Button asChild variant="ghost">
+              <Link href="/guia">¿Cómo se usa?</Link>
+            </Button>
+          </>
         }
       >
         <Campo etiqueta="Email" name="email" type="email" autoComplete="username" autoFocus />

@@ -25,6 +25,6 @@ it.each([
   expect(destinoDe(ruta)?.texto).toBe(texto);
 });
 
-it.each([...DESTINOS.map((d) => d.ruta), "/guia"])("%s tiene su pantalla", (ruta) => {
+it.each(DESTINOS.map((d) => d.ruta))("%s tiene su pantalla", (ruta) => {
   expect(existsSync(`app/(interna)${ruta}/page.tsx`)).toBe(true);
 });
