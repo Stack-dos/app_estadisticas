@@ -163,6 +163,20 @@ def test_vincular_jugador_que_rompe_una_regla_lanza_excepcion_y_no_guarda(
     repo_jugador.link_to_club.assert_not_called()
 
 
+@pytest.mark.parametrize("fecha", ["", "  ", "01/02/2026", "2026-02-30"])
+def test_vincular_y_desvincular_exigen_una_fecha_valida(repo_jugador, repo_club, fecha):
+    _preparar_vinculo(repo_jugador, repo_club)
+    unidad = UnidadDeTrabajoFalsa()
+
+    with pytest.raises(DatoInvalidoError, match="fecha de ingreso"):
+        VincularJugadorAClubUseCase(repo_jugador, repo_club, unidad).ejecutar(VincularJugadorClubDTO(1, 2, fecha))
+    with pytest.raises(DatoInvalidoError, match="fecha de baja"):
+        DesvincularJugadorDeClubUseCase(repo_jugador, unidad).ejecutar(DesvincularJugadorDTO(1, fecha))
+
+    repo_jugador.link_to_club.assert_not_called()
+    repo_jugador.cerrar_vinculo.assert_not_called()
+
+
 def test_vincular_jugador_devuelve_none_si_el_repositorio_no_pudo_guardar(repo_jugador, repo_club):
     _preparar_vinculo(repo_jugador, repo_club)
     repo_jugador.link_to_club.return_value = None

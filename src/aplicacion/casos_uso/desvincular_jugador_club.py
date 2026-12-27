@@ -1,8 +1,10 @@
+from dataclasses import replace
+
 from aplicacion.dtos.club_dto import DesvincularJugadorDTO, VinculoDTO
 from aplicacion.servicios.unidad_de_trabajo import UnidadDeTrabajo
 from dominio.exceptions import DatoInvalidoError, JugadorNoEncontradoError, JugadorSinVinculoActivoError
 from dominio.repositorios.jugador_repositorio import JugadorRepositorio
-from utils import id_persistido
+from utils import fecha_iso, id_persistido
 
 
 class DesvincularJugadorDeClubUseCase:
@@ -27,11 +29,15 @@ class DesvincularJugadorDeClubUseCase:
         Raises:
             JugadorNoEncontradoError: Si el jugador no existe.
             JugadorSinVinculoActivoError: Si el jugador no tiene un club activo.
-            DatoInvalidoError: Si la fecha de baja es anterior a la fecha de inicio del vinculo.
+            DatoInvalidoError: Si la fecha falta o no es AAAA-MM-DD, o si es anterior a la fecha de inicio del vinculo.
 
         Returns:
             VinculoDTO | None: El vinculo ya cerrado, o None si no se pudo guardar
         """
+        fecha = fecha_iso(dto.fechaHasta)
+        if fecha is None:
+            raise DatoInvalidoError("Indicá la fecha de baja")
+        dto = replace(dto, fechaHasta=fecha)
         with self._unidad_de_trabajo.transaccion():
             if self.repo_jugador.buscar_por_id(dto.idJugador) is None:
                 raise JugadorNoEncontradoError(f"No existe un jugador con idJugador={dto.idJugador}")

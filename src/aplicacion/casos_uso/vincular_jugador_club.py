@@ -1,14 +1,18 @@
+from dataclasses import replace
+
 from aplicacion.dtos.club_dto import VincularJugadorClubDTO, VinculoDTO
 from aplicacion.servicios.unidad_de_trabajo import UnidadDeTrabajo
 from dominio.entidades.jugador import JugadorClub
 from dominio.exceptions import (
     ClubNoEncontradoError,
+    DatoInvalidoError,
     JugadorNoEncontradoError,
     VinculoActivoExistenteError,
     VinculoSuperpuestoError,
 )
 from dominio.repositorios.club_repositorio import ClubRepositorio
 from dominio.repositorios.jugador_repositorio import JugadorRepositorio
+from utils import fecha_iso
 
 
 class VincularJugadorAClubUseCase:
@@ -34,6 +38,7 @@ class VincularJugadorAClubUseCase:
             dto (VincularJugadorClubDTO): DTO con el jugador, el club y la fecha de inicio del vinculo
 
         Raises:
+            DatoInvalidoError: Si la fecha falta o no es AAAA-MM-DD.
             JugadorNoEncontradoError: Si el jugador no existe.
             ClubNoEncontradoError: Si el club no existe.
             VinculoActivoExistenteError: Si el jugador ya tiene un club activo (el mismo u otro).
@@ -42,6 +47,10 @@ class VincularJugadorAClubUseCase:
         Returns:
             VinculoDTO | None: El vinculo creado (vigente, sin fechaHasta), o None si no se pudo guardar
         """
+        fecha = fecha_iso(dto.fechaDesde)
+        if fecha is None:
+            raise DatoInvalidoError("Indicá la fecha de ingreso al club")
+        dto = replace(dto, fechaDesde=fecha)
         with self._unidad_de_trabajo.transaccion():
             if self.repo_jugador.buscar_por_id(dto.idJugador) is None:
                 raise JugadorNoEncontradoError(f"No existe un jugador con idJugador={dto.idJugador}")
