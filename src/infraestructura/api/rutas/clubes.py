@@ -1,14 +1,26 @@
 """Clubes propios y rivales (US-106 y US-114)."""
 
+from dataclasses import dataclass
+
 from fastapi import APIRouter
 
 from aplicacion.dtos.club_dto import ClubDTO, CrearClubDTO, RenombrarClubDTO
 from aplicacion.dtos.competencia_dto import InscripcionDTO
-from aplicacion.dtos.jugador_dto import JugadorDTO
+from aplicacion.dtos.jugador_dto import CrearJugadorDTO, JugadorDTO
 from infraestructura.api.contexto import Deps, UsuarioActual
 from infraestructura.api.resultados import eliminado, guardado
 
 router = APIRouter(prefix="/clubes", tags=["Clubes"])
+
+
+@dataclass
+class JugadorNuevoPedido:
+    """Un jugador nuevo y desde cuando esta en el club."""
+
+    nombre: str
+    apellido: str
+    fechaDesde: str
+    anioNacimiento: int | None = None
 
 
 @router.get("")
@@ -51,6 +63,13 @@ def eliminar_club(id_club: int, deps: Deps) -> None:
 def listar_plantel(id_club: int, deps: Deps) -> list[JugadorDTO]:
     """Los jugadores con vinculo vigente en el club."""
     return deps.listar_jugadores_club_uc.ejecutar(id_club)
+
+
+@router.post("/{id_club}/jugadores", status_code=201)
+def crear_jugador_en_club(id_club: int, datos: JugadorNuevoPedido, deps: Deps) -> JugadorDTO:
+    """Da de alta un jugador y lo suma al club: se guardan las dos cosas o ninguna."""
+    jugador = CrearJugadorDTO(datos.nombre, datos.apellido, datos.anioNacimiento)
+    return deps.crear_jugador_en_club_uc.ejecutar(jugador, id_club, datos.fechaDesde)
 
 
 @router.get("/{id_club}/inscripciones")

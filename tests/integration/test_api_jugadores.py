@@ -56,3 +56,28 @@ def test_vincular_dar_de_baja_y_eliminar_un_jugador(api, club, jugador):
 
     assert api.delete(f"/api/jugadores/{jugador}").status_code == 204
     assert api.get("/api/jugadores").json() == []
+
+
+NUEVO = {"nombre": "Manu", "apellido": "Ginóbili", "anioNacimiento": 1977, "fechaDesde": "2026-01-01"}
+
+
+def test_crear_un_jugador_en_el_club(api, club):
+    creado = api.post(f"/api/clubes/{club}/jugadores", json=NUEVO)
+
+    assert (creado.status_code, creado.json()["nombre_completo"]) == (201, "Manu Ginóbili")
+    assert [j["id"] for j in api.get(f"/api/clubes/{club}/jugadores").json()] == [creado.json()["id"]]
+
+
+@pytest.mark.parametrize(
+    "cambios, id_club, esperado",
+    [
+        pytest.param({"fechaDesde": ""}, None, (422, "DatoInvalidoError"), id="sin-fecha"),
+        pytest.param({}, 99, (404, "ClubNoEncontradoError"), id="club-inexistente"),
+        pytest.param({"apellido": ""}, None, (422, "DatoInvalidoError"), id="sin-apellido"),
+    ],
+)
+def test_si_no_se_puede_sumar_al_club_el_jugador_tampoco_queda_creado(api, club, cambios, id_club, esperado):
+    respuesta = api.post(f"/api/clubes/{id_club or club}/jugadores", json={**NUEVO, **cambios})
+
+    assert (respuesta.status_code, respuesta.json()["codigo"]) == esperado
+    assert api.get("/api/jugadores").json() == []
