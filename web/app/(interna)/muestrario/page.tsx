@@ -40,7 +40,6 @@ export default function Muestrario() {
         vacio={{ mensaje: "Todavía no hay partidos cargados.", accion: <Button>Cargar partido</Button> }}
       />
       <div className="flex flex-wrap gap-2">
-        <Button variant="marca">Cargar partido</Button>
         <Button>Guardar</Button>
         <Button variant="secondary">Editar</Button>
         <Button variant="outline">Cancelar</Button>

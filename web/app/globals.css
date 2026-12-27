@@ -2,94 +2,92 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Tema de StatsPro (US-237): el unico lugar donde se escriben colores, igual que `estilo.py` en Flet.
-   Los componentes usan los roles (`bg-primary`, `text-destructive`...), nunca un color suelto.
+/* Tema "Estadio" de StatsPro (US-238): el unico lugar donde se escriben colores. Los componentes usan los roles
+   (`bg-primary`, `text-destructive`...), nunca un color suelto.
 
-   Los nombres son los de shadcn/ui, y los valores, los roles de Material 3 de la paleta "Pizarra" (US-111).
-   Tres que no trae shadcn:
-   - marca: el naranja del logo. Solo para la accion principal de una pantalla; no es para estados.
+   Los nombres son los de shadcn/ui. Los que no trae shadcn:
+   - marca: el naranja del logo, y siempre el club propio. `marca-texto` es su version para letras sobre el fondo.
+   - rival: el lila, siempre el otro equipo.
    - exito: verde es bueno, rojo (`destructive`) es malo o peligroso, gris es neutro.
-   - fila-alterna: una fila si y otra no, en las tablas.
+   - aviso: algo para revisar que no es un error.
+   La accion principal es `primary` (casi blanco en oscuro): el naranja queda libre para decir "tu club".
    `tests/tema.test.ts` verifica que cada par de fondo y texto se lea bien en los dos modos. */
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
   color-scheme: light;
-  --radius: 0.5rem;
+  --radius: 0.875rem;
 
-  --background: #f8f9ff;
-  --foreground: #191c20;
+  --background: #e9f0ed;
+  --foreground: #0e1f1a;
   --card: #ffffff;
-  --card-foreground: #191c20;
+  --card-foreground: #0e1f1a;
   --popover: #ffffff;
-  --popover-foreground: #191c20;
-  --primary: #37618e;
+  --popover-foreground: #0e1f1a;
+  --primary: #0e1f1a;
   --primary-foreground: #ffffff;
-  --secondary: #d7e3f7;
-  --secondary-foreground: #101c2b;
-  --muted: #eceef4;
-  --muted-foreground: #43474e;
-  --accent: #e1e8f3;
-  --accent-foreground: #191c20;
-  --destructive: #ba1a1a;
+  --secondary: #d5e2dc;
+  --secondary-foreground: #0e1f1a;
+  --muted: #e3ece8;
+  --muted-foreground: #4b6159;
+  --accent: #d5e2dc;
+  --accent-foreground: #0e1f1a;
+  --destructive: #9c1c30;
   --destructive-foreground: #ffffff;
-  --border: #c3c6cf;
-  --input: #73777f;
-  --ring: #37618e;
+  --border: #c8d7d0;
+  --input: #6f877e;
+  --ring: #5540b5;
 
   --marca: #f26a2e;
-  --marca-foreground: #2b1000;
-  --exito: #c8e6c9;
-  --exito-foreground: #0b3d14;
-  --fila-alterna: #f2f3fa;
-
-  --sidebar: #eceef4;
-  --sidebar-foreground: #43474e;
-  --sidebar-accent: #d7e3f7;
-  --sidebar-accent-foreground: #101c2b;
-  --sidebar-border: #c3c6cf;
+  --marca-foreground: #1c0d05;
+  --marca-texto: #a83c0d;
+  --rival: #b9a8ff;
+  --rival-foreground: #170c10;
+  --exito: #cff0de;
+  --exito-foreground: #0d4e30;
+  --aviso: #fbe8bf;
+  --aviso-foreground: #5e4100;
 }
 
+/* Sirve tambien en una parte de la pagina: `<Estadio>` lo usa para quedar oscuro en los dos modos. */
 .dark {
   color-scheme: dark;
 
-  --background: #111418;
-  --foreground: #e1e2e8;
-  --card: #1d2024;
-  --card-foreground: #e1e2e8;
-  --popover: #272a2f;
-  --popover-foreground: #e1e2e8;
-  --primary: #a0cafd;
-  --primary-foreground: #003258;
-  --secondary: #3b4858;
-  --secondary-foreground: #d7e3f7;
-  --muted: #272a2f;
-  --muted-foreground: #c3c6cf;
-  --accent: #32353a;
-  --accent-foreground: #e1e2e8;
-  --destructive: #ffb4ab;
-  --destructive-foreground: #690005;
-  --border: #43474e;
-  --input: #8d9199;
-  --ring: #a0cafd;
+  --background: #0c1614;
+  --foreground: #f1f6f3;
+  --card: #14221e;
+  --card-foreground: #f1f6f3;
+  --popover: #1a2b26;
+  --popover-foreground: #f1f6f3;
+  --primary: #f1f6f3;
+  --primary-foreground: #0c1614;
+  --secondary: #1f322c;
+  --secondary-foreground: #f1f6f3;
+  --muted: #1f322c;
+  --muted-foreground: #a9bcb5;
+  --accent: #2a4139;
+  --accent-foreground: #f1f6f3;
+  --destructive: #ffbdc5;
+  --destructive-foreground: #52222d;
+  --border: #2d443d;
+  --input: #6d877e;
+  --ring: #b9a8ff;
 
   --marca: #f26a2e;
-  --marca-foreground: #2b1000;
-  --exito: #1b4d25;
-  --exito-foreground: #c8f0cc;
-  --fila-alterna: #191c20;
-
-  --sidebar: #1d2024;
-  --sidebar-foreground: #c3c6cf;
-  --sidebar-accent: #3b4858;
-  --sidebar-accent-foreground: #d7e3f7;
-  --sidebar-border: #43474e;
+  --marca-foreground: #1c0d05;
+  --marca-texto: #ff9a6b;
+  --rival: #b9a8ff;
+  --rival-foreground: #170c10;
+  --exito: #1b4633;
+  --exito-foreground: #9bebc0;
+  --aviso: #463a14;
+  --aviso-foreground: #ffdd8f;
 }
 
 @theme inline {
-  --font-sans: var(--font-plex);
-  --font-heading: var(--font-plex);
+  --font-sans: var(--font-archivo);
+  --font-heading: var(--font-archivo);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -112,20 +110,52 @@
   --color-ring: var(--ring);
   --color-marca: var(--marca);
   --color-marca-foreground: var(--marca-foreground);
+  --color-marca-texto: var(--marca-texto);
+  --color-rival: var(--rival);
+  --color-rival-foreground: var(--rival-foreground);
   --color-exito: var(--exito);
   --color-exito-foreground: var(--exito-foreground);
-  --color-fila-alterna: var(--fila-alterna);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--ring);
+  --color-aviso: var(--aviso);
+  --color-aviso-foreground: var(--aviso-foreground);
 
   --radius-sm: calc(var(--radius) * 0.5);
   --radius-md: calc(var(--radius) * 0.75);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.5);
+
+  --animate-entrada: entrada 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-camara: camara 26s ease-in-out infinite alternate;
+  --animate-flash: flash 8.2s linear infinite;
+
+  @keyframes entrada {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+  @keyframes camara {
+    to {
+      transform: scale(1.045) translateX(-0.8%);
+    }
+  }
+  @keyframes flash {
+    0%,
+    1.6%,
+    100% {
+      opacity: 0;
+    }
+    0.6% {
+      opacity: 0.95;
+    }
+  }
+}
+
+/* Titulos y numeros grandes: la misma Archivo, angosta y pesada, como la de un tablero. */
+@utility cifra {
+  font-stretch: 72%;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
 }
 
 @layer base {
@@ -137,5 +167,16 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+/* Quien pidio "reducir movimiento" en su sistema no ve ninguna animacion, tampoco las de shadcn. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
