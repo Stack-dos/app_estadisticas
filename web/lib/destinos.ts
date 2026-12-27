@@ -1,35 +1,20 @@
-import { FileUp, House, Shield, Trophy, Users, type LucideIcon } from "lucide-react";
-
-import { IconoBasquet } from "@/components/icono-basquet";
-
-/** Una entrada del menu lateral. */
+/** Una entrada del menu. */
 export interface Destino {
   ruta: string;
   texto: string;
-  icono: LucideIcon;
   /** Pantallas sin entrada propia que marcan esta: "Categorías" se ve dentro de "Torneos". */
   subrutas?: readonly string[];
 }
 
-/** Las mismas secciones y rutas que en Flet (`menu_lateral.py`). Una seccion nueva agrega su fila aca. */
+/** Las mismas secciones y rutas que en Flet (`menu_lateral.py`), en el orden de uso. Una nueva agrega su fila aca. */
 export const DESTINOS: readonly Destino[] = [
-  { ruta: "/inicio", texto: "Inicio", icono: House },
-  { ruta: "/clubes", texto: "Mis clubes", icono: Shield },
-  { ruta: "/jugadores", texto: "Jugadores", icono: Users },
-  {
-    ruta: "/partidos",
-    texto: "Partidos",
-    icono: IconoBasquet,
-    subrutas: ["/partidos/cargar", "/partidos/editar", "/partidos/ver"],
-  },
+  { ruta: "/inicio", texto: "Inicio" },
+  { ruta: "/partidos", texto: "Partidos", subrutas: ["/partidos/cargar", "/partidos/editar", "/partidos/ver"] },
+  { ruta: "/jugadores", texto: "Jugadores" },
+  { ruta: "/competencias", texto: "Torneos", subrutas: ["/categorias", "/inscripciones", "/listas"] },
   // Va aparte de Partidos y sin pedir club activo: la planilla puede ser de dos clubes ajenos (US-217)
-  { ruta: "/partidos/importar", texto: "Importar planilla", icono: FileUp },
-  {
-    ruta: "/competencias",
-    texto: "Torneos",
-    icono: Trophy,
-    subrutas: ["/categorias", "/inscripciones", "/listas"],
-  },
+  { ruta: "/partidos/importar", texto: "Importar planilla" },
+  { ruta: "/clubes", texto: "Mis clubes" },
 ];
 
 /** La entrada que se marca en el menu. Las pantallas de afuera, como la guia, no tienen. */

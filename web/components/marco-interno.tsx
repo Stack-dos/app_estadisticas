@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 
 import { AvisoError } from "@/components/aviso-error";
 import { BarraSuperior } from "@/components/barra-superior";
-import { MenuLateral } from "@/components/menu-lateral";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSesion } from "@/lib/api/sesion";
 
@@ -34,13 +33,10 @@ export function MarcoInterno({ children }: { children: ReactNode }) {
     );
   }
   return (
-    <div className="flex">
-      <MenuLateral />
-      <div className="min-w-0 flex-1">
-        <BarraSuperior sesion={sesion} />
-        {children}
-      </div>
-    </div>
+    <>
+      <BarraSuperior sesion={sesion} />
+      {children}
+    </>
   );
 }
 

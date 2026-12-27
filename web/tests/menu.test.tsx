@@ -3,13 +3,13 @@ import { existsSync } from "node:fs";
 import { render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
-import { MenuLateral } from "@/components/menu-lateral";
+import { Menu } from "@/components/menu";
 import { DESTINOS, destinoDe } from "@/lib/destinos";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/partidos/importar/" }));
 
 it("marca solo la seccion actual", () => {
-  render(<MenuLateral />);
+  render(<Menu />);
   const marcados = screen.getAllByRole("link").filter((enlace) => enlace.getAttribute("aria-current") === "page");
   expect(marcados.map((enlace) => enlace.textContent)).toEqual(["Importar planilla"]);
 });

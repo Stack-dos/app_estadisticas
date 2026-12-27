@@ -4,16 +4,21 @@ interface Props {
   titulo: string;
   /** Una linea de contexto debajo del titulo. */
   subtitulo?: string;
+  /** Los botones de la pantalla, a la derecha del titulo. */
+  acciones?: ReactNode;
   children: ReactNode;
 }
 
 /** El contenido de una pantalla interna: mismo titulo y mismos margenes en todas. */
-export function Pagina({ titulo, subtitulo, children }: Props) {
+export function Pagina({ titulo, subtitulo, acciones, children }: Props) {
   return (
-    <main className="space-y-6 p-6">
-      <div>
-        <h1 className="text-2xl font-semibold">{titulo}</h1>
-        {subtitulo && <p className="text-muted-foreground">{subtitulo}</p>}
+    <main className="mx-auto max-w-[90rem] animate-entrada space-y-5 px-4 pt-4 pb-10 sm:px-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-2">
+          <h1 className="cifra text-5xl text-balance sm:text-6xl">{titulo}</h1>
+          {subtitulo && <p className="text-muted-foreground">{subtitulo}</p>}
+        </div>
+        {acciones && <div className="flex flex-wrap gap-2.5">{acciones}</div>}
       </div>
       {children}
     </main>
