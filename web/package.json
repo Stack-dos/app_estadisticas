@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && node scripts/arreglar-export.mjs",
     "lint": "eslint --max-warnings 0",
     "tipos": "next typegen && tsc --noEmit && openapi-typescript openapi.json --output lib/api/esquema.ts --check",
     "test": "vitest run",
