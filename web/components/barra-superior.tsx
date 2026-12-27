@@ -2,7 +2,6 @@
 
 import { ChevronDown, CircleQuestionMark, LogOut } from "lucide-react";
 import Link from "next/link";
-import useSWR from "swr";
 
 import { AvisoError } from "@/components/aviso-error";
 import { BotonTema } from "@/components/boton-tema";
@@ -18,7 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAccion } from "@/lib/api/accion";
-import { api, pedir } from "@/lib/api/cliente";
+import { useClubesPropios } from "@/lib/api/clubes";
 import { type Sesion, useAccionesSesion } from "@/lib/api/sesion";
 
 /** El menu, el club activo, la guia, el modo y "Cerrar sesión". Es el unico lugar que dice cual es el club: las pantallas no lo repiten. */
@@ -71,7 +70,7 @@ interface ClubActivoProps {
 /** El nombre del club. Con mas de uno es un menu, para cambiarlo sin pasar por "Mis clubes". */
 function ClubActivo({ club, alElegir }: ClubActivoProps) {
   // Si falla no se avisa: el club se ve igual y "Mis clubes" muestra el error
-  const { data: clubes = [] } = useSWR("/api/clubes/propios", () => pedir(api.GET("/api/clubes/propios")));
+  const { data: clubes = [] } = useClubesPropios();
   const nombre = club?.nombre ?? "Sin club elegido";
   const escudo = club && <EscudoClub nombre={club.nombre} className="h-7" />;
   if (clubes.length < 2) {

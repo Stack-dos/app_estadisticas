@@ -9,9 +9,13 @@ import { MarcoInterno } from "@/components/marco-interno";
 import { DatosNuevos, SESION, simularApi } from "./api-falsa";
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/inicio" }));
+const ruta = vi.hoisted(() => ({ actual: "/inicio" }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => ruta.actual }));
 
-beforeEach(() => router.replace.mockClear());
+beforeEach(() => {
+  router.replace.mockClear();
+  ruta.actual = "/inicio";
+});
 
 const SIN_SESION = { usuario: null, club_activo: null };
 const interna = <MarcoInterno>pantalla</MarcoInterno>;
@@ -38,6 +42,24 @@ it.each([
   render(pantalla, { wrapper: DatosNuevos });
   expect(await screen.findByText("pantalla")).toBeInTheDocument();
   expect(router.replace).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["/jugadores/", true],
+  ["/partidos/ver/", true],
+  ["/categorias/", true],
+  ["/inicio/", false],
+  ["/clubes/", false],
+  ["/partidos/importar/", false],
+])("sin club activo, %s lleva a elegir uno: %s", async (actual, lleva) => {
+  ruta.actual = actual;
+  simularApi({
+    "GET /api/sesion": { cuerpo: { ...SESION, club_activo: null } },
+    "GET /api/clubes/propios": { cuerpo: [] },
+  });
+  render(interna, { wrapper: DatosNuevos });
+  if (lleva) await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/clubes"));
+  else expect(await screen.findByText("pantalla")).toBeInTheDocument();
 });
 
 it("sin la API muestra un error claro y permite reintentar", async () => {
