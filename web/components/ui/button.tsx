@@ -54,6 +54,8 @@ function Button({
 
   return (
     <Comp
+      // Sin esto, el navegador toma cualquier boton de un formulario como el de enviar ("Cancelar" guardaria)
+      type={asChild ? undefined : "button"}
       data-slot="button"
       data-variant={variant}
       data-size={size}

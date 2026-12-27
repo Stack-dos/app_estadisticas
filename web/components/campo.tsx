@@ -38,7 +38,6 @@ export function CampoClave({ etiqueta, ...input }: Props) {
       <div className="relative">
         <Input id={id} {...input} type={visible ? "text" : "password"} className="pr-14" />
         <Button
-          type="button"
           variant="ghost"
           size="icon"
           aria-label={texto}
