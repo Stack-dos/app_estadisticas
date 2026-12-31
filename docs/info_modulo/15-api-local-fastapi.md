@@ -17,6 +17,7 @@
 10. [Cómo se testea](#10-cómo-se-testea)
 11. [Errores comunes](#11-errores-comunes)
 12. [Los endpoints](#12-los-endpoints)
+13. [Importar un archivo](#13-importar-un-archivo)
 
 ---
 
@@ -275,8 +276,39 @@ Todas las rutas empiezan con `/api`. Las de "Sesión" y "Versión" responden sin
 | Torneos | `/inscripciones`, `/inscripciones/{id}` | `POST`; `DELETE` |
 | Torneos | `/inscripciones/{id}/jugadores` | `GET`, `POST` (agregar varios), `DELETE` (vaciar) |
 | Torneos | `/inscripciones/{id}/jugadores/{id}` | `DELETE` |
+| Partidos | `/partidos?idClub=` | `GET` (sin `idClub`, los de todos), `POST` |
+| Partidos | `/partidos/{id}` | `GET`, `PUT`, `DELETE` |
+| Partidos | `/partidos/{id}/boxscore`, `/partidos/{id}/totales` | `GET` |
+| Partidos | `/clubes/{id}/lideres?limite=` | `GET` |
+| Importación | `/importacion/listas/lectura`, `.../vista-previa`, `/importacion/listas` | `POST` |
+| Importación | `/importacion/planillas/lectura`, `.../vista-previa`, `/importacion/planillas` | `POST` |
+| Importación | `/importacion/planillas/recalculo`, `.../repetidas` | `POST` |
 
 **Cómo se eligieron las rutas (REST).** La ruta nombra una *cosa* en plural y el método dice qué hacerle: `DELETE /clubes/7`
 y no `POST /borrarClub`. Lo que pertenece a otra cosa cuelga de ella: la lista de buena fe es
 `/inscripciones/{id}/jugadores` porque cada inscripción tiene una sola. La baja de un jugador es `POST .../vinculo/cierre`
 y no un `DELETE` porque no borra nada: el vínculo queda en la historia, con su fecha de fin.
+
+## 13. Importar un archivo
+
+Un archivo no entra en un JSON. El navegador lo manda como **`multipart/form-data`**, el formato de los formularios con
+adjuntos, y FastAPI lo entrega como `UploadFile` (para eso está la dependencia `python-multipart`).
+
+```text
+1. lectura        archivo  ─▶  JSON con su contenido        no toca la base
+2. vista-previa   ese JSON ─▶  qué se crearía, qué falta    no guarda nada
+3. confirmar      ese JSON + lo que eligió el usuario  ─▶   guarda todo o nada
+```
+
+**La API no recuerda nada entre un paso y otro** (es *stateless*): el front guarda el JSON y lo vuelve a mandar. La
+alternativa era guardar el archivo en la API y devolver un número para referirse a él, pero hay que decidir cuándo
+borrarlo, y en el Hito 5 no funciona: en Vercel cada pedido puede caer en una máquina distinta.
+
+Que el JSON pase por el navegador no saltea ninguna regla: al confirmar, el caso de uso valida todo de nuevo.
+
+`archivos.py` guarda los bytes en una carpeta temporal, porque los lectores piden una ruta, y la borra apenas termina de
+leer. Del nombre que mandó el navegador usa solo la extensión y el texto para los mensajes: con un nombre como
+`../../algo.xlsx` no se puede escribir en otra carpeta.
+
+**Carga masiva:** `lectura` se llama una vez por archivo, así uno roto no frena a los demás. `repetidas` avisa si dos son
+el mismo partido, y cada planilla se confirma por separado, en su propia transacción.

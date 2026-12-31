@@ -18,7 +18,7 @@ from config.version import VERSION
 from infraestructura.api.contexto import ContextoApi, crear_gestor_db, exigir_sesion
 from infraestructura.api.errores import ErrorRespuesta, registrar_manejadores
 from infraestructura.api.middlewares import MiddlewareAccion, MiddlewareToken
-from infraestructura.api.rutas import clubes, jugadores, sesion, torneos, version
+from infraestructura.api.rutas import clubes, importacion, jugadores, partidos, sesion, torneos, version
 from infraestructura.composicion import restaurar_sesion
 from infraestructura.logger import get_logger
 from infraestructura.observabilidad import nueva_accion
@@ -32,6 +32,8 @@ ROUTERS_CON_SESION = (
     torneos.competencias,
     torneos.categorias,
     torneos.inscripciones,
+    partidos.router,
+    importacion.router,
 )
 RUTA_DOCS = "/docs"
 RUTA_OPENAPI = "/openapi.json"
