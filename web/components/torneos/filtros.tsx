@@ -27,9 +27,7 @@ export function useFiltros<T>(elementos: readonly T[], categorias: readonly Cate
 
   const visibles = elementos.filter((elemento) => {
     const fila = leer(elemento);
-    return (
-      (!anio || String(fila.anio) === anio) && (!categoria || fila.idCategorias.map(String).includes(categoria))
-    );
+    return (!anio || String(fila.anio) === anio) && (!categoria || fila.idCategorias.map(String).includes(categoria));
   });
 
   const filtros = (
