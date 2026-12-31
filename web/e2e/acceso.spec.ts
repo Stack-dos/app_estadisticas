@@ -44,7 +44,7 @@ test("moverse por el menu no recarga la pagina ni pide archivos que no existen",
   await page.goto("/inicio/");
   await page.evaluate(() => Object.assign(window, { sinRecargar: true }));
 
-  for (const seccion of ["Torneos", "Partidos"]) {
+  for (const seccion of ["Mis clubes", "Importar planilla"]) {
     await page.getByRole("link", { name: seccion }).click();
     await expect(page.getByRole("heading", { name: seccion })).toBeVisible();
   }

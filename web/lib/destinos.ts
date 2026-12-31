@@ -4,14 +4,26 @@ export interface Destino {
   texto: string;
   /** Pantallas sin entrada propia que marcan esta: "Categorías" se ve dentro de "Torneos". */
   subrutas?: readonly string[];
+  /** Trabaja sobre el club activo: sin uno, lleva a "Mis clubes". */
+  conClub?: true;
 }
 
 /** Las mismas secciones y rutas que en Flet (`menu_lateral.py`), en el orden de uso. Una nueva agrega su fila aca. */
 export const DESTINOS: readonly Destino[] = [
   { ruta: "/inicio", texto: "Inicio" },
-  { ruta: "/partidos", texto: "Partidos", subrutas: ["/partidos/cargar", "/partidos/editar", "/partidos/ver"] },
-  { ruta: "/jugadores", texto: "Jugadores" },
-  { ruta: "/competencias", texto: "Torneos", subrutas: ["/categorias", "/inscripciones", "/listas"] },
+  {
+    ruta: "/partidos",
+    texto: "Partidos",
+    subrutas: ["/partidos/cargar", "/partidos/editar", "/partidos/ver"],
+    conClub: true,
+  },
+  { ruta: "/jugadores", texto: "Jugadores", conClub: true },
+  {
+    ruta: "/competencias",
+    texto: "Torneos",
+    subrutas: ["/categorias", "/inscripciones", "/listas"],
+    conClub: true,
+  },
   // Va aparte de Partidos y sin pedir club activo: la planilla puede ser de dos clubes ajenos (US-217)
   { ruta: "/partidos/importar", texto: "Importar planilla" },
   { ruta: "/clubes", texto: "Mis clubes" },

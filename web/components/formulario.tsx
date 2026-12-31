@@ -26,7 +26,8 @@ interface Props {
  * Un formulario: junta los campos, evita mandarlo dos veces y muestra el error.
  *
  * No valida nada: las reglas estan en el dominio, en Python, y sus mensajes llegan con el error. Por eso `noValidate`
- * apaga los avisos propios del navegador. Si falla, lo escrito queda para corregirlo.
+ * apaga los avisos propios del navegador. Si falla, lo escrito queda para corregirlo; si
+ * sale bien, los campos se vacian.
  */
 export function Formulario({ boton, siFalla, alEnviar, secundarios, className, children }: Props) {
   const { fallo, enCurso, ejecutar } = useAccion();
@@ -34,8 +35,11 @@ export function Formulario({ boton, siFalla, alEnviar, secundarios, className, c
   function enviar(evento: SubmitEvent<HTMLFormElement>) {
     evento.preventDefault(); // si no, el navegador recarga la pagina
     if (enCurso) return;
-    const valores = Object.fromEntries(new FormData(evento.currentTarget)) as Valores;
-    void ejecutar(siFalla, () => alEnviar(valores));
+    const formulario = evento.currentTarget;
+    const valores = Object.fromEntries(new FormData(formulario)) as Valores;
+    void ejecutar(siFalla, () => alEnviar(valores)).then((salioBien) => {
+      if (salioBien) formulario.reset();
+    });
   }
 
   return (

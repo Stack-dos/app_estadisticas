@@ -1,8 +1,9 @@
 import { cn } from "@/lib/utils";
 
-/** Dos letras para el escudo: "Hindú Club" es "HC" y "Atenas", "AT". */
+/** Dos letras para el escudo: "Hindú Club" es "HC" "Estrella del Sur", "ES" y "Atenas", "AT". */
 export function iniciales(nombre: string): string {
-  const [primera = "", segunda] = nombre.trim().split(/\s+/);
+  // Los conectores van en minuscula: "del" no cuenta, pero el "La" de "La Plata" si
+  const [primera = "", segunda] = nombre.trim().split(/\s+(?:\p{Ll}\S*\s+)*/u);
   return (segunda ? primera[0] + segunda[0] : primera.slice(0, 2)).toUpperCase();
 }
 

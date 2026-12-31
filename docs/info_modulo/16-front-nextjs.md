@@ -118,13 +118,17 @@ bloquearía los pedidos (**CORS**). Los dos atienden solo a esta PC. **Usa la ba
 | `EscudoClub` | las iniciales del club: naranja el propio, lila el rival | el círculo de `clubes_screen.py` |
 | `Pagina` | título, subtítulo, botones de la pantalla y márgenes | `crear_pagina` |
 | `TablaDatos` | números a la derecha y la fila que responde al mouse | `tabla_datos.py` |
+| `Tarjeta` | un bloque con su título | `_tarjeta` |
+| `Dialogo` | una ventana chica sobre la pantalla | `ft.AlertDialog` |
+| `Confirmacion` | pregunta antes de borrar; si falla queda abierta con el motivo | `pedir_confirmacion` |
 | `AvisoError` | un error de la API y "Reintentar" | `crear_etiqueta_error` |
 
 Con `make web` abierto, `/muestrario` los muestra juntos. No existe en la app compilada.
 
 **Agregar una pantalla:** crear `app/(interna)/<ruta>/page.tsx` con `<Pagina>` adentro. El menú y la barra ya vienen del
 `layout.tsx` de esa carpeta; los paréntesis de `(interna)` agrupan sin aparecer en la dirección. Si va en el menú, se
-agrega su fila en `lib/destinos.ts`. Las secciones que todavía no se pasaron muestran `PantallaPendiente`.
+agrega su fila en `lib/destinos.ts`. Con `conClub: true`, esa sección lleva a "Mis clubes" si no hay un club activo. Las
+secciones que todavía no se pasaron muestran `PantallaPendiente`.
 
 **Una tabla:**
 
@@ -161,6 +165,9 @@ que daría a entender que no hay datos.
 
 **La sesión decide la pantalla.** `MarcoInterno` lleva al login si no hay nadie, y `MarcoAcceso` lleva a Inicio si hay
 alguien. Por eso el login solo inicia la sesión y no navega: al cambiar la sesión, el marco redibuja y redirige solo.
+
+**La guía de uso** es el mismo `src/assets/guia.md` que muestra Flet. La página es un componente de servidor: lee el
+archivo al compilar y lo deja escrito en el HTML. Para corregirla se edita ese archivo, y no hay una segunda copia.
 
 ## 8. Tests y CI
 
