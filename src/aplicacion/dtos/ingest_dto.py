@@ -29,6 +29,8 @@ class FilaPlanillaDTO:
 
     `nombre` va como en el archivo (`APELLIDOS, NOMBRES`, o `TOTALES`). `minutos` va sin redondear
     (`13:29` -> 13.4833...): la US-215 compara la suma contra `TOTALES` con tolerancia.
+
+    Los cuatro ultimos (US-233) son None si el archivo no los trae, y siempre en la fila `TOTALES`.
     """
 
     nombre: str
@@ -49,6 +51,10 @@ class FilaPlanillaDTO:
     taponesRecibidos: int
     faltasCometidas: int
     faltasRecibidas: int
+    dorsal: str | None = None
+    titular: bool | None = None
+    valoracion: int | None = None
+    masMenos: int | None = None
 
 
 @dataclass(frozen=True)
