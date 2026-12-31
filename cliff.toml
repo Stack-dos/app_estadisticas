@@ -1,7 +1,6 @@
 # Configuracion de git-cliff (US-109, AC10): lista los Conventional Commits desde la ultima version.
-# CHANGELOG.md se escribe a mano, contando las funciones nuevas (desde la v1.0.0); esta lista es solo el
-# borrador para escribirlo y se imprime en pantalla, sin tocar el archivo (ver RUNBOOK, seccion 11):
-#   make changelog VERSION=X.Y.Z    (sin make: uvx git-cliff@2.14.2 --unreleased --tag vX.Y.Z)
+# "make release VERSION=X.Y.Z" agrega esta lista a CHANGELOG.md como borrador, y despues se reescribe contando
+# las funciones nuevas (ver RUNBOOK, seccion 11). "make changelog VERSION=X.Y.Z" solo la imprime.
 
 [changelog]
 header = ""

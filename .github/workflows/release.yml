@@ -6,10 +6,14 @@ name: Release
 #   3. build:   flet build en Windows (instalador .exe + .zip portable) y en Linux (.deb)
 #   4. publicar: GitHub Release con los tres archivos y, como notas, la seccion de la version en CHANGELOG.md
 # Un tag con sufijo (v0.1.0-rc.1) publica un pre-release: sirve para probar todo sin sacar una version de verdad.
+# El tag de una version lo crea etiquetar.yml al mergear a main, y lanza este workflow sobre el tag
+# (workflow_dispatch). El de un pre-release se pushea a mano, y entra por "push".
 # Como se saca un release, paso a paso: RUNBOOK.md, seccion "Sacar una version".
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  # Siempre sobre un tag: lanzado sobre una rama, el job "version" lo frena
+  workflow_dispatch:
 
 # Solo lectura; el unico job que escribe (publicar) pide contents: write para el mismo.
 permissions:

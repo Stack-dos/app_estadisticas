@@ -19,6 +19,9 @@
 > atan a hitos y épicas (Hito 1 → v1.0.0, cada épica sube el MINOR y la última de cada hito, el
 > MAJOR). Las historias de los Hitos 2 a 4 se dividieron en historias chicas sin pistas A/B. Desde
 > la v1.0.0 la base de un usuario solo cambia con migraciones aditivas (sección 3).
+>
+> **Cambio de forma de trabajo (2026-12-31):** vuelve `develop`. Las historias van ahí, y `main` recibe una PR al cerrar cada
+> épica, que publica la versión sola (secciones 5 y 15). Con la web en Vercel, `main` pasa a ser producción.
 
 ---
 
@@ -390,21 +393,21 @@ testeable: en los tests se pueden pasar repositorios falsos (mocks) sin modifica
 
 - **Diseño precede a la implementación:** no se escribe código sin un diseño previo aprobado (ADR).
 - **Atomicidad:** commits pequeños y lógicos. Formato: `tipo(alcance): descripción`.
-- **Gestión de ramas:** `feature/usNNN-descripcion` desde `main` → PR a `main` (_squash_); tag `vX.Y.Z` en `main` al cerrar cada épica, y `hotfix/descripción` desde el último tag. Detalle en la sección 15.
+- **Gestión de ramas:** `feature/usNNN-descripcion` desde `develop` → PR a `develop` (_squash_); al cerrar cada épica, PR `develop` → `main` (_merge commit_), que crea el tag `vX.Y.Z` y publica sola; `hotfix/descripción` desde `main`. Detalle en la sección 15.
 
 ### Cómo trabajamos (desde el 2026-11-27)
 
 Somos dos y cada historia se toma como un **ticket**: la hace una sola persona, de punta a punta.
 
-- **Qué historia tomar:** cualquiera cuyas dependencias estén todas mergeadas en `main`. Cada hito
+- **Qué historia tomar:** cualquiera cuyas dependencias estén todas mergeadas en `develop`. Cada hito
   tiene un **mapa de dependencias** al principio. Antes de arrancar, cada uno se asigna la issue
   (Project: _En curso_), así los dos no toman la misma.
-- **Rama y PR:** `feature/usNNN-descripcion` desde `main` actualizado; el número de la rama vincula
-  la PR con su issue (US-109 AC18). PR a `main` con _squash_, revisada por el otro integrante.
+- **Rama y PR:** `feature/usNNN-descripcion` desde `develop` actualizado; el número de la rama vincula
+  la PR con su issue (US-109 AC18). PR a `develop` con _squash_, revisada por el otro integrante.
 - **PR chicas:** una historia apunta a una PR que se lee en una sentada. Si mientras se hace aparece
   más trabajo del previsto, la parte nueva se anota como una **historia nueva** en este PRD (número
   nuevo, con objetivo y dependencias) en vez de agrandar la PR.
-- **`main` siempre publicable:** cada PR deja la app andando y los tests en verde. Lo que no está
+- **`develop` siempre publicable:** cada PR deja la app andando y los tests en verde. Lo que no está
   terminado no se ve (una pantalla a medias no entra al menú).
 - **Las historias no se pisan:** cada una dice qué deja hecho para otras (**Entrega**) y de qué
   depende. Si una historia necesita algo que no existe, se agrega como dependencia o se crea una
@@ -3341,7 +3344,7 @@ Una Historia de Usuario se considera **Hecha** cuando cumple TODOS los siguiente
 10. **Trazabilidad:** eventos de log relevantes implementados con `correlation_id` (desde la US-110; las historias anteriores usan el logger actual).
 11. **Pipeline CI en verde:** lint + tests + cobertura.
 12. **Base de datos (desde el Hito 2):** si cambia tablas, lo hace con una migración aditiva nueva y no edita ninguna existente (sección 3); si cambia una vista, ajusta a sus consumidores y sus tests.
-13. **Dependencias del PRD al día:** todo lo que la historia usa ya estaba en `main`, y lo que deja hecho para otras figura en su campo **Entrega**. Si cambió algo de eso, se actualizó el PRD en la misma PR.
+13. **Dependencias del PRD al día:** todo lo que la historia usa ya estaba en `develop`, y lo que deja hecho para otras figura en su campo **Entrega**. Si cambió algo de eso, se actualizó el PRD en la misma PR.
 
 **El repositorio del agregado tiene su propia interfaz en el dominio**, y **la persistencia fue validada mediante una prueba de integración con SQLite** son, además, dos condiciones que ambas fuentes repiten como base mínima innegociable — se mantienen implícitas en los puntos 3 y 4 de arriba.
 
@@ -3349,8 +3352,9 @@ Una Historia de Usuario se considera **Hecha** cuando cumple TODOS los siguiente
 
 ## 15. Proceso de Liberación de Versiones
 
-> **Cambio (2026-11-27):** desaparecen `develop`, `feature/hitoN` y `feature/epicaN`. Se trabaja
-> directo contra `main` con PR chicas (sección 5) y la numeración se ata a hitos y épicas.
+> **Cambio (2026-12-31):** las historias se juntan en `develop` y `main` tiene solo lo publicado: recibe una PR al
+> cerrar cada épica, y al mergearla la versión sale sola. Entre el 2026-11-27 y esa fecha se trabajó directo contra `main`.
+> El paso a paso con los comandos está en la sección 11 del RUNBOOK.
 
 ### Versionado
 
@@ -3377,58 +3381,49 @@ complica la vida a nadie.
 
 ### Ramas
 
-| Rama                        | Propósito                                                                                        | Su PR se mergea con               |
-| --------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------- |
-| `main`                      | Integración y releases. Siempre publicable: cada PR la deja andando. Nunca se pushea directo.    | —                                 |
-| `feature/usNNN-descripcion` | Una historia, o una parte chica de ella. Sale de `main` actualizado.                             | **_squash_** (hacia `main`)       |
-| `release/vX.Y.Z`            | Solo el cambio de versión y el changelog.                                                        | **_squash_** (hacia `main`)       |
-| `hotfix/descripcion`        | Bug de una versión publicada, o una actualización que no puede esperar. Sale del **último tag**. | **_merge commit_** (hacia `main`) |
+| Rama                        | Propósito                                                                      | Su PR se mergea con                                             |
+| --------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| `main`                      | Lo publicado. Cada versión nueva que llega se taggea y se publica sola.        | —                                                               |
+| `develop`                   | Integración. Siempre publicable: cada PR la deja andando.                      | **_merge commit_** (hacia `main`, al cerrar la épica)           |
+| `feature/usNNN-descripcion` | Una historia, o una parte chica de ella. Sale de `develop` actualizado.        | **_squash_** (hacia `develop`)                                  |
+| `release/vX.Y.Z`            | Solo el cambio de versión y el changelog. Sale de `develop`.                   | **_squash_** (hacia `develop`)                                  |
+| `hotfix/descripcion`        | Bug de una versión publicada, o una actualización que no puede esperar. Sale de `main`. | **_merge commit_** (hacia `main`, y después `main` → `develop`) |
 
-**Por qué el hotfix sale del tag y no de `main`:** `main` ya tiene historias de la épica en curso
-que todavía no se publicaron. Un patch armado desde `main` publicaría una épica a medias con un
+Nunca se pushea directo a `main` ni a `develop`.
+
+**Por qué el hotfix sale de `main` y no de `develop`:** `develop` ya tiene historias de la épica en curso
+que todavía no se publicaron. Un patch armado desde ahí publicaría una épica a medias con un
 número de corrección.
 
-**Por qué el hotfix vuelve con _merge commit_:** el tag del patch queda en la rama del hotfix. Con
-_squash_, ese commit no llegaría a `main`, y git-cliff (que arma el borrador del changelog
-recorriendo los tags alcanzables desde `main`) volvería a listar el patch en la versión siguiente.
+**Por qué _merge commit_ entre `develop` y `main`:** con _squash_, a `main` llegaría un commit nuevo que
+`develop` no tiene, y la PR de la épica siguiente chocaría con cambios que ya están publicados.
 
 **El _squash_ en las PR de trabajo** junta los commits de trabajo ("wip", "fix typo") en uno solo,
 con el título del PR como mensaje (por eso el título sigue Conventional Commits, AC11 de la US-109).
-Así a `main` llega un commit por PR, y el borrador de git-cliff tiene un renglón por cada uno.
+Así a `develop` llega un commit por PR, y el borrador de git-cliff tiene un renglón por cada uno.
 
 ### Release de una épica (o de un hito)
 
-1. **Cuando se mergea la última historia de la épica:** rama `release/vX.Y.Z` desde `main`. Subir
-   la versión en `pyproject.toml` (y `uv lock`) y en `src/config/version.py`, y escribir la sección
-   de la versión en `CHANGELOG.md` (con el borrador de `make changelog VERSION=X.Y.Z`; ver la
-   sección 11 del RUNBOOK). PR `chore(release): vX.Y.Z` con el CI entero en verde; _squash_.
-2. **(Recomendado) Probar el release:** `git tag vX.Y.Z-rc.1` sobre ese commit de `main` y
-   `git push origin vX.Y.Z-rc.1`: `release.yml` arma un _pre-release_. Probar los binarios en una
-   máquina sin Python (AC14 de la US-109). Si algo falla, se corrige con una PR y se repite con
-   `-rc.2`.
-3. **Taggear:** `git checkout main && git pull`, `git tag vX.Y.Z`, `git push origin vX.Y.Z`.
-4. **Automático (`release.yml`, US-109):** tests → verifica que el tag coincida con
-   `pyproject.toml` y `src/config/version.py` → compila con `flet build` → crea el GitHub Release con los binarios y la
-   sección del changelog como notas.
-5. **Verificar** en GitHub el tag, las notas y los binarios.
-6. **Si cierra un hito:** antes del paso 1, el **checklist de estabilización**: rendimiento (los
-   tiempos de los NFR), sin errores críticos abiertos, y una regresión manual de los flujos
-   principales (login, carga de partido, importación, informe PDF y backup, según lo que ya
-   exista). Se cierra el milestone del hito.
+1. **Si cierra un hito, primero el checklist de estabilización:** rendimiento (los tiempos de los NFR), sin
+   errores críticos abiertos, y una regresión manual de los flujos principales (login, carga de partido,
+   importación, informe PDF y backup, según lo que ya exista). Se cierra el milestone del hito.
+2. **Preparar:** rama `release/vX.Y.Z` desde `develop` y `make release VERSION=X.Y.Z`, que sube la versión y agrega
+   el borrador del changelog. Reescribir esa sección; PR `chore(release): vX.Y.Z` a `develop`, _squash_.
+3. **(Recomendado) Probar:** tag `vX.Y.Z-rc.1` sobre `develop`: `release.yml` arma un _pre-release_. Probar los
+   binarios en una máquina sin Python (AC14 de la US-109). Si algo falla, PR a `develop` y `-rc.2`.
+4. **Publicar:** PR `develop` → `main` con un `Closes #N` por historia, _merge commit_.
+5. **Automático:** `etiquetar.yml` crea el tag, y `release.yml` corre los tests, compila con `flet build` y crea el
+   GitHub Release con los binarios y la sección del changelog como notas.
+6. **Verificar** en GitHub el tag, las notas y los binarios.
 
 ### Hotfix (patch)
 
-1. `git checkout -b hotfix/descripcion-breve vX.Y.Z` (el último tag publicado).
-2. Aplicar la corrección mínima con un test de regresión que falla sin el fix (o _cherry-pick_ del
-   commit de Dependabot).
-3. En la misma rama, subir el PATCH en `pyproject.toml` (y `uv lock`) y en `src/config/version.py`,
-   y escribir su sección en `CHANGELOG.md`: qué dejó de fallar, o qué dependencia se actualizó y
-   por qué.
-4. Abrir la PR `hotfix/... → main` para que la revise el otro integrante y corra el CI.
-5. Con la PR aprobada: `git tag vX.Y.Z+1` sobre el último commit de la rama y `git push origin
-vX.Y.Z+1`; `release.yml` publica el patch.
-6. Mergear la PR con **_merge commit_**. Si choca en `pyproject.toml` o en `CHANGELOG.md`, se queda
-   con la versión del hotfix y en `CHANGELOG.md` con las dos secciones.
+1. `hotfix/descripcion-breve` desde `main`, con la corrección mínima y un test de regresión que falla sin el fix
+   (o _cherry-pick_ del commit de Dependabot).
+2. En la misma rama, `make release VERSION=X.Y.Z` con el PATCH siguiente y reescribir su sección del changelog: qué
+   dejó de fallar, o qué dependencia se actualizó y por qué.
+3. PR a `main`, revisada por el otro integrante y con el CI en verde; _merge commit_. Se publica sola.
+4. PR para llevar `main` a `develop`, también con _merge commit_.
 
 ---
 

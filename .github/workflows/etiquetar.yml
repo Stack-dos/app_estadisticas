@@ -1,0 +1,76 @@
+name: Etiquetar
+
+# Cada push a main (la PR develop -> main que cierra una epica, o un hotfix) mira la version de pyproject.toml:
+#   - si ya tiene su tag vX.Y.Z, no hace nada (la PR no cambiaba la version);
+#   - si no lo tiene, crea el tag y lanza release.yml, que prueba, compila y publica.
+# Como se saca una version, paso a paso: RUNBOOK.md, seccion "Sacar una version".
+on:
+  push:
+    branches: [main]
+  # Para reintentar a mano, por ejemplo despues de borrar un tag cuyo release fallo
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  etiquetar:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # crear el tag
+      actions: write # lanzar release.yml
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      # ls-remote --exit-code: 0 = el tag existe, 2 = no existe, otro = error (sin red, por ejemplo)
+      - name: Ver si la version ya tiene tag
+        id: version
+        run: |
+          VERSION="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          estado=0
+          git ls-remote --exit-code origin "refs/tags/v$VERSION" || estado=$?
+          case "$estado" in
+            0) echo "::notice::v$VERSION ya existe: no hay version nueva para publicar"; NUEVA=false ;;
+            2) NUEVA=true ;;
+            *) echo "::error::No se pudieron leer los tags (git ls-remote: $estado)"; exit 1 ;;
+          esac
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "nueva=$NUEVA" >> "$GITHUB_OUTPUT"
+
+      # release.yml tambien lo revisa, pero ahi el tag ya existe y habria que borrarlo
+      - name: Verificar la version embebida y el changelog antes de crear el tag
+        if: ${{ steps.version.outputs.nueva == 'true' }}
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          EMBEBIDA="$(cd src && python3 -c 'from config.version import VERSION; print(VERSION)')"
+          if [ "v$EMBEBIDA" != "$TAG" ]; then
+            echo "::error::VERSION = \"$EMBEBIDA\" de src/config/version.py no coincide con $TAG"
+            exit 1
+          fi
+          if ! grep -qF "## [${TAG#v}]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md no tiene la seccion ## [${TAG#v}]"
+            exit 1
+          fi
+
+      # Un tag creado con el GITHUB_TOKEN no dispara el "on: push: tags" de release.yml (GitHub lo evita para que
+      # los workflows no se llamen en cadena). workflow_dispatch es la excepcion: se lanza a mano sobre el tag.
+      - name: Crear el tag y lanzar el release
+        if: ${{ steps.version.outputs.nueva == 'true' }}
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git tag "$TAG"
+          git push origin "refs/tags/$TAG"
+          gh workflow run release.yml -R "$REPO" --ref "$TAG"
+          echo "::notice::Creado $TAG y lanzado release.yml"
