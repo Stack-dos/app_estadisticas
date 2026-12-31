@@ -28,10 +28,14 @@ docker_test:
 static_check:
 	uv run mypy src/ --strict --explicit-package-bases
 
-# Borrador del CHANGELOG.md: los commits desde la ultima version, en pantalla (el archivo se escribe a mano).
-# Uso, en la rama release/vX.Y.Z: make changelog VERSION=X.Y.Z
+# Prepara una version: sube el numero (pyproject.toml, uv.lock y src/config/version.py) y agrega a CHANGELOG.md
+# el borrador de su seccion. No commitea nada. Uso, en la rama release/vX.Y.Z: make release VERSION=X.Y.Z
+release:
+	uv run python .github/scripts/preparar_version.py $(VERSION)
+
+# Solo el borrador del changelog, en pantalla. Uso: make changelog VERSION=X.Y.Z
 changelog:
-	uvx git-cliff@2.14.2 --unreleased --tag v$(VERSION)
+	uv run python .github/scripts/preparar_version.py $(VERSION) --borrador
 
 # API local sola, con la documentacion en /docs (US-236). Usa la base real de ~/.statspro/.
 api:

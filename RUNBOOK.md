@@ -297,9 +297,12 @@ resumen lo dice y muestra la cobertura sin delta.
 
 Configuradas a mano en GitHub (Settings), no en un archivo del repo (US-109):
 
-- **Ruleset de `main`:** no se puede hacer push directo ni force push, ni borrar la rama; todo entra por PR. Para mergear,
-  `ci-ok` y `titulo-pr` tienen que estar en verde. Métodos de merge: _squash_ (PR de historia y de release, el mensaje es el título
-  del PR) y _merge commit_ (hotfix, sección 11); _rebase_ está desactivado. Hasta la v1.0.0 también protegía `develop`.
+- **Rulesets de `main` y de `develop`:** no se puede hacer push directo ni force push, ni borrar la rama; todo entra por PR. Para
+  mergear, `ci-ok` y `titulo-pr` tienen que estar en verde. Lo que cambia es el método de merge que deja usar cada una (sección 11):
+  - `main`: solo _merge commit_.
+  - `develop`: _squash_ para las historias y _merge commit_ para traer un hotfix de `main`. GitHub no puede distinguir una PR de
+    otra: hay que elegir _squash_ en el botón.
+  - _Rebase_ está desactivado en todo el repositorio.
 - **CodeQL** (_default setup_, Python y GitHub Actions): analiza cada PR, cada push a `main` y una vez por semana. Los hallazgos están
   en _Security → Code scanning_.
 
@@ -388,8 +391,9 @@ El estado del proyecto por historia de usuario está en el [PRD](docs/plan_desar
 
 ## 11. Sacar una versión
 
-Una versión se publica **con un tag** `vX.Y.Z` sobre `main`: el workflow [`release.yml`](.github/workflows/release.yml) hace el resto solo
-(US-109). Por qué el proceso es así (ramas, versionado, hotfix) está en la sección 15 del [PRD](docs/plan_desarrollo_detallado.md).
+Todo el trabajo se junta en `develop`, y `main` tiene solo lo publicado. Una versión sale **al mergear a `main` una PR que sube el
+número de versión**: [`etiquetar.yml`](.github/workflows/etiquetar.yml) crea el tag `vX.Y.Z` y lanza
+[`release.yml`](.github/workflows/release.yml), que prueba, compila y publica. Si la PR no cambia el número, no se publica nada.
 
 ### Qué publica cada versión
 
@@ -413,17 +417,19 @@ Ninguno necesita Python. Los tres guardan los datos en `~/.statspro/` (sección 
 
 | PR | Cómo se mergea | Por qué |
 | --- | --- | --- |
-| `feature/usNNN-...` → `main` | **Squash** | Junta los commits de trabajo en uno; el título del PR es el mensaje |
-| `release/vX.Y.Z` → `main` | **Squash** | Solo trae el cambio de versión y el changelog |
-| `hotfix/...` → `main` | **Merge commit** | El tag del patch queda en la rama del hotfix; con squash, ese commit no llegaría a `main` |
+| `feature/usNNN-...` → `develop` | **Squash** | Junta los commits de trabajo en uno; el título del PR es el mensaje |
+| `release/vX.Y.Z` → `develop` | **Squash** | Solo trae el cambio de versión y el changelog |
+| `develop` → `main` (cierra la épica) | **Merge commit** | Con squash, las dos ramas dejan de compartir historia y la próxima PR choca con cambios que ya están |
+| `hotfix/...` → `main` | **Merge commit** | `main` no acepta otro método |
+| `chore/sync-vX.Y.Z` → `develop` (trae el hotfix) | **Merge commit** | Con squash, `develop` no se entera de que ya tiene esos commits |
 
 El título del PR tiene que seguir Conventional Commits (lo controla `titulo-pr`, sección 6). _Rebase_ está desactivado. Qué número
 lleva cada versión (MAJOR al cerrar un hito, MINOR al cerrar una épica, PATCH para correcciones) está en la sección 15 del PRD.
 
 ### El changelog
 
-`CHANGELOG.md` **se escribe a mano**: cuenta, para quien usa la app, qué puede hacer de nuevo, no la lista de commits. Su sección
-`## [X.Y.Z]` es la que el workflow publica como notas de la versión, así que tiene que existir antes del tag.
+`CHANGELOG.md` **arranca de un borrador automático y se reescribe a mano**: cuenta, para quien usa la app, qué puede hacer de nuevo, no la lista de commits. Su sección
+`## [X.Y.Z]` es la que el workflow publica como notas de la versión, así que tiene que existir antes de mergear a `main`.
 
 - Una sección por versión, arriba la más nueva, con el título `## [X.Y.Z] - AAAA-MM-DD` (el workflow la busca así).
 - Adentro, un párrafo corto de qué trae la versión y un `###` por cada área que cambió ("Cargar un partido", "El plantel"...),
@@ -433,50 +439,65 @@ lleva cada versión (MAJOR al cerrar un hito, MINOR al cerrar una épica, PATCH 
   los bots (Dependabot, Copilot) no van. Nunca emails.
 - Fuera: refactors, tests, CI y documentación, que no le cambian nada a quien usa la app. Una corrección sí va, contada como lo que
   ya no falla.
-- **Borrador:** `make changelog VERSION=X.Y.Z` (sin `make`: `uvx git-cliff@2.14.2 --unreleased --tag vX.Y.Z`) imprime en pantalla
-  los `feat`, `fix` y `refactor` desde la última versión, sin tocar el archivo. Sirve para no olvidarse de nada; no se copia tal cual.
+- **Borrador:** `make release VERSION=X.Y.Z` agrega la sección con los `feat`, `fix` y `refactor` desde la última versión, para no
+  olvidarse de nada. No se publica tal cual. Para verlo sin tocar el archivo: `make changelog VERSION=X.Y.Z`.
 
 ### Paso a paso
 
-1. **Rama `release/vX.Y.Z`** desde `main` actualizado, con tres cambios:
-   - `version = "X.Y.Z"` en `pyproject.toml` (y `uv lock`, que la copia a `uv.lock`);
-   - `VERSION = "X.Y.Z"` en `src/config/version.py` (la que usa la app para saber si hay una versión nueva; la app empaquetada no
-     puede leer `pyproject.toml`);
-   - la sección nueva de `CHANGELOG.md` (ver arriba).
+Cuando ya está en `develop` la última historia de la épica:
 
-   PR a `main` titulado `chore(release): vX.Y.Z`. El CI tiene que pasar entero; se mergea con **squash**.
-2. **Probar con un pre-release:** sobre `main` actualizado, `git tag vX.Y.Z-rc.1 && git push origin vX.Y.Z-rc.1`. En unos 30 minutos
+1. **Preparar la versión**, en una rama desde `develop` actualizado:
+
+   ```bash
+   git fetch origin --tags
+   git checkout -b release/vX.Y.Z origin/develop
+   make release VERSION=X.Y.Z     # sin make: uv run python .github/scripts/preparar_version.py X.Y.Z
+   ```
+
+   Sube el número en `pyproject.toml`, `uv.lock` y `src/config/version.py` (la que usa la app para saber si hay una versión nueva; la
+   app empaquetada no puede leer `pyproject.toml`) y agrega el borrador a `CHANGELOG.md`. Reescribir esa sección (ver arriba), y PR a
+   `develop` titulada `chore(release): vX.Y.Z`, con **squash**.
+2. **Probar con un pre-release**, antes de tocar `main`:
+   `git fetch origin && git tag vX.Y.Z-rc.1 origin/develop && git push origin vX.Y.Z-rc.1`. En unos 30 minutos
    aparece en _Releases_ un _pre-release_ con los tres archivos y las notas de la versión. Probarlos en una máquina sin Python (por
    ejemplo Windows Sandbox): la app abre, se registra un usuario y se crea un club. En `~/.statspro/logs/app.log`, la línea del aviso
    de versión tiene que decir que **no hay versión nueva** o mostrar la que hay; un `URLError` con `CERTIFICATE_VERIFY_FAILED` quiere
-   decir que el Python empaquetado no encuentra los certificados y el aviso no va a funcionar. Si algo falla, se corrige con un PR y se
-   prueba con `-rc.2`.
-3. **Publicar:** `git checkout main && git pull`, `git tag vX.Y.Z && git push origin vX.Y.Z`.
+   decir que el Python empaquetado no encuentra los certificados y el aviso no va a funcionar. Si algo falla, se corrige con un PR a
+   `develop` y se prueba con `-rc.2`.
+3. **Publicar:** PR `develop → main` titulada `chore(release): vX.Y.Z`, con **merge commit**. En el cuerpo va un `Closes #N` por cada
+   historia de la épica: GitHub cierra issues solo al llegar a `main`, así que los de las PR a `develop` no las cerraron. Al
+   mergearla, el tag y el release salen solos.
 4. **Verificar** en _Releases_: la versión, sus notas (la sección del changelog) y los tres archivos.
 5. **Limpiar los pre-release:** borrarlos en _Releases_ (ícono de basura) y borrar sus tags:
    `git push --delete origin vX.Y.Z-rc.1 && git tag -d vX.Y.Z-rc.1`.
 
-### La v1.0.0 (una sola vez): de `develop` a `main`
+### Hotfix: corregir una versión publicada
 
-Hasta el cierre del Hito 1 se trabajó en `develop`. La v1.0.0 es la única versión que sale por ese camino; después, `develop`
-desaparece y todo sigue el paso a paso de arriba.
+1. Rama `hotfix/descripcion` desde `main` (que es lo último publicado, sin la épica en curso), con la corrección y su test.
+2. En la misma rama, `make release VERSION=X.Y.Z` con el PATCH siguiente, y reescribir la sección del changelog.
+3. PR a `main` con **merge commit**. Al mergearla se publica sola.
+4. Llevarlo a `develop`, para que la próxima versión no pierda la corrección:
 
-1. En `develop`: versión 1.0.0 en `pyproject.toml`, `uv.lock` y `src/config/version.py` (ya está) y la sección `## [1.0.0]` del
-   changelog. Commit `chore(release): v1.0.0` y push.
-2. PR `develop → main`, mergeado con **merge commit** (para que a `main` llegue un commit por historia, no uno solo).
-3. Pasos 2 a 5 de arriba, con `v1.0.0-rc.1` y `v1.0.0`. Borrar también los tags viejos de prueba (`v0.1.0-rc.*`) y sus pre-release.
-4. Borrar `develop`: primero sacarla del ruleset (Settings → Rules, que hoy no deja borrarla) y después
-   `git push origin --delete develop && git branch -d develop`.
+   ```bash
+   git fetch origin
+   git checkout -b chore/sync-vX.Y.Z origin/develop
+   git merge origin/main
+   ```
+
+   Si choca en `CHANGELOG.md`, van las dos secciones. PR a `develop` con **merge commit** (no _squash_).
 
 ### Si el workflow falla
+
+Si falla `etiquetar.yml`, el tag todavía no existe: se corrige con un PR (la versión embebida o el changelog) y al mergearlo se
+reintenta solo. Si el tag se creó pero `release.yml` no arrancó: `gh workflow run release.yml --ref vX.Y.Z`.
 
 `release.yml` corre en orden y **no publica nada** hasta el último job (`publicar`): si falla antes, no hay nada que deshacer.
 
 | Falla en | Causa típica | Qué hacer |
 | --- | --- | --- |
-| `version` | El tag no coincide con `version` de `pyproject.toml` o con `VERSION` de `src/config/version.py` | Borrar el tag (`git push --delete origin vX.Y.Z && git tag -d vX.Y.Z`), corregir con un PR y volver a taggear |
+| `version` | El tag no coincide con `version` de `pyproject.toml` o con `VERSION` de `src/config/version.py` | Borrar el tag (`git push --delete origin vX.Y.Z && git tag -d vX.Y.Z`), corregir con un PR a `main`; al mergearlo se vuelve a crear |
 | `tests-linux` / `tests-windows` | Un test que falla con Python 3.14 (el que va adentro del paquete) | Corregir con un PR; nuevo `-rc` |
 | `build-windows` / `build-linux` | `flet build`, Inno Setup o el `.deb` | Leer el log del paso que falló; corregir con un PR; nuevo `-rc` |
-| `publicar` | Falta la sección `## [X.Y.Z]` en `CHANGELOG.md` | PR con la sección del changelog, borrar el tag y volver a taggear |
+| `publicar` | Falta la sección `## [X.Y.Z]` en `CHANGELOG.md` | Borrar el tag y PR a `main` con la sección; al mergearlo se vuelve a crear |
 
 Un tag que **ya publicó** una versión no se reusa: si hay que corregirla, sale la siguiente (`vX.Y.Z+1`, ver "Hotfix" en el PRD).
