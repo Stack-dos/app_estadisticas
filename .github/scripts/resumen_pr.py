@@ -31,6 +31,7 @@ JOBS = {
     "tests-windows": "Tests Windows",
     "tests-docker": "Tests Docker",
     "web": "Front (ESLint, tipos, Vitest y build)",
+    "e2e": "E2E (Playwright)",
     "check_dep": "Vulnerabilidades conocidas (pip-audit)",
     "dependency-review": "Dependencias nuevas (dependency review)",
     "guardia-migraciones": "Migraciones existentes sin cambios",

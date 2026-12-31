@@ -144,12 +144,39 @@ agrega su fila en `lib/destinos.ts`. Las secciones que todavía no se pasaron mu
 `vacio` es obligatorio: una tabla sin filas siempre dice qué hacer. Si falló la carga va `AvisoError`, no la tabla vacía,
 que daría a entender que no hay datos.
 
-## 7. Tests y CI
+## 7. Formularios y sesión
+
+```tsx
+<Formulario boton="Crear club" siFalla="No se pudo crear el club" alEnviar={({ nombre = "" }) => crear(nombre)}>
+  <Campo etiqueta="Nombre del club" name="nombre" />
+</Formulario>
+```
+
+- **El navegador guarda lo que se escribe**, no React: `Formulario` lo lee al enviar, por el `name` de cada campo. Es un
+  formulario **no controlado**, y evita un estado por campo.
+- **No valida nada.** Las reglas están en el dominio, en Python, y su mensaje llega con el error. Repetirlas acá sería
+  tener dos versiones de la misma regla.
+- **`useAccion`** es la base: sirve para cualquier botón que llame a la API. Evita el doble clic y deja el error listo
+  para `AvisoError`. Solo muestra el código del error si la falla es nuestra (500 o más).
+
+**La sesión decide la pantalla.** `MarcoInterno` lleva al login si no hay nadie, y `MarcoAcceso` lleva a Inicio si hay
+alguien. Por eso el login solo inicia la sesión y no navega: al cambiar la sesión, el marco redibuja y redirige solo.
+
+## 8. Tests y CI
 
 `npm test` corre **Vitest**, que es como `pytest`. Los componentes se dibujan en `jsdom`, un navegador de mentira en
 memoria, y se buscan como los busca una persona: por su texto o su función (`getByRole("button", { name: "Guía" })`).
 
+**Los E2E** (`web/e2e/`) usan **Playwright**: abre un navegador de verdad, hace clic y escribe como una persona. Atrás
+están la API real y el front compilado, con una base temporal (`e2e/servidor.py`). Encuentran lo que los otros no ven: por
+ejemplo, que Next en Windows guardaba mal unos archivos y cada clic recargaba la página (`scripts/arreglar-export.mjs`).
+Son pocos y recorren un camino entero; los casos chicos van en Vitest, que es mucho más rápido.
+
+- Se corren con `make web_e2e`. Si uno falla, `npx playwright show-trace <archivo>` muestra cada paso con su captura.
+- Corren de a uno: la API tiene una sola sesión abierta.
+- En Windows usan el Edge instalado; en el CI, Chromium.
+
 El job `web` del CI corre ESLint, TypeScript, Vitest y el build, en paralelo con los de Python. En la PC:
-`make web_check`.
+`make web_check`. Los E2E van en el job `e2e`; si fallan, el reporte queda para bajar en la página de la corrida.
 
 Para probar algo que usa la API, `simularApi` (`tests/api-falsa.tsx`) reemplaza a `fetch` y contesta lo que diga el test.

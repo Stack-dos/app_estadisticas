@@ -12,6 +12,7 @@ Hace falta Node 24.15 o más nuevo. La primera vez, en esta carpeta: `npm ci`.
 | `npm run tipos` | tipos (TypeScript), y que los de la API estén al día |
 | `npm test` | tests (Vitest). `npm run test:mirar` los repite al guardar |
 | `npm run build` | genera los archivos estáticos en `out/` |
+| `npm run e2e` | tests E2E (Playwright), sobre el último build. `make web_e2e`, desde la raíz, compila antes |
 | `make tipos_api` (desde la raíz) | regenera los tipos después de cambiar la API |
 
-`make web_check`, desde la raíz, corre los cuatro chequeos del CI.
+`make web_check`, desde la raíz, corre los mismos chequeos que el job `web` del CI.
