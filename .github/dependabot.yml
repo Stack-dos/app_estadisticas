@@ -23,10 +23,14 @@ updates:
       python:
         patterns:
           - "*"
+    ignore:
+      # Flet se queda en la version con la que se empaqueta (flet-cli en release.yml) hasta que la US-242 lo saque
+      - dependency-name: "flet*"
 
   # Dependencias del front: web/package.json + web/package-lock.json
   - package-ecosystem: "npm"
     directory: "/web"
+    target-branch: "develop"
     schedule:
       interval: "weekly"
       day: "monday"

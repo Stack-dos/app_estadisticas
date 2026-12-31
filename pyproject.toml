@@ -9,7 +9,7 @@ description = "Aplicación de estadísticas de básquet, ejecución local (offli
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi==0.168.5",
+    "fastapi==0.170.1",
     "flet[desktop]==1.1.4",
     "openpyxl==3.1.5",
     "pdfplumber==0.11.11",
@@ -34,7 +34,7 @@ dev = [
     "diff-cover==12.0.0",
     "pytest-benchmark==5.3.1",
     # Lo usa el TestClient de FastAPI para llamar a la API sin abrir un puerto (US-236)
-    "httpx2==2.18.2",
+    "httpx2==2.18.4",
 ]
 
 # Empaquetado con "flet build windows|linux" (US-109). La version del paquete sale de [project].version

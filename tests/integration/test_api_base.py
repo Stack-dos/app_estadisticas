@@ -120,7 +120,7 @@ def test_los_errores_del_framework_tienen_la_misma_forma(api):
 
     assert (inexistente.status_code, inexistente.json()["codigo"]) == (404, "http_404")
     assert (metodo.status_code, metodo.json()["codigo"]) == (405, "http_405")
-    assert metodo.headers["allow"] == "GET"
+    assert metodo.headers["allow"] == "GET, HEAD"  # FastAPI suma HEAD a toda ruta GET desde la 0.170
 
 
 def test_todo_error_de_dominio_tiene_decidido_su_codigo_http():
