@@ -1,6 +1,6 @@
 # El front en Next.js
 
-> Cómo está armada la interfaz nueva de StatsPro y los conceptos para entenderla. Código: `web/`. Historias: US-237 y US-238.
+> Cómo está armada la interfaz nueva de StatsPro y los conceptos para entenderla. Código: `web/`. Historias: US-237 a US-239.
 > Decisión: [ADR-014](../adr/ADR-014-interfaz-web-y-escritorio.md). La API con la que habla:
 > [guía 15](15-api-local-fastapi.md).
 
@@ -122,6 +122,10 @@ bloquearía los pedidos (**CORS**). Los dos atienden solo a esta PC. **Usa la ba
 | `Dialogo` | una ventana chica sobre la pantalla | `ft.AlertDialog` |
 | `Confirmacion` | pregunta antes de borrar; si falla queda abierta con el motivo | `pedir_confirmacion` |
 | `Opciones` | dos o tres opciones a la vista, para elegir una | `ft.SegmentedButton` |
+| `Selector` | una lista desplegable, la del sistema | `ft.Dropdown` |
+| `Casilla` | una casilla con su texto | `ft.Checkbox` |
+| `PestanasTorneos` | las cuatro pantallas de Torneos, cada una con su dirección | `subnav_torneos.py` |
+| `useFiltros` | los filtros por año y categoría, y lo que queda visible | `filtrar_competencias` y `filtrar_inscripciones` |
 | `AvisoError` | un error de la API y "Reintentar" | `crear_etiqueta_error` |
 
 Con `make web` abierto, `/muestrario` los muestra juntos. No existe en la app compilada.
@@ -167,6 +171,19 @@ que daría a entender que no hay datos.
 **Si una acción son dos escrituras, va un solo pedido.** Crear un jugador y sumarlo al club es
 `POST /api/clubes/{id}/jugadores`, y Python guarda las dos cosas en una transacción. Con dos pedidos, si falla el segundo
 queda un jugador suelto.
+
+Lo mismo al cambiar las categorías de una competencia: `PUT /api/competencias/{id}/categorias` recibe todas las que tienen
+que quedar. La excepción es inscribir al club con todo el plantel: son dos pedidos, porque ya se acepta que algún jugador
+no entre. Si falla el segundo, la pantalla dice que el club quedó inscripto y dónde sumar los jugadores.
+
+**Controlado o no controlado.** Un campo es **controlado** si su valor vive en un `useState`. Hace falta cuando otra parte
+de la pantalla depende de él: en Inscripciones, las categorías que se ofrecen dependen de la competencia elegida.
+
+**La `key` también sirve para empezar de cero.** Si cambia, React descarta el componente y arma otro, sin su estado. La
+vista previa de una importación la usa para olvidar lo elegido al cambiar de club.
+
+**Subir un archivo:** no entra en un JSON, así que viaja como `FormData` (`useImportacionLista`). La API devuelve lo que
+leyó, y el front lo manda otra vez para la vista previa y para confirmar: la API no guarda nada entre un paso y otro.
 
 **La sesión decide la pantalla.** `MarcoInterno` lleva al login si no hay nadie, y `MarcoAcceso` lleva a Inicio si hay
 alguien. Por eso el login solo inicia la sesión y no navega: al cambiar la sesión, el marco redibuja y redirige solo.
