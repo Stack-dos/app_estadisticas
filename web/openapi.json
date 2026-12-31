@@ -1891,6 +1891,97 @@
         }
       }
     },
+    "/api/jugadores/duplicados": {
+      "get": {
+        "tags": [
+          "Jugadores"
+        ],
+        "summary": "Listar Duplicados",
+        "description": "Pares de jugadores que se llaman igual y podrian ser la misma persona.",
+        "operationId": "listar_duplicados",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ParDuplicadoDTO"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Duplicados"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token o la sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Choca con algo que ya está guardado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Un dato no sirve",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "La base no pudo guardar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/jugadores/{id_jugador}": {
       "put": {
         "tags": [
@@ -2236,6 +2327,219 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/VinculoDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token o la sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Choca con algo que ya está guardado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Un dato no sirve",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "La base no pudo guardar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jugadores/{id_jugador}/fusion": {
+      "get": {
+        "tags": [
+          "Jugadores"
+        ],
+        "summary": "Ver Fusion",
+        "description": "Que pasaria al fusionar, sin hacerlo. El del path es el que queda.",
+        "operationId": "ver_fusion",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id_jugador",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id Jugador"
+            }
+          },
+          {
+            "name": "idAbsorbido",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Idabsorbido"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VistaPreviaFusionDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token o la sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Choca con algo que ya está guardado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Un dato no sirve",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "La base no pudo guardar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Jugadores"
+        ],
+        "summary": "Fusionar Jugadores",
+        "description": "Pasa todo lo del absorbido al del path y lo elimina. Si jugaron un mismo partido, no se puede (409).",
+        "operationId": "fusionar_jugadores",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id_jugador",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id Jugador"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FusionPedido"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JugadorDTO"
                 }
               }
             }
@@ -6187,6 +6491,19 @@
         "title": "FilaPlanillaDTO",
         "description": "Una fila de la planilla de partido: un jugador o la fila `TOTALES` de su equipo (US-201).\n\n`nombre` va como en el archivo (`APELLIDOS, NOMBRES`, o `TOTALES`). `minutos` va sin redondear\n(`13:29` -> 13.4833...): la US-215 compara la suma contra `TOTALES` con tolerancia."
       },
+      "FusionPedido": {
+        "properties": {
+          "idAbsorbido": {
+            "type": "integer",
+            "title": "Idabsorbido"
+          }
+        },
+        "type": "object",
+        "required": [
+          "idAbsorbido"
+        ],
+        "title": "FusionPedido"
+      },
       "ImportarListaPedido": {
         "properties": {
           "listado": {
@@ -6855,6 +7172,23 @@
           "tag"
         ],
         "title": "OmitirVersionPedido"
+      },
+      "ParDuplicadoDTO": {
+        "properties": {
+          "uno": {
+            "$ref": "#/components/schemas/JugadorConClubDTO"
+          },
+          "otro": {
+            "$ref": "#/components/schemas/JugadorConClubDTO"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uno",
+          "otro"
+        ],
+        "title": "ParDuplicadoDTO",
+        "description": "Sale de ListarJugadoresDuplicadosUseCase: dos jugadores que se llaman igual (US-234)."
       },
       "PartidoDTO": {
         "properties": {
@@ -7646,6 +7980,50 @@
         ],
         "title": "VinculoDTO",
         "description": "Sale de VincularJugadorAClubUseCase (fechaHasta=None: vinculo vigente) y de DesvincularJugadorDeClubUseCase"
+      },
+      "VistaPreviaFusionDTO": {
+        "properties": {
+          "partidos": {
+            "type": "integer",
+            "title": "Partidos"
+          },
+          "vinculos": {
+            "type": "integer",
+            "title": "Vinculos"
+          },
+          "listas": {
+            "type": "integer",
+            "title": "Listas"
+          },
+          "partidos_en_comun": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Partidos En Comun"
+          },
+          "club_que_deja": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Club Que Deja"
+          }
+        },
+        "type": "object",
+        "required": [
+          "partidos",
+          "vinculos",
+          "listas",
+          "partidos_en_comun",
+          "club_que_deja"
+        ],
+        "title": "VistaPreviaFusionDTO",
+        "description": "Sale de FusionarJugadoresUseCase.vista_previa(): que pasaria al fusionar, sin hacerlo (US-234).\n\n`partidos`, `vinculos` y `listas` son los que pasan al que queda. Si `partidos_en_comun` trae alguno, no se\npuede fusionar. `club_que_deja` es el club actual del absorbido cuando el que queda esta en otro."
       },
       "VistaPreviaListaPedido": {
         "properties": {

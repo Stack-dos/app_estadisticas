@@ -2469,6 +2469,18 @@ tomar en paralelo con la H2-E1. La US-203 tampoco depende de nada y abre la lect
     cambio entra al `sync_outbox`.
   - **AC5 — Sugerencias:** la pantalla de Jugadores puede listar pares con el mismo
     `normalizar_texto`, para encontrarlos sin buscarlos a mano.
+- **Cómo quedó (2026-12-31):**
+  - El que queda conserva su nombre. Si no tenía año de nacimiento, toma el del absorbido.
+  - **Vínculos:** manda el club actual del que queda. Si el absorbido figura en el mismo club, queda
+    un solo vínculo desde la fecha más vieja; si figura en otro, ese vínculo se cierra y la vista
+    previa lo avisa.
+  - **`sync_outbox`:** entran los partidos movidos y la baja del absorbido. Los vínculos y las listas
+    no, porque `jugadorClub` y `jugadorListaBuenaFe` no tienen `sync_id` (no son parte de la ADR-012).
+  - **Partidos borrados:** si a uno lo sacaron de un partido que jugó el otro, no es un conflicto. Su
+    tombstone queda a nombre del absorbido.
+  - **Sugerencias:** comparan con `clave_nombre` (US-211) y no muestran a los que jugaron un mismo
+    partido. No detectan errores de tipeo ni guiones cambiados por espacios: a esos se los elige a
+    mano con el botón de fusionar de cada fila, en «En todos los clubes».
 - **Testing Mínimo:** _integración_ de la fusión (partidos movidos, conflicto, transacción que se
   deshace) y _manual guiado_ de la pantalla.
 - **Archivos:** `src/aplicacion/casos_uso/fusionar_jugadores.py`, repositorio de jugadores,
