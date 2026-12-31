@@ -98,6 +98,16 @@ Imprime la dirección, que cambia en cada arranque, y el **token**. En `/docs` e
 y probá cada endpoint con "Try it out". **Trabaja sobre tu base real** (`~/.statspro/estadisticas.db`): lo que crees o borres ahí queda. Cómo funciona,
 en [docs/info_modulo/15-api-local-fastapi.md](docs/info_modulo/15-api-local-fastapi.md).
 
+### La interfaz nueva (en desarrollo)
+
+```bash
+cd web && npm ci && cd ..   # la primera vez (Node 24.15 o más nuevo)
+make web                    # o: cd src && uv run python -m infraestructura.api.desarrollo
+```
+
+Levanta la API y el front juntos e imprime la dirección para abrir en el navegador; el token ya va adentro. **Usa tu base real**, igual que `make api`.
+Cómo funciona, en [docs/info_modulo/16-front-nextjs.md](docs/info_modulo/16-front-nextjs.md).
+
 ## 3. Qué se puede hacer hoy
 
 1. **Crear una cuenta:** en "Crear cuenta", completar nombre, email y contraseña (mínimo 6 caracteres). Al registrarse, la sesión queda iniciada.

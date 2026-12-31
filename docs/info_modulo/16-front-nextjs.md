@@ -52,10 +52,61 @@ Cambiar de modo es cambiar el valor de los roles, y ninguna pantalla se entera.
 En el escritorio el puerto cambia en cada arranque, así que ahí se recuerda solo hasta cerrar la app. Guardarlo de forma
 permanente es de la US-401.
 
-## 4. Tests y CI
+## 4. Cómo habla con la API
+
+```text
+componente ─▶ useSesion() ─▶ pedir(api.GET("/api/sesion")) ─▶ HTTP ─▶ FastAPI
+              guarda en        agrega el token, revisa la
+              memoria (SWR)    respuesta y lanza ErrorApi
+```
+
+**Los tipos salen de la API.** `make tipos_api` exporta el contrato de FastAPI (`web/openapi.json`) y genera
+`lib/api/esquema.ts`. Si alguien renombra un campo de un DTO, el front deja de compilar en vez de fallar en la pantalla.
+Los dos archivos van en el repo y nunca se editan a mano; un test de Python y `npm run tipos` fallan si quedaron viejos.
+
+**El token** llega en la dirección que abre la ventana: `http://127.0.0.1:<puerto>/#t=<token>`. El front lo pasa a
+`sessionStorage` y lo saca de la barra. Era lo que la spike había dejado sin decidir:
+
+| Opción | Por qué sí o por qué no |
+|---|---|
+| **`#t=`** (elegida) | El navegador nunca manda al servidor lo que va después del `#`: no puede quedar en un log. Funciona igual en la ventana y en un navegador |
+| `?t=` (la del spike) | Viaja al servidor con el primer pedido |
+| `js_api` de pywebview | Solo existe dentro de la ventana: no serviría para desarrollar |
+| Cookie | Se manda sola en cada pedido, también en los que arme otra página, y habría que protegerla aparte |
+
+**La URL base** es la de la propia ventana: la misma dirección sirve el front y la API.
+
+**Los errores** son siempre un `ErrorApi`, con el `codigo` para decidir y el mensaje para mostrar. `<AvisoError>` lo
+muestra con el código para buscarlo en el log. Si la API no contesta, el mensaje dice qué hacer.
+
+**SWR** guarda en memoria lo que ya se pidió: si el menú y la barra usan la sesión, se pide una sola vez. Al cambiar de
+club se vuelve a pedir todo lo demás.
+
+### Agregar un pedido
+
+```tsx
+const { data: clubes, error } = useSWR<Club[], ErrorApi>("/api/clubes", () => pedir(api.GET("/api/clubes")));
+
+await pedir(api.POST("/api/clubes", { body: { nombre } }));   // para guardar, desde un botón
+```
+
+## 5. Desarrollar: `make web`
+
+Levanta la API y `next dev` juntos e imprime la dirección con el token. Los cambios se ven al guardar.
+
+```text
+navegador ── localhost:3000 ──▶ next dev ── /api/* ──▶ API local (puerto al azar)
+```
+
+`next dev` le reenvía a la API lo que empieza con `/api`. Sin eso serían dos direcciones distintas y el navegador
+bloquearía los pedidos (**CORS**). Los dos atienden solo a esta PC. **Usa la base real** de `~/.statspro/`.
+
+## 6. Tests y CI
 
 `npm test` corre **Vitest**, que es como `pytest`. Los componentes se dibujan en `jsdom`, un navegador de mentira en
 memoria, y se buscan como los busca una persona: por su texto o su función (`getByRole("button", { name: "Guía" })`).
 
 El job `web` del CI corre ESLint, TypeScript, Vitest y el build, en paralelo con los de Python. En la PC:
 `make web_check`.
+
+Para probar algo que usa la API, `simularApi` (`tests/api-falsa.tsx`) reemplaza a `fetch` y contesta lo que diga el test.
