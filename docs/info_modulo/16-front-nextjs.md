@@ -101,7 +101,42 @@ navegador ── localhost:3000 ──▶ next dev ── /api/* ──▶ API l
 `next dev` le reenvía a la API lo que empieza con `/api`. Sin eso serían dos direcciones distintas y el navegador
 bloquearía los pedidos (**CORS**). Los dos atienden solo a esta PC. **Usa la base real** de `~/.statspro/`.
 
-## 6. Tests y CI
+## 6. Los componentes compartidos
+
+| Componente | Qué hace | Equivale en Flet a |
+|---|---|---|
+| `MarcoInterno` | menú, barra y contenido; sin sesión no muestra la pantalla | `crear_vista_interna` |
+| `MenuLateral` | una entrada por fila de `lib/destinos.ts` | `menu_lateral.py` |
+| `BarraSuperior` | club activo (un menú si hay más de uno), modo y "Cerrar sesión" | `barra_superior.py` |
+| `Pagina` | título, subtítulo y márgenes | `crear_pagina` |
+| `TablaDatos` | encabezado con fondo, filas alternadas y números a la derecha | `tabla_datos.py` |
+| `AvisoError` | un error de la API y "Reintentar" | `crear_etiqueta_error` |
+
+Con `make web` abierto, `/muestrario` los muestra juntos. No existe en la app compilada.
+
+**Agregar una pantalla:** crear `app/(interna)/<ruta>/page.tsx` con `<Pagina>` adentro. El menú y la barra ya vienen del
+`layout.tsx` de esa carpeta; los paréntesis de `(interna)` agrupan sin aparecer en la dirección. Si va en el menú, se
+agrega su fila en `lib/destinos.ts`. Las secciones que todavía no se pasaron muestran `PantallaPendiente`.
+
+**Una tabla:**
+
+```tsx
+<TablaDatos
+  nombre="Jugadores"
+  columnas={[
+    { titulo: "Jugador", celda: (j) => j.apellido },
+    { titulo: "PTS", celda: (j) => j.puntos, numerica: true },
+  ]}
+  filas={jugadores}
+  clave={(j) => j.idJugador}
+  vacio={{ mensaje: "Todavía no hay jugadores.", accion: <Button>Agregar jugador</Button> }}
+/>
+```
+
+`vacio` es obligatorio: una tabla sin filas siempre dice qué hacer. Si falló la carga va `AvisoError`, no la tabla vacía,
+que daría a entender que no hay datos.
+
+## 7. Tests y CI
 
 `npm test` corre **Vitest**, que es como `pytest`. Los componentes se dibujan en `jsdom`, un navegador de mentira en
 memoria, y se buscan como los busca una persona: por su texto o su función (`getByRole("button", { name: "Guía" })`).

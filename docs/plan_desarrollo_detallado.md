@@ -2309,7 +2309,19 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   - **AC3:** el cliente de la API toma la URL base y el token de la ventana. Sin API, muestra un
     error claro.
   - **AC4:** lint (ESLint) y tests (Vitest) corren en el CI junto a los de Python.
-- **Archivos:** `web/`, `.github/workflows/MainAction.yml`.
+- **Cómo se divide (2026-12-26):** tres PR encadenadas: **(1)** el proyecto, el tema y el job del CI; **(2)** el cliente
+  de la API y `make web`; **(3)** el menú, la barra superior y la tabla.
+- **Decisiones:**
+  - El token llega en la dirección, después del `#` (`/#t=<token>`), y pasa a `sessionStorage`. El navegador nunca
+    manda esa parte al servidor, así que no puede quedar en un log. Era lo que la US-235 había dejado abierto.
+  - Los tipos del front se generan desde FastAPI (`make tipos_api`). Un test falla si quedaron viejos.
+  - En desarrollo, `next dev` le reenvía `/api` a la API: el navegador ve una sola dirección y no hace falta CORS.
+  - Las secciones que faltan pasar muestran un aviso con la historia que las trae (US-238 a US-241).
+- **Queda para otras historias:** el modo elegido se guarda por dirección, y en el escritorio el puerto cambia en cada
+  arranque: ahí se recuerda solo hasta cerrar la app. Lo resuelve la US-401. Servir `web/out` desde la API, sin pedir el
+  token para esos archivos, es de la US-242.
+- **Archivos:** `web/`, `src/infraestructura/api/{exportar_esquema,desarrollo}.py`,
+  `docs/info_modulo/16-front-nextjs.md`, `.github/workflows/MainAction.yml`.
 
 #### US-238 — Cuenta, Clubes y Jugadores en la Interfaz Nueva
 

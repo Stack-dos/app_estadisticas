@@ -29,7 +29,7 @@ La primera vez que se abre, Flet descarga su cliente de escritorio y tarda un po
 ## Tecnologías
 
 - **Python ≥ 3.12**, con dependencias y entorno manejados por **uv** (`pyproject.toml` + `uv.lock`, versiones fijas).
-- **Flet** para la interfaz gráfica de escritorio.
+- **Flet** para la interfaz gráfica de escritorio. La va a reemplazar una en **Next.js** sobre una API **FastAPI** (`web/`, en desarrollo).
 - **SQLite** para la persistencia local.
 - Calidad: **pytest** (+ cobertura), **ruff** (estilo), **mypy** (tipos), **pip-audit** (seguridad de dependencias), **Docker** y **GitHub Actions** (CI).
 
@@ -44,6 +44,7 @@ src/
 ├── dominio/            Entidades, contratos de repositorios y excepciones de negocio
 ├── aplicacion/         Casos de uso, DTOs y la sesión en memoria
 └── infraestructura/    SQLite, logger, seguridad y la GUI (ui/flet) y la API local (api)
+web/                    La interfaz nueva, en desarrollo: Next.js sobre la API local
 tests/
 ├── unit/               Tests sin base de datos (rápidos), incluidas las pantallas sin ventana
 └── integration/        Tests con SQLite real y los casos de uso de punta a punta
