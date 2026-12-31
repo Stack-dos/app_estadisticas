@@ -118,6 +118,41 @@ jobs:
         with:
           python-version: "3.12"
 
+  # El front (US-237). Va en paralelo con los de Python: no comparten nada. Los mismos comandos sirven en la PC
+  # (web/README.md). El build va al final porque es el que descubre lo que no se puede exportar como estatico.
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Instalar Node (la version de web/.nvmrc)
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # ci, no install: falla si package-lock.json no coincide con package.json, como "uv sync --locked"
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Estilo (ESLint)
+        run: npm run lint
+
+      - name: Tipos (TypeScript)
+        run: npm run tipos
+
+      - name: Tests (Vitest)
+        run: npm test
+
+      - name: Build estatico (Next.js)
+        run: npm run build
+
   # Unico job con matriz de versiones de Python: Docker y Windows corren una sola vez (3.13).
   tests-linux:
     runs-on: ubuntu-latest
@@ -203,7 +238,7 @@ jobs:
   # si falla al comentar, la PR no se pone en rojo por algo que no es del codigo.
   resumen-pr:
     if: ${{ always() && github.event_name == 'pull_request' }}
-    needs: [check_dep, dependency-review, guardia-migraciones, lint, static, tests-linux, tests-docker, tests-windows, benchmark]
+    needs: [check_dep, dependency-review, guardia-migraciones, lint, static, tests-linux, tests-docker, tests-windows, web, benchmark]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -296,7 +331,7 @@ jobs:
   # always(): corre aunque un job anterior falle; sin esto se saltearia y GitHub lo tomaria como aprobado.
   ci-ok:
     if: ${{ always() }}
-    needs: [check_dep, dependency-review, guardia-migraciones, lint, static, tests-linux, tests-docker, tests-windows]
+    needs: [check_dep, dependency-review, guardia-migraciones, lint, static, tests-linux, tests-docker, tests-windows, web]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

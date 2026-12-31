@@ -11,3 +11,7 @@ logs/
 data/
 reportes_cobertura/
 __pycache__/
+# El front (US-237) no hace falta para los tests de Python
+web/node_modules/
+web/.next/
+web/out/

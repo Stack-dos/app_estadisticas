@@ -1,0 +1,141 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Tema de StatsPro (US-237): el unico lugar donde se escriben colores, igual que `estilo.py` en Flet.
+   Los componentes usan los roles (`bg-primary`, `text-destructive`...), nunca un color suelto.
+
+   Los nombres son los de shadcn/ui, y los valores, los roles de Material 3 de la paleta "Pizarra" (US-111).
+   Tres que no trae shadcn:
+   - marca: el naranja del logo. Solo para la accion principal de una pantalla; no es para estados.
+   - exito: verde es bueno, rojo (`destructive`) es malo o peligroso, gris es neutro.
+   - fila-alterna: una fila si y otra no, en las tablas.
+   `tests/tema.test.ts` verifica que cada par de fondo y texto se lea bien en los dos modos. */
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  color-scheme: light;
+  --radius: 0.5rem;
+
+  --background: #f8f9ff;
+  --foreground: #191c20;
+  --card: #ffffff;
+  --card-foreground: #191c20;
+  --popover: #ffffff;
+  --popover-foreground: #191c20;
+  --primary: #37618e;
+  --primary-foreground: #ffffff;
+  --secondary: #d7e3f7;
+  --secondary-foreground: #101c2b;
+  --muted: #eceef4;
+  --muted-foreground: #43474e;
+  --accent: #e1e8f3;
+  --accent-foreground: #191c20;
+  --destructive: #ba1a1a;
+  --destructive-foreground: #ffffff;
+  --border: #c3c6cf;
+  --input: #73777f;
+  --ring: #37618e;
+
+  --marca: #f26a2e;
+  --marca-foreground: #2b1000;
+  --exito: #c8e6c9;
+  --exito-foreground: #0b3d14;
+  --fila-alterna: #f2f3fa;
+
+  --sidebar: #eceef4;
+  --sidebar-foreground: #43474e;
+  --sidebar-accent: #d7e3f7;
+  --sidebar-accent-foreground: #101c2b;
+  --sidebar-border: #c3c6cf;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: #111418;
+  --foreground: #e1e2e8;
+  --card: #1d2024;
+  --card-foreground: #e1e2e8;
+  --popover: #272a2f;
+  --popover-foreground: #e1e2e8;
+  --primary: #a0cafd;
+  --primary-foreground: #003258;
+  --secondary: #3b4858;
+  --secondary-foreground: #d7e3f7;
+  --muted: #272a2f;
+  --muted-foreground: #c3c6cf;
+  --accent: #32353a;
+  --accent-foreground: #e1e2e8;
+  --destructive: #ffb4ab;
+  --destructive-foreground: #690005;
+  --border: #43474e;
+  --input: #8d9199;
+  --ring: #a0cafd;
+
+  --marca: #f26a2e;
+  --marca-foreground: #2b1000;
+  --exito: #1b4d25;
+  --exito-foreground: #c8f0cc;
+  --fila-alterna: #191c20;
+
+  --sidebar: #1d2024;
+  --sidebar-foreground: #c3c6cf;
+  --sidebar-accent: #3b4858;
+  --sidebar-accent-foreground: #d7e3f7;
+  --sidebar-border: #43474e;
+}
+
+@theme inline {
+  --font-sans: var(--font-plex);
+  --font-heading: var(--font-plex);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-marca: var(--marca);
+  --color-marca-foreground: var(--marca-foreground);
+  --color-exito: var(--exito);
+  --color-exito-foreground: var(--exito-foreground);
+  --color-fila-alterna: var(--fila-alterna);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.5);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
