@@ -1,6 +1,6 @@
 # El front en Next.js
 
-> Cómo está armada la interfaz nueva de StatsPro y los conceptos para entenderla. Código: `web/`. Historia: US-237.
+> Cómo está armada la interfaz nueva de StatsPro y los conceptos para entenderla. Código: `web/`. Historias: US-237 y US-238.
 > Decisión: [ADR-014](../adr/ADR-014-interfaz-web-y-escritorio.md). La API con la que habla:
 > [guía 15](15-api-local-fastapi.md).
 
@@ -42,10 +42,17 @@ id que no se conoce al compilar (`/partidos/[id]`). Para el detalle de algo, el 
 `app/globals.css` es el único lugar con colores. Cada uno es un **rol**, no un color: `bg-primary`, `text-destructive`.
 Cambiar de modo es cambiar el valor de los roles, y ninguna pantalla se entera.
 
-- La paleta es la "Pizarra" de la US-111, con los nombres que usa shadcn/ui.
+- El diseño es **"Estadio"** (US-238): verde muy oscuro, letra Archivo y tarjetas redondeadas. Reemplaza a la paleta
+  "Pizarra" de la US-111, que sigue en Flet hasta que se retire.
+- **El naranja (`marca`) es siempre el club propio y el lila (`rival`), el otro equipo.** No son para botones ni para
+  estados. La acción principal de una pantalla usa `primary`.
 - **Oscuro por defecto:** el HTML ya sale con la clase `dark`. `SCRIPT_TEMA` la saca, antes de dibujar, si se eligió el
   claro. Hacerlo desde React llegaría tarde y se vería un destello.
-- **El naranja del logo (`marca`)** va en un solo botón por pantalla. No es para estados.
+- **`cifra`** es la clase de los títulos y los números grandes: la misma Archivo, angosta y pesada, como en un tablero.
+- **`<Estadio>`** pone el estadio desenfocado de fondo. Es para pantallas de entrada y encabezados, no para trabajar
+  encima. Queda oscuro también en modo claro: lleva la clase `dark`, y los roles valen para lo que tiene adentro.
+- **Las animaciones** (`animate-entrada`, `animate-camara`, `animate-flash`) son de CSS. Si el sistema tiene "reducir
+  movimiento", se apagan todas. Donde se cargan datos no se usan: molestan.
 - `tests/tema.test.ts` lee el CSS y verifica el contraste AA de cada par de fondo y texto en los dos modos.
 
 **Límite conocido:** el modo elegido se guarda en `localStorage`, que es por dirección, y la dirección incluye el puerto.
@@ -106,10 +113,11 @@ bloquearía los pedidos (**CORS**). Los dos atienden solo a esta PC. **Usa la ba
 | Componente | Qué hace | Equivale en Flet a |
 |---|---|---|
 | `MarcoInterno` | menú, barra y contenido; sin sesión no muestra la pantalla | `crear_vista_interna` |
-| `MenuLateral` | una entrada por fila de `lib/destinos.ts` | `menu_lateral.py` |
-| `BarraSuperior` | club activo (un menú si hay más de uno), modo y "Cerrar sesión" | `barra_superior.py` |
-| `Pagina` | título, subtítulo y márgenes | `crear_pagina` |
-| `TablaDatos` | encabezado con fondo, filas alternadas y números a la derecha | `tabla_datos.py` |
+| `BarraSuperior` | el menú, el club activo (un menú si hay más de uno), la guía, el modo y "Cerrar sesión" | `barra_superior.py` |
+| `Menu` | las secciones en pastillas, una por fila de `lib/destinos.ts` | `menu_lateral.py` |
+| `EscudoClub` | las iniciales del club: naranja el propio, lila el rival | el círculo de `clubes_screen.py` |
+| `Pagina` | título, subtítulo, botones de la pantalla y márgenes | `crear_pagina` |
+| `TablaDatos` | números a la derecha y la fila que responde al mouse | `tabla_datos.py` |
 | `AvisoError` | un error de la API y "Reintentar" | `crear_etiqueta_error` |
 
 Con `make web` abierto, `/muestrario` los muestra juntos. No existe en la app compilada.

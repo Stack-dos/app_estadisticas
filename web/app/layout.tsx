@@ -9,14 +9,20 @@ import { SCRIPT_TEMA } from "@/lib/tema-script";
 import "./globals.css";
 
 // La letra viaja con la app: tiene que funcionar sin internet
-const plex = localFont({ src: "./fuentes/IBMPlexSans.ttf", variable: "--font-plex", weight: "100 700" });
+const archivo = localFont({
+  src: "./fuentes/Archivo.woff2",
+  variable: "--font-archivo",
+  weight: "100 900",
+  // Es una letra variable tambien en el ancho: `cifra` (globals.css) la usa angosta
+  declarations: [{ prop: "font-stretch", value: "62% 125%" }],
+});
 
 export const metadata: Metadata = { title: NOMBRE_APP, description: LEMA_APP };
 
 export default function LayoutRaiz({ children }: { children: ReactNode }) {
   // suppressHydrationWarning: SCRIPT_TEMA puede sacar la clase `dark` antes de que React arranque
   return (
-    <html lang="es" className={`${plex.variable} dark`} suppressHydrationWarning>
+    <html lang="es" className={`${archivo.variable} dark`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
       </head>

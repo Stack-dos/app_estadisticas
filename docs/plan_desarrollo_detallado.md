@@ -2332,6 +2332,10 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   activo, Mis clubes, Jugadores (con buscador, alta, edición, baja y "sumar al que ya existe")
   hacen lo mismo que en la v1.1.0. **AC2:** la guía de uso se pasa a esta interfaz.
 - **Testing Mínimo:** _manual guiado_ contra la lista de la v1.1.0; _unitarias_ de los formularios.
+- **Cómo se divide (2026-12-26):** cuatro PR encadenadas: **(1)** el diseño "Estadio" en el front; **(2)** login, registro
+  y los tests E2E; **(3)** Mis clubes y la guía; **(4)** Jugadores.
+- **Diseño (2026-12-26):** la interfaz nueva deja la paleta "Pizarra" y pasa a **"Estadio"**: menú arriba en vez de al
+  costado, letra Archivo, naranja para el club propio y lila para el rival. Las US-239 a US-241 y la US-408 lo siguen.
 - **Archivos:** `web/app/` (pantallas), `web/components/`.
 
 #### US-239 — Torneos, Inscripciones y Listas de Buena Fe en la Interfaz Nueva

@@ -20,11 +20,11 @@ interface Props<Fila> {
   vacio: { mensaje: string; accion?: ReactNode };
 }
 
-/** La tabla de todas las pantallas: encabezado con fondo y filas alternadas, igual que `tabla_datos.py` en Flet. */
+/** La tabla de todas las pantallas: numeros a la derecha y la fila que responde al mouse. Reemplaza a `tabla_datos.py`. */
 export function TablaDatos<Fila>({ nombre, columnas, filas, clave, vacio }: Props<Fila>) {
   if (filas.length === 0) {
     return (
-      <div className="flex flex-col items-start gap-4 rounded-lg border border-dashed p-6">
+      <div className="flex flex-col items-start gap-4 rounded-xl bg-card p-6">
         <p className="text-muted-foreground">{vacio.mensaje}</p>
         {vacio.accion}
       </div>
@@ -32,16 +32,12 @@ export function TablaDatos<Fila>({ nombre, columnas, filas, clave, vacio }: Prop
   }
   const alineacion = (columna: Columna<Fila>) => (columna.numerica ? "text-right tabular-nums" : undefined);
   return (
-    <div className="overflow-hidden rounded-lg border">
+    <div className="rounded-xl bg-card px-3 pt-3 pb-1.5">
       <Table aria-label={nombre}>
-        <TableHeader className="bg-secondary">
+        <TableHeader>
           <TableRow className="hover:bg-transparent">
             {columnas.map((columna) => (
-              <TableHead
-                key={columna.titulo}
-                scope="col"
-                className={`font-semibold text-secondary-foreground ${alineacion(columna) ?? ""}`}
-              >
+              <TableHead key={columna.titulo} scope="col" className={alineacion(columna)}>
                 {columna.titulo}
               </TableHead>
             ))}
@@ -49,7 +45,7 @@ export function TablaDatos<Fila>({ nombre, columnas, filas, clave, vacio }: Prop
         </TableHeader>
         <TableBody>
           {filas.map((fila) => (
-            <TableRow key={clave(fila)} className="even:bg-fila-alterna">
+            <TableRow key={clave(fila)}>
               {columnas.map((columna) => (
                 <TableCell key={columna.titulo} className={alineacion(columna)}>
                   {columna.celda(fila)}

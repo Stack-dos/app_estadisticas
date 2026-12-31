@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 
+import { EscudoClub } from "@/components/escudo-club";
+import { Estadio } from "@/components/estadio";
 import { Pagina } from "@/components/pagina";
 import { TablaDatos, type Columna } from "@/components/tabla-datos";
 import { Button } from "@/components/ui/button";
@@ -40,7 +42,6 @@ export default function Muestrario() {
         vacio={{ mensaje: "Todavía no hay partidos cargados.", accion: <Button>Cargar partido</Button> }}
       />
       <div className="flex flex-wrap gap-2">
-        <Button variant="marca">Cargar partido</Button>
         <Button>Guardar</Button>
         <Button variant="secondary">Editar</Button>
         <Button variant="outline">Cancelar</Button>
@@ -49,8 +50,15 @@ export default function Muestrario() {
         <Button disabled>Guardar</Button>
       </div>
       <p>
-        <span className="rounded-md bg-exito px-2 py-1 text-sm text-exito-foreground">Ganado</span>
+        <span className="rounded-full bg-exito px-3 py-1 text-sm font-bold text-exito-foreground">Victoria +13</span>
       </p>
+      <Estadio className="flex h-72 items-center justify-center gap-6 rounded-xl">
+        <EscudoClub nombre="Ceibo Básquet" className="h-14" />
+        <p className="cifra text-9xl">
+          <span className="text-marca-texto">61</span> <span className="text-rival">48</span>
+        </p>
+        <EscudoClub nombre="Molino Viejo" rival className="h-14" />
+      </Estadio>
     </Pagina>
   );
 }

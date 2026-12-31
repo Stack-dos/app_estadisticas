@@ -29,8 +29,11 @@ const PARES_EXTRA = [
   ["background", "destructive"],
   ["card", "destructive"],
   ["background", "primary"],
-  ["fila-alterna", "foreground"],
-  ["fila-alterna", "destructive"],
+  ["muted", "destructive"],
+  ["popover", "destructive"],
+  ["popover", "muted-foreground"],
+  ["background", "marca-texto"],
+  ["card", "marca-texto"],
 ];
 
 describe.each([
