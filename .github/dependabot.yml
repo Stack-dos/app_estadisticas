@@ -5,11 +5,13 @@ version: 2
 # ruff y mypy quedan actualizados a la vez en pre-commit y en el CI (ambos leen pyproject.toml).
 # Cada ecosistema agrupa todo ("*"): a lo sumo un PR por semana por ecosistema. Dependabot no puede
 # juntar ecosistemas distintos en un mismo PR. Las alertas de seguridad llegan en PR aparte.
+# Van a develop (target-branch), como todo el trabajo; las de seguridad, GitHub las abre siempre contra main.
 # Mergear uno no publica nada: viaja en la proxima version, o como patch si urge (PRD, seccion 15).
 updates:
   # Dependencias de Python: pyproject.toml + uv.lock
   - package-ecosystem: "uv"
     directory: "/"
+    target-branch: "develop"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -27,6 +29,7 @@ updates:
     directories:
       - "/"
       - "/.github/actions/*/*"
+    target-branch: "develop"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -41,6 +44,7 @@ updates:
   # Imagen base y version de uv de Dockerfile.test
   - package-ecosystem: "docker"
     directory: "/"
+    target-branch: "develop"
     schedule:
       interval: "weekly"
       day: "monday"
