@@ -17,6 +17,7 @@ Una fila con todas las celdas vacias (o en 0) es un jugador que no jugo: no se m
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 import flet as ft
 
@@ -328,6 +329,8 @@ class PlanillaBoxscore:
                 if valores is None:
                     continue
                 puntos = _puntos(valores)
+                # Any: mypy no puede saber que las claves son solo las columnas numericas
+                conteos: dict[str, Any] = {a: int(v) for a, v in valores.items() if a != "minutosJugados"}
                 try:
                     JugadorPartido(
                         idJugador=0,
@@ -335,7 +338,7 @@ class PlanillaBoxscore:
                         idClub=0,
                         puntos=puntos,
                         minutosJugados=float(valores["minutosJugados"]),
-                        **{a: int(v) for a, v in valores.items() if a != "minutosJugados"},
+                        **conteos,
                     )
                 except DatoInvalidoError as err:
                     raise DatoInvalidoError(f"{fila.nombre_visible}: {err}") from err
@@ -349,7 +352,7 @@ class PlanillaBoxscore:
                         apellido=apellido,
                         puntos=puntos,
                         minutosJugados=float(valores["minutosJugados"]),
-                        **{a: int(v) for a, v in valores.items() if a != "minutosJugados"},
+                        **conteos,
                     )
                 )
         except DatoInvalidoError as err:

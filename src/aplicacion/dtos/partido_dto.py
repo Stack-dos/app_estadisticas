@@ -16,6 +16,9 @@ class EstadisticaInputDTO:
 
     Para el equipo propio `idJugador` es obligatorio. Para el rival (US-113) puede ser None: entonces el
     jugador se identifica por `nombre` y `apellido` dentro del club rival y, si no existe, se crea.
+
+    `dorsal`, `titular`, `valoracion` y `masMenos` son opcionales (US-233). Al editar un partido, None deja el valor
+    que ya estaba guardado.
     """
 
     idJugador: int | None
@@ -38,6 +41,10 @@ class EstadisticaInputDTO:
     faltasCometidas: int = 0
     nombre: str = ""
     apellido: str = ""
+    dorsal: str | None = None
+    titular: bool | None = None
+    valoracion: int | None = None
+    masMenos: int | None = None
 
 
 @dataclass
@@ -138,6 +145,10 @@ class BoxscoreFilaDTO:
     taponesRealizados: int
     faltasRecibidas: int
     faltasCometidas: int
+    dorsal: str | None = None
+    titular: bool | None = None
+    valoracion: int | None = None
+    masMenos: int | None = None
 
 
 @dataclass

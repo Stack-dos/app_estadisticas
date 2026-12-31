@@ -128,6 +128,13 @@ jugadorPartido  →  club     (INNER JOIN por idClub)
 | `tapones_realizados` | `INTEGER`   | `jugadorPartido.taponesRealizados` | Tapones realizados            |
 | `faltas_recibidas`   | `INTEGER`   | `jugadorPartido.faltasRecibidas`   | Faltas recibidas              |
 | `faltas_cometidas`   | `INTEGER`   | `jugadorPartido.faltasCometidas`   | Faltas cometidas              |
+| `dorsal`             | `TEXT`      | `jugadorPartido.dorsal`            | Texto: `0` y `00` son dos     |
+| `titular`            | `INTEGER`   | `jugadorPartido.titular`           | 1 o 0; solo lo trae el PDF    |
+| `valoracion`         | `INTEGER`   | `jugadorPartido.valoracion`        | `VAL`; puede ser negativa     |
+| `mas_menos`          | `INTEGER`   | `jugadorPartido.masMenos`          | `+/-`; puede ser negativo     |
+
+> Las cuatro últimas (US-233) son `NULL` si no se sabe el dato: el archivo no lo traía o el partido se
+> cargó a mano. `NULL` no es cero.
 
 > **Importante:** Esta vista no incluye porcentajes de tiro. Los porcentajes individuales por partido se calculan en Pandas o se consumen desde `v_jugador_totales_temporada` para acumulados.
 

@@ -52,7 +52,7 @@ def _snapshot_datos_negocio(db_path: Path) -> dict[str, list[tuple[object, ...]]
             cols = [
                 str(fila[1])
                 for fila in conexion.execute(f'PRAGMA table_info("{tabla}")').fetchall()
-                if str(fila[1]) not in {"sync_id", "updated_at", "deleted_at"}
+                if str(fila[1]) not in COLUMNAS_NUEVAS
             ]
             cols_sql = ", ".join(f'"{c}"' for c in cols)
             filas = conexion.execute(
@@ -62,6 +62,10 @@ def _snapshot_datos_negocio(db_path: Path) -> dict[str, list[tuple[object, ...]]
         return snapshot
     finally:
         conexion.close()
+
+
+# Columnas que agregaron las migraciones posteriores a la v1.0.0: las de sincronizacion (0002) y las de la US-233 (0004)
+COLUMNAS_NUEVAS = {"sync_id", "updated_at", "deleted_at", "dorsal", "titular", "valoracion", "masMenos"}
 
 
 def _es_uuid_v4(valor: str) -> bool:

@@ -7,6 +7,7 @@ solo el campo que quiere romper con `**overrides`.
 import pytest
 
 from dominio.entidades.partido import JugadorPartido
+from dominio.exceptions import DatoInvalidoError
 
 
 def test_boxscore_valido_por_defecto(crear_boxscore):
@@ -66,3 +67,14 @@ def test_boxscore_con_id_que_no_es_entero_lanza_type_error(campo):
 
     with pytest.raises(TypeError, match="recibido str"):
         JugadorPartido(**{**ids, campo: "1"})
+
+
+@pytest.mark.parametrize("dorsal", ["", "4B", "-4", " 4", "\u0664"])
+def test_un_dorsal_que_no_es_un_numero_se_rechaza(dorsal):
+    with pytest.raises(DatoInvalidoError, match="dorsal"):
+        JugadorPartido(idJugador=1, idPartido=1, idClub=1, dorsal=dorsal)
+
+
+@pytest.mark.parametrize("dorsal", [None, "0", "00", "23"])
+def test_dorsales_validos(dorsal):
+    assert JugadorPartido(idJugador=1, idPartido=1, idClub=1, dorsal=dorsal).dorsal == dorsal

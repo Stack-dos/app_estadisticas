@@ -312,6 +312,8 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
         ).fetchone()
         if existente is not None and (permitir_actualizar_activa or existente["deleted_at"] is not None):
             sync_id = str(existente["sync_id"]) if existente["sync_id"] is not None else nuevo_sync_id()
+            # COALESCE (US-233): quien edita a mano no manda lo que trajo el archivo, y no se puede recalcular.
+            # shortcut: asi no se puede vaciar un dorsal ya guardado; cambiarlo si el formulario de la US-240 lo pide.
             cursor.execute(
                 """
                 UPDATE jugadorPartido
@@ -319,6 +321,8 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
                     T2C = ?, T2L = ?, T3C = ?, T3L = ?, T1C = ?, T1L = ?,
                     rebotesDef = ?, rebotesOf = ?, asistencias = ?, recuperos = ?, perdidas = ?,
                     taponesRecibidos = ?, taponesRealizados = ?, faltasRecibidas = ?, faltasCometidas = ?,
+                    dorsal = COALESCE(?, dorsal), titular = COALESCE(?, titular),
+                    valoracion = COALESCE(?, valoracion), masMenos = COALESCE(?, masMenos),
                     sync_id = ?, updated_at = ?, deleted_at = NULL
                 WHERE idJugador = ? AND idPartido = ?;
                 """,
@@ -341,6 +345,10 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
                     bs.taponesRealizados,
                     bs.faltasRecibidas,
                     bs.faltasCometidas,
+                    bs.dorsal,
+                    bs.titular,
+                    bs.valoracion,
+                    bs.masMenos,
                     sync_id,
                     ahora,
                     bs.idJugador,
@@ -358,8 +366,9 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
              T2C, T2L, T3C, T3L, T1C, T1L,
              rebotesDef, rebotesOf, asistencias, recuperos, perdidas,
              taponesRecibidos, taponesRealizados, faltasRecibidas, faltasCometidas,
+             dorsal, titular, valoracion, masMenos,
              sync_id, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 bs.idJugador,
@@ -382,6 +391,10 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
                 bs.taponesRealizados,
                 bs.faltasRecibidas,
                 bs.faltasCometidas,
+                bs.dorsal,
+                bs.titular,
+                bs.valoracion,
+                bs.masMenos,
                 sync_id,
                 ahora,
             ),
@@ -667,7 +680,8 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
             id_partido, id_jugador, id_club, nombre_jugador, nombre_club,
             minutos_jugados, puntos, t2c, t2l, t3c, t3l, t1c, t1l,
             rebotes_def, rebotes_of, rebotes_totales, asistencias, recuperos, perdidas,
-            tapones_recibidos, tapones_realizados, faltas_recibidas, faltas_cometidas
+            tapones_recibidos, tapones_realizados, faltas_recibidas, faltas_cometidas,
+            dorsal, titular, valoracion, mas_menos
         FROM v_boxscore_completo
         WHERE id_partido = ?
         ORDER BY id_club, puntos DESC, nombre_jugador;
@@ -699,6 +713,10 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
                 taponesRealizados=row["tapones_realizados"],
                 faltasRecibidas=row["faltas_recibidas"],
                 faltasCometidas=row["faltas_cometidas"],
+                dorsal=row["dorsal"],
+                titular=None if row["titular"] is None else bool(row["titular"]),  # SQLite guarda 0 o 1
+                valoracion=row["valoracion"],
+                masMenos=row["mas_menos"],
             )
             for row in cursor.fetchall()
         ]

@@ -47,6 +47,10 @@ class ObtenerBoxscorePartidoUseCase:
                 taponesRealizados=fila.taponesRealizados,
                 faltasRecibidas=fila.faltasRecibidas,
                 faltasCometidas=fila.faltasCometidas,
+                dorsal=fila.dorsal,
+                titular=fila.titular,
+                valoracion=fila.valoracion,
+                masMenos=fila.masMenos,
             )
             for fila in self.repo.boxscore_por_partido(id_partido)
         ]

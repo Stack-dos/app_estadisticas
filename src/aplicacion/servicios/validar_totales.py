@@ -10,10 +10,13 @@ from typing import Any
 
 # Diferencia vive con los DTOs porque la vista previa de la US-216 la devuelve; se reexporta aca.
 from aplicacion.dtos.ingest_dto import Diferencia, EquipoPlanillaDTO, FilaPlanillaDTO, PlanillaPartidoDTO
+from dominio.entidades.partido import CAMPOS_OPCIONALES_BOXSCORE
 
 __all__ = ["COLUMNAS", "Diferencia", "con_totales_recalculados", "validar_totales"]
 
-COLUMNAS = tuple(campo.name for campo in fields(FilaPlanillaDTO) if campo.name != "nombre")
+# Las columnas que se suman: el nombre, el dorsal o el `+/-` no tienen un total que comparar
+_SIN_TOTAL = {"nombre", *CAMPOS_OPCIONALES_BOXSCORE}
+COLUMNAS = tuple(campo.name for campo in fields(FilaPlanillaDTO) if campo.name not in _SIN_TOTAL)
 
 
 def validar_totales(planilla: PlanillaPartidoDTO) -> list[Diferencia]:

@@ -121,3 +121,37 @@ def test_eliminar_un_partido_y_despues_ya_no_existe(api, pedido, partido):
     assert api.delete(ruta).status_code == 204
     for respuesta in (api.get(ruta), api.delete(ruta), api.put(ruta, json=pedido)):
         assert (respuesta.status_code, respuesta.json()["mensaje"]) == (404, "No existe ese partido.")
+
+
+def test_editar_sin_mandar_los_datos_de_la_planilla_no_los_borra(api, pedido):
+    """US-233: el formulario no pide VAL ni +/-, y no se pueden recalcular."""
+    fila = pedido["boxscore_propio"]["estadisticas"][0]
+    datos = {"dorsal": "00", "titular": True, "valoracion": -3, "masMenos": -12}
+    original = copy.deepcopy(pedido)
+    fila.update(datos)
+    creado = api.post("/api/partidos", json=pedido).json()
+    ruta = f"/api/partidos/{creado['idPartido']}"
+
+    def guardado() -> dict:
+        (propia,) = api.get(f"{ruta}/boxscore").json()
+        return {campo: propia[campo] for campo in datos}
+
+    assert guardado() == datos
+    # La misma edicion que manda un formulario que no conoce estos campos
+    original["partido"]["idClubVisitante"] = original["rival_totales"]["idClub"] = creado["idClubVisitante"]
+    original["nombre_rival_nuevo"] = None
+    assert api.put(ruta, json=original).status_code == 200
+    assert guardado() == datos
+
+    original["boxscore_propio"]["estadisticas"][0].update({"dorsal": "7", "titular": False, "masMenos": 0})
+    assert api.put(ruta, json=original).status_code == 200
+    assert guardado() == {"dorsal": "7", "titular": False, "valoracion": -3, "masMenos": 0}
+
+
+def test_un_dorsal_que_no_es_un_numero_se_rechaza(api, pedido):
+    pedido["boxscore_propio"]["estadisticas"][0]["dorsal"] = "4B"
+
+    respuesta = api.post("/api/partidos", json=pedido)
+
+    assert (respuesta.status_code, api.get("/api/partidos").json()) == (422, [])
+    assert "dorsal" in respuesta.json()["mensaje"]

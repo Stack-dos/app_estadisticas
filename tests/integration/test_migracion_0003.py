@@ -95,7 +95,8 @@ def test_migrar_una_base_con_datos_conserva_el_boxscore_y_las_vistas(tmp_path: P
 
     # Mismas filas y columnas, sync_id incluido
     assert _filas_jugador_partido(db_path) == antes
-    manager = SQLiteManager(str(db_path), str(carpeta), ruta.VISTA_SQL)
+    # Con todas las migraciones: views.sql es la de hoy y lee columnas posteriores a la 0003
+    manager = SQLiteManager(str(db_path), ruta.MIGRATIONS_DIR, ruta.VISTA_SQL)
     conexion = manager.connect()
     try:
         manager.inicializar_schema()
