@@ -121,6 +121,7 @@ bloquearía los pedidos (**CORS**). Los dos atienden solo a esta PC. **Usa la ba
 | `Tarjeta` | un bloque con su título | `_tarjeta` |
 | `Dialogo` | una ventana chica sobre la pantalla | `ft.AlertDialog` |
 | `Confirmacion` | pregunta antes de borrar; si falla queda abierta con el motivo | `pedir_confirmacion` |
+| `Opciones` | dos o tres opciones a la vista, para elegir una | `ft.SegmentedButton` |
 | `AvisoError` | un error de la API y "Reintentar" | `crear_etiqueta_error` |
 
 Con `make web` abierto, `/muestrario` los muestra juntos. No existe en la app compilada.
@@ -162,6 +163,10 @@ que daría a entender que no hay datos.
   tener dos versiones de la misma regla.
 - **`useAccion`** es la base: sirve para cualquier botón que llame a la API. Evita el doble clic y deja el error listo
   para `AvisoError`. Solo muestra el código del error si la falla es nuestra (500 o más).
+
+**Si una acción son dos escrituras, va un solo pedido.** Crear un jugador y sumarlo al club es
+`POST /api/clubes/{id}/jugadores`, y Python guarda las dos cosas en una transacción. Con dos pedidos, si falla el segundo
+queda un jugador suelto.
 
 **La sesión decide la pantalla.** `MarcoInterno` lleva al login si no hay nadie, y `MarcoAcceso` lleva a Inicio si hay
 alguien. Por eso el login solo inicia la sesión y no navega: al cambiar la sesión, el marco redibuja y redirige solo.

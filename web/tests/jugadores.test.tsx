@@ -1,0 +1,163 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+
+import Jugadores from "@/app/(interna)/jugadores/page";
+import { hoy } from "@/lib/texto";
+
+import { DatosNuevos, SESION, simularApi } from "./api-falsa";
+
+const JUAN = { id: 1, nombre: "Juan", apellido: "Pérez", nombre_completo: "Juan Pérez", anioNacimiento: 2010 };
+const EVA = { id: 2, nombre: "Eva", apellido: "Sosa", nombre_completo: "Eva Sosa", anioNacimiento: null };
+const LIBRE = { id: 3, nombre_completo: "Leo Ruiz", anioNacimiento: 2011, club: null };
+const BASE = {
+  "GET /api/sesion": { cuerpo: SESION },
+  "GET /api/clubes/7/jugadores": { cuerpo: [JUAN, EVA] },
+  "GET /api/jugadores": { cuerpo: [{ ...JUAN, club: "Atenas" }, { ...EVA, club: "Atenas" }, LIBRE] },
+  "GET /api/jugadores/busqueda": { cuerpo: [] },
+};
+
+async function mostrar(extra: Parameters<typeof simularApi>[0] = {}) {
+  const pedidos = simularApi({ ...BASE, ...extra });
+  render(<Jugadores />, { wrapper: DatosNuevos });
+  await screen.findByRole("button", { name: "Nuevo jugador" });
+  return pedidos;
+}
+const nombres = () =>
+  screen
+    .getAllByRole("row")
+    .slice(1)
+    .map((fila) => fila.firstChild?.textContent);
+const boton = (name: string) => screen.findByRole("button", { name });
+const enviado = async (pedidos: Request[], metodo: string) => pedidos.find((p) => p.method === metodo)?.json();
+
+describe("listas", () => {
+  it.each([
+    ["perez", ["Juan Pérez"]],
+    ["  PÉREZ ju", ["Juan Pérez"]],
+    ["", ["Juan Pérez", "Eva Sosa"]],
+  ])("buscar «%s» no distingue tildes, mayusculas ni orden", async (busqueda, esperados) => {
+    await mostrar();
+    await screen.findByText("Eva Sosa");
+    if (busqueda) await userEvent.type(screen.getByLabelText("Buscar jugador"), busqueda);
+    expect(nombres()).toEqual(esperados);
+  });
+
+  it("si nadie coincide lo dice, distinto de no tener jugadores", async () => {
+    await mostrar();
+    await screen.findByText("Eva Sosa");
+    await userEvent.type(screen.getByLabelText("Buscar jugador"), "zzz");
+    expect(screen.getByText("No se encontraron jugadores con ese nombre.")).toBeInTheDocument();
+  });
+
+  it("un club sin jugadores dice como cargar el primero", async () => {
+    await mostrar({ "GET /api/clubes/7/jugadores": { cuerpo: [] } });
+    expect(await screen.findByText(/Cargá el primero/)).toBeInTheDocument();
+  });
+
+  it("en todos los clubes muestra el club y solo deja eliminar al que no tiene", async () => {
+    await mostrar();
+    await userEvent.click(screen.getByRole("radio", { name: "En todos los clubes" }));
+    const libre = within((await screen.findByText("Leo Ruiz")).closest("tr")!);
+    expect(libre.getByText("Sin club")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Eliminar a/ })).toHaveLength(1);
+    expect(libre.getByRole("button", { name: "Eliminar a Leo Ruiz" })).toBeInTheDocument();
+  });
+});
+
+describe("alta", () => {
+  async function completar(anio = "2012") {
+    await userEvent.click(await boton("Nuevo jugador"));
+    await userEvent.type(screen.getByLabelText("Nombre"), " Leo ");
+    await userEvent.type(screen.getByLabelText("Apellido"), "Ruiz");
+    if (anio) await userEvent.type(screen.getByLabelText("Año de nacimiento (opcional)"), anio);
+    await userEvent.click(await boton("Registrar jugador"));
+  }
+
+  it("registra al jugador con la fecha de hoy", async () => {
+    const pedidos = await mostrar({ "POST /api/clubes/7/jugadores": { estado: 201, cuerpo: LIBRE } });
+    await completar();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await enviado(pedidos, "POST")).toEqual({
+      nombre: "Leo",
+      apellido: "Ruiz",
+      anioNacimiento: 2012,
+      fechaDesde: hoy(),
+    });
+  });
+
+  it("el año es opcional", async () => {
+    const pedidos = await mostrar({ "POST /api/clubes/7/jugadores": { estado: 201, cuerpo: LIBRE } });
+    await completar("");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await enviado(pedidos, "POST")).toMatchObject({ anioNacimiento: null });
+  });
+
+  it("un año que no es un numero no se manda", async () => {
+    const pedidos = await mostrar();
+    await completar("dos mil");
+    expect(await screen.findByRole("alert")).toHaveTextContent("debe ser un número entero");
+    expect(pedidos.every((p) => p.method === "GET")).toBe(true);
+  });
+
+  const CON_HOMONIMO = { "GET /api/jugadores/busqueda": { cuerpo: [LIBRE] } };
+
+  it("si ya existe y no tiene club, lo suma en vez de duplicarlo", async () => {
+    const pedidos = await mostrar({ ...CON_HOMONIMO, "POST /api/jugadores/3/vinculo": { estado: 201, cuerpo: {} } });
+    await completar();
+    await userEvent.click(await boton("Sumarlo a Atenas"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await enviado(pedidos, "POST")).toEqual({ idClub: 7, fechaDesde: hoy() });
+  });
+
+  it("si es otra persona, lo crea igual", async () => {
+    const pedidos = await mostrar({
+      ...CON_HOMONIMO,
+      "POST /api/clubes/7/jugadores": { estado: 201, cuerpo: LIBRE },
+    });
+    await completar();
+    await userEvent.click(await boton("Es otra persona: crearlo"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await enviado(pedidos, "POST")).toMatchObject({ nombre: "Leo", apellido: "Ruiz" });
+  });
+
+  it("al volver conserva lo escrito, y al que tiene club no lo ofrece", async () => {
+    await mostrar({
+      "GET /api/jugadores/busqueda": { cuerpo: [JUAN] },
+    });
+    await completar();
+    expect(await screen.findByText("¿Es la misma persona?", { exact: false })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Sumarlo/ })).not.toBeInTheDocument();
+    await userEvent.click(await boton("Volver"));
+    expect(screen.getByLabelText("Nombre")).toHaveValue("Leo");
+    expect(screen.getByLabelText("Año de nacimiento (opcional)")).toHaveValue("2012");
+  });
+});
+
+it("edita a un jugador, y puede quedar sin año", async () => {
+  const pedidos = await mostrar({ "PUT /api/jugadores/1": { cuerpo: JUAN } });
+  await userEvent.click(await boton("Editar a Juan Pérez"));
+  expect(screen.getByLabelText("Apellido")).toHaveValue("Pérez");
+  await userEvent.clear(screen.getByLabelText("Año de nacimiento (opcional)"));
+  await userEvent.click(await boton("Guardar"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(await enviado(pedidos, "PUT")).toEqual({ nombre: "Juan", apellido: "Pérez", anioNacimiento: null });
+});
+
+it("da de baja con fecha y vuelve a pedir el plantel", async () => {
+  const pedidos = await mostrar({ "POST /api/jugadores/1/vinculo/cierre": { cuerpo: {} } });
+  await userEvent.click(await boton("Dar de baja a Juan Pérez"));
+  await userEvent.click(await boton("Dar de baja"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(await enviado(pedidos, "POST")).toEqual({ fechaHasta: hoy() });
+  expect(pedidos.filter((p) => p.url.endsWith("/clubes/7/jugadores"))).toHaveLength(2);
+});
+
+it("si el jugador tiene partidos no se elimina y dice por que", async () => {
+  await mostrar({
+    "DELETE /api/jugadores/1": { estado: 409, cuerpo: { codigo: "JugadorEnUsoError", mensaje: "Tiene partidos." } },
+  });
+  await userEvent.click(await boton("Eliminar a Juan Pérez"));
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Eliminar" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Tiene partidos.");
+});

@@ -16,6 +16,7 @@ from aplicacion.casos_uso.cargar_partido import CargarPartidoUseCase
 from aplicacion.casos_uso.crear_categoria import CrearCategoriaUseCase
 from aplicacion.casos_uso.crear_club import CrearClubUseCase
 from aplicacion.casos_uso.crear_competencia import CrearCompetenciaUseCase
+from aplicacion.casos_uso.crear_jugador_en_club import CrearJugadorEnClubUseCase
 from aplicacion.casos_uso.desvincular_jugador_club import DesvincularJugadorDeClubUseCase
 from aplicacion.casos_uso.editar_jugador import EditarJugadorUseCase
 from aplicacion.casos_uso.eliminar_categoria import EliminarCategoriaUseCase
@@ -185,6 +186,7 @@ def deps():
         listar_jugadores_club_uc=MagicMock(spec=ListarJugadoresClubUseCase, **{"ejecutar.return_value": []}),
         registrar_jugador_uc=MagicMock(spec=RegistrarJugadorUseCase),
         vincular_jugador_uc=MagicMock(spec=VincularJugadorAClubUseCase),
+        crear_jugador_en_club_uc=MagicMock(spec=CrearJugadorEnClubUseCase),
         desvincular_jugador_uc=MagicMock(spec=DesvincularJugadorDeClubUseCase),
         buscar_jugadores_uc=MagicMock(spec=BuscarJugadoresPorNombreUseCase, **{"ejecutar.return_value": []}),
         listar_jugadores_todos_uc=MagicMock(spec=ListarJugadoresTodosUseCase, **{"ejecutar.return_value": []}),

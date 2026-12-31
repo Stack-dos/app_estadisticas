@@ -263,7 +263,8 @@ Todas las rutas empiezan con `/api`. Las de "Sesión" y "Versión" responden sin
 | Clubes | `/clubes` | `GET`, `POST` |
 | Clubes | `/clubes/propios`, `/clubes/rivales` | `GET` |
 | Clubes | `/clubes/{id}` | `PUT`, `DELETE` (solo rivales) |
-| Clubes | `/clubes/{id}/jugadores`, `/clubes/{id}/inscripciones` | `GET` |
+| Clubes | `/clubes/{id}/jugadores` | `GET`, `POST` (crear un jugador y sumarlo) |
+| Clubes | `/clubes/{id}/inscripciones` | `GET` |
 | Jugadores | `/jugadores` | `GET`, `POST` |
 | Jugadores | `/jugadores/busqueda?texto=` | `GET` |
 | Jugadores | `/jugadores/{id}` | `PUT`, `DELETE` |

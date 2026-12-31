@@ -15,6 +15,7 @@ from aplicacion.casos_uso.cargar_partido import CargarPartidoUseCase
 from aplicacion.casos_uso.crear_categoria import CrearCategoriaUseCase
 from aplicacion.casos_uso.crear_club import CrearClubUseCase
 from aplicacion.casos_uso.crear_competencia import CrearCompetenciaUseCase
+from aplicacion.casos_uso.crear_jugador_en_club import CrearJugadorEnClubUseCase
 from aplicacion.casos_uso.desvincular_jugador_club import DesvincularJugadorDeClubUseCase
 from aplicacion.casos_uso.editar_jugador import EditarJugadorUseCase
 from aplicacion.casos_uso.eliminar_categoria import EliminarCategoriaUseCase
@@ -97,6 +98,7 @@ class Dependencias:
     listar_jugadores_club_uc: ListarJugadoresClubUseCase
     registrar_jugador_uc: RegistrarJugadorUseCase
     vincular_jugador_uc: VincularJugadorAClubUseCase
+    crear_jugador_en_club_uc: CrearJugadorEnClubUseCase
     desvincular_jugador_uc: DesvincularJugadorDeClubUseCase
     buscar_jugadores_uc: BuscarJugadoresPorNombreUseCase
     listar_jugadores_todos_uc: ListarJugadoresTodosUseCase
@@ -141,6 +143,8 @@ def armar_dependencias(conexion: sqlite3.Connection, hasher: PasswordHasher, ses
     )
     importar_lista_uc = ImportarListaBuenaFeUseCase(repo_club, repo_competencia, repo_jugador, unidad_de_trabajo)
     cargar_partido_uc = CargarPartidoUseCase(repo_partido, repo_competencia, repo_jugador, repo_club, unidad_de_trabajo)
+    registrar_jugador_uc = RegistrarJugadorUseCase(repo_jugador, unidad_de_trabajo=unidad_de_trabajo)
+    vincular_jugador_uc = VincularJugadorAClubUseCase(repo_jugador, repo_club, unidad_de_trabajo=unidad_de_trabajo)
     return Dependencias(
         sesion=sesion,
         registrar_uc=RegistrarEntrenadorUseCase(repo_usuario, hasher, unidad_de_trabajo=unidad_de_trabajo),
@@ -174,8 +178,11 @@ def armar_dependencias(conexion: sqlite3.Connection, hasher: PasswordHasher, ses
         importar_lista_uc=importar_lista_uc,
         listar_lista_uc=ListarListaBuenaFeUseCase(repo_competencia, repo_jugador),
         listar_jugadores_club_uc=ListarJugadoresClubUseCase(repo_jugador),
-        registrar_jugador_uc=RegistrarJugadorUseCase(repo_jugador, unidad_de_trabajo=unidad_de_trabajo),
-        vincular_jugador_uc=VincularJugadorAClubUseCase(repo_jugador, repo_club, unidad_de_trabajo=unidad_de_trabajo),
+        registrar_jugador_uc=registrar_jugador_uc,
+        vincular_jugador_uc=vincular_jugador_uc,
+        crear_jugador_en_club_uc=CrearJugadorEnClubUseCase(
+            registrar_jugador_uc, vincular_jugador_uc, unidad_de_trabajo
+        ),
         desvincular_jugador_uc=DesvincularJugadorDeClubUseCase(repo_jugador, unidad_de_trabajo=unidad_de_trabajo),
         buscar_jugadores_uc=BuscarJugadoresPorNombreUseCase(repo_jugador),
         listar_jugadores_todos_uc=ListarJugadoresTodosUseCase(repo_jugador),

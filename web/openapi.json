@@ -1394,6 +1394,112 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "Clubes"
+        ],
+        "summary": "Crear Jugador En Club",
+        "description": "Da de alta un jugador y lo suma al club: se guardan las dos cosas o ninguna.",
+        "operationId": "crear_jugador_en_club",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id_club",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id Club"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JugadorNuevoPedido"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JugadorDTO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token o la sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Choca con algo que ya está guardado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Un dato no sirve",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "La base no pudo guardar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/clubes/{id_club}/inscripciones": {
@@ -6533,6 +6639,41 @@
         ],
         "title": "JugadorNuevoImportacionDTO",
         "description": "Un jugador del listado que no existe en el club y se dara de alta al confirmar (US-212)."
+      },
+      "JugadorNuevoPedido": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "apellido": {
+            "type": "string",
+            "title": "Apellido"
+          },
+          "fechaDesde": {
+            "type": "string",
+            "title": "Fechadesde"
+          },
+          "anioNacimiento": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anionacimiento"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "apellido",
+          "fechaDesde"
+        ],
+        "title": "JugadorNuevoPedido",
+        "description": "Un jugador nuevo y desde cuando esta en el club."
       },
       "JugadorRechazadoDTO": {
         "properties": {

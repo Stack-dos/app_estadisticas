@@ -227,7 +227,11 @@ export interface paths {
          */
         get: operations["listar_plantel"];
         put?: never;
-        post?: never;
+        /**
+         * Crear Jugador En Club
+         * @description Da de alta un jugador y lo suma al club: se guardan las dos cosas o ninguna.
+         */
+        post: operations["crear_jugador_en_club"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1443,6 +1447,20 @@ export interface components {
             nombre: string;
             /** Apellido */
             apellido: string;
+        };
+        /**
+         * JugadorNuevoPedido
+         * @description Un jugador nuevo y desde cuando esta en el club.
+         */
+        JugadorNuevoPedido: {
+            /** Nombre */
+            nombre: string;
+            /** Apellido */
+            apellido: string;
+            /** Fechadesde */
+            fechaDesde: string;
+            /** Anionacimiento */
+            anioNacimiento?: number | null;
         };
         /**
          * JugadorRechazadoDTO
@@ -3019,6 +3037,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JugadorDTO"][];
+                };
+            };
+            /** @description Falta el token o la sesión */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description No existe */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description Choca con algo que ya está guardado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description Un dato no sirve */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description Error inesperado */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description La base no pudo guardar */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+        };
+    };
+    crear_jugador_en_club: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id_club: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JugadorNuevoPedido"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JugadorDTO"];
                 };
             };
             /** @description Falta el token o la sesión */

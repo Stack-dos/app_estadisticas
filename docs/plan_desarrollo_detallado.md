@@ -2336,7 +2336,16 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   y los tests E2E; **(3)** Mis clubes y la guía; **(4)** Jugadores.
 - **Diseño (2026-12-26):** la interfaz nueva deja la paleta "Pizarra" y pasa a **"Estadio"**: menú arriba en vez de al
   costado, letra Archivo, naranja para el club propio y lila para el rival. Las US-239 a US-241 y la US-408 lo siguen.
-- **Archivos:** `web/app/` (pantallas), `web/components/`.
+- **Decisiones:**
+  - **Alta en un solo pedido:** crear el jugador y sumarlo al club se guardan juntos (`CrearJugadorEnClubUseCase`). En Flet
+    eran dos pasos: si fallaba el segundo, quedaba un jugador sin club.
+  - **La fecha de ingreso y la de baja son obligatorias en el caso de uso.** Antes lo revisaba solo la pantalla de Flet, y
+    la API aceptaba una fecha vacía.
+  - **Sin club activo**, el aviso de "Mis clubes" se ve siempre, no solo al llegar desde otra sección.
+  - **Los E2E corren en el CI** (Playwright, job `e2e`), con una carpeta de usuario temporal.
+- **Queda para otras historias:** el nombre de cada jugador como link a su ficha es de la US-408.
+- **Archivos:** `web/app/`, `web/components/`, `web/e2e/`, `src/aplicacion/casos_uso/crear_jugador_en_club.py`,
+  `.github/workflows/MainAction.yml`.
 
 #### US-239 — Torneos, Inscripciones y Listas de Buena Fe en la Interfaz Nueva
 
