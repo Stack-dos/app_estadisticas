@@ -8,11 +8,12 @@ from dominio.exceptions import (
     CategoriaNoHabilitadaError,
     ClubNoEncontradoError,
     CompetenciaNoEncontradaError,
+    DatoInvalidoError,
     InscripcionDuplicadaError,
 )
 from dominio.repositorios.club_repositorio import ClubRepositorio
 from dominio.repositorios.competencia_repositorio import CompetenciaRepositorio
-from utils import id_persistido
+from utils import fecha_iso, id_persistido
 
 # logging de la biblioteca estandar: el correlation_id lo agrega el handler (US-110).
 logger = logging.getLogger(__name__)
@@ -42,6 +43,7 @@ class InscribirClubEnCompetenciaUseCase:
             dto (InscribirClubDTO): DTO con el club, la categoria, la competencia y la fecha de presentacion
 
         Raises:
+            DatoInvalidoError: Si falta la fecha de presentacion o no es una fecha AAAA-MM-DD.
             ClubNoEncontradoError: Si el club no existe.
             CompetenciaNoEncontradaError: Si la competencia no existe.
             CategoriaNoEncontradaError: Si la categoria no existe.
@@ -51,6 +53,10 @@ class InscribirClubEnCompetenciaUseCase:
         Returns:
             InscripcionDTO | None: DTO con la inscripcion y el id de su lista de buena fe, o None si no se pudo guardar
         """
+        fecha = fecha_iso(dto.fechaPresentacion)
+        if fecha is None:
+            raise DatoInvalidoError("Ingresá una fecha de presentación")
+
         with self._unidad_de_trabajo.transaccion():
             if self.repo_club.buscar_por_id(dto.idClub) is None:
                 raise ClubNoEncontradoError(f"No existe un club con idClub={dto.idClub}")
@@ -78,7 +84,7 @@ class InscribirClubEnCompetenciaUseCase:
                 )
 
             inscripcion = Inscripcion(idClub=dto.idClub, idCategoria=dto.idCategoria, idCompetencia=dto.idCompetencia)
-            resultado = self.repo_competencia.inscribir_con_lista(inscripcion, dto.fechaPresentacion)
+            resultado = self.repo_competencia.inscribir_con_lista(inscripcion, fecha)
             if resultado is None:
                 return None
 

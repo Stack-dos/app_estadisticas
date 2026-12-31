@@ -410,7 +410,11 @@ export interface paths {
         };
         /** Listar Categorias De Competencia */
         get: operations["listar_categorias_de_competencia"];
-        put?: never;
+        /**
+         * Cambiar Categorias
+         * @description Deja habilitadas las categorias pedidas, todo junto o nada (409 si una a quitar tiene inscriptos).
+         */
+        put: operations["cambiar_categorias"];
         post?: never;
         delete?: never;
         options?: never;
@@ -914,6 +918,11 @@ export interface components {
             faltasRecibidas: number;
             /** Faltascometidas */
             faltasCometidas: number;
+        };
+        /** CambiarCategoriasPedido */
+        CambiarCategoriasPedido: {
+            /** Idcategorias */
+            idCategorias: number[];
         };
         /**
          * CandidatoAmbiguoDTO
@@ -4029,6 +4038,86 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoriaDTO"][];
+                };
+            };
+            /** @description Falta el token o la sesión */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description No existe */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description Choca con algo que ya está guardado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description Un dato no sirve */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description Error inesperado */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description La base no pudo guardar */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+        };
+    };
+    cambiar_categorias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id_competencia: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambiarCategoriasPedido"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

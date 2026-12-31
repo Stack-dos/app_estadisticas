@@ -2678,6 +2678,116 @@
             }
           }
         }
+      },
+      "put": {
+        "tags": [
+          "Competencias"
+        ],
+        "summary": "Cambiar Categorias",
+        "description": "Deja habilitadas las categorias pedidas, todo junto o nada (409 si una a quitar tiene inscriptos).",
+        "operationId": "cambiar_categorias",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id_competencia",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id Competencia"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambiarCategoriasPedido"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CategoriaDTO"
+                  },
+                  "title": "Response Cambiar Categorias"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token o la sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Choca con algo que ya está guardado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Un dato no sirve",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "La base no pudo guardar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/competencias/{id_competencia}/categorias/{id_categoria}": {
@@ -5552,6 +5662,22 @@
         ],
         "title": "BoxscoreFilaDTO",
         "description": "Sale de ObtenerBoxscorePartidoUseCase: estadistica individual de un jugador en un partido."
+      },
+      "CambiarCategoriasPedido": {
+        "properties": {
+          "idCategorias": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Idcategorias"
+          }
+        },
+        "type": "object",
+        "required": [
+          "idCategorias"
+        ],
+        "title": "CambiarCategoriasPedido"
       },
       "CandidatoAmbiguoDTO": {
         "properties": {

@@ -181,7 +181,7 @@ vacía** (relación 1:1). Es el caso de uso con más reglas.
 - **Sale:** `InscripcionDTO(idInscripcion, idClub, idCategoria, idCompetencia, idListaBuenaFe)`, o `None`
   si no se pudo guardar
 - **Lanza:** `ClubNoEncontradoError`, `CompetenciaNoEncontradaError`, `CategoriaNoEncontradaError`,
-  `InscripcionDuplicadaError`
+  `InscripcionDuplicadaError`, `DatoInvalidoError` (fecha de presentación vacía o que no es `AAAA-MM-DD`)
 
 **Paso a paso:**
 
@@ -579,7 +579,7 @@ capturarlas juntas con un solo `except ErrorDeDominio` (en `infraestructura/ui/f
 | `VinculoSuperpuestoError`                                | `VincularJugadorAClubUseCase`                                                                  | El vínculo nuevo empieza antes de que termine uno anterior del jugador      |
 | `JugadorSinVinculoActivoError`                           | `DesvincularJugadorDeClubUseCase`                                                              | El jugador no tiene un club activo al que darle de baja                     |
 | `JugadorNoEstaEnListaError`                              | `QuitarJugadorDeListaBuenaFeUseCase`                                                           | El jugador no está en la lista de buena fe de esa inscripción               |
-| `DatoInvalidoError`                                      | Las entidades (`__post_init__`) y `DesvincularJugadorDeClubUseCase`                            | Un valor del tipo correcto pero inválido: nombre vacío, año imposible, fecha de baja anterior al inicio |
+| `DatoInvalidoError`                                      | Las entidades (`__post_init__`), `DesvincularJugadorDeClubUseCase` e `InscribirClubEnCompetenciaUseCase` | Un valor del tipo correcto pero inválido: nombre vacío, año imposible, fecha de baja anterior al inicio |
 | `CompetenciaNoEncontradaError`                           | `InscribirClubEnCompetenciaUseCase`                                                            | La competencia no existe                                                    |
 | `CategoriaNoEncontradaError`                             | `InscribirClubEnCompetenciaUseCase`                                                            | La categoría no existe                                                      |
 | `InscripcionDuplicadaError`                              | `InscribirClubEnCompetenciaUseCase`                                                            | El club ya está inscripto en esa competencia y categoría                    |
@@ -657,6 +657,7 @@ siguientes ya están implementados y testeados; la columna "Pantalla" indica qu�
 | `HabilitarCategoriaEnCompetenciaUseCase` | `CompetenciasScreen` (US-107)  | ✅ En la GUI: botón «Categorías» de cada fila (US-113)                 |
 | `ListarCategoriasDeCompetenciaUseCase`   | `InscripcionesScreen` (US-107) | ✅ En la GUI (US-107)                                                  |
 | `QuitarCategoriaDeCompetenciaUseCase`    | `CompetenciasScreen` (US-107)  | ✅ En la GUI (US-107; rechaza si hay clubes inscriptos)                |
+| `CambiarCategoriasDeCompetenciaUseCase`  | _(API, US-239)_                | Habilita y quita varias en un solo pedido, todo o nada                 |
 | `CrearCompetenciaUseCase`                | `CompetenciasScreen` (US-107)  | ✅ Extendido y en la GUI (US-107): recibe las categorías al crear      |
 | `InscribirClubEnCompetenciaUseCase`      | `InscripcionesScreen` (US-107) | ✅ Extendido y en la GUI (US-107): rechaza una categoría no habilitada |
 | `EliminarCompetenciaUseCase`             | `CompetenciasScreen` (US-107)  | ✅ En la GUI (US-107; rechaza si tiene inscripciones o partidos)       |

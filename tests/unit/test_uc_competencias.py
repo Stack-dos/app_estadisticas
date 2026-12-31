@@ -15,6 +15,7 @@ from dominio.exceptions import (
     CategoriaNoHabilitadaError,
     ClubNoEncontradoError,
     CompetenciaNoEncontradaError,
+    DatoInvalidoError,
     InscripcionDuplicadaError,
 )
 from dominio.repositorios.club_repositorio import ClubRepositorio
@@ -216,6 +217,18 @@ def test_inscribir_club_en_otra_categoria_o_competencia_no_es_duplicado(
     ).ejecutar(_dto_inscripcion())
 
     assert resultado is not None
+
+
+@pytest.mark.parametrize("fecha", ["", "   ", "2026-13-01", "1/3/2026"])
+def test_inscribir_club_sin_una_fecha_valida_no_guarda(repo_competencia, repo_club, fecha):
+    _preparar_inscripcion(repo_competencia, repo_club)
+
+    with pytest.raises(DatoInvalidoError, match="fecha de presentación"):
+        InscribirClubEnCompetenciaUseCase(
+            repo_competencia, repo_club, unidad_de_trabajo=UnidadDeTrabajoFalsa()
+        ).ejecutar(_dto_inscripcion(fechaPresentacion=fecha))
+
+    repo_competencia.inscribir_con_lista.assert_not_called()
 
 
 def test_inscribir_club_devuelve_none_si_el_repositorio_no_pudo_guardar(repo_competencia, repo_club):

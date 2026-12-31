@@ -97,3 +97,39 @@ def test_quitar_un_jugador_vaciar_la_lista_y_dar_de_baja_la_inscripcion(api, tor
     assert api.delete(f"/api/inscripciones/{torneo.inscripcion}").status_code == 204
     assert api.get(ruta).status_code == 404
     assert api.delete(f"/api/competencias/{torneo.competencia}").status_code == 204
+
+
+def _categoria(api, nombre: str) -> int:
+    return api.post("/api/categorias", json={"nombre": nombre}).json()["idCategoria"]
+
+
+def test_cambiar_las_categorias_de_una_vez(api, torneo):
+    u15, u17 = _categoria(api, "U15"), _categoria(api, "U17")
+    ruta = f"/api/competencias/{torneo.competencia}/categorias"
+
+    respuesta = api.put(ruta, json={"idCategorias": [torneo.categoria, u15, u15]})
+
+    assert respuesta.status_code == 200
+    assert {c["idCategoria"] for c in respuesta.json()} == {torneo.categoria, u15}
+    api.put(ruta, json={"idCategorias": [torneo.categoria, u17]})
+    assert {c["idCategoria"] for c in api.get(ruta).json()} == {torneo.categoria, u17}
+    inexistente = api.put("/api/competencias/99/categorias", json={"idCategorias": []})
+    assert (inexistente.status_code, inexistente.json()["codigo"]) == (404, "CompetenciaNoEncontradaError")
+
+
+def test_cambiar_las_categorias_es_todo_o_nada(api, torneo):
+    u15 = _categoria(api, "U15")
+    ruta = f"/api/competencias/{torneo.competencia}/categorias"
+
+    # Habilita U15 primero y despues falla al quitar U13, que tiene un club inscripto
+    respuesta = api.put(ruta, json={"idCategorias": [u15]})
+
+    assert (respuesta.status_code, respuesta.json()["codigo"]) == (409, "CategoriaConInscripcionesError")
+    assert [c["idCategoria"] for c in api.get(ruta).json()] == [torneo.categoria]
+
+
+@pytest.mark.parametrize("fecha", ["", "1/3/2026"])
+def test_inscribir_sin_una_fecha_valida_da_422(api, torneo, fecha):
+    respuesta = api.post("/api/inscripciones", json={**torneo.pedido, "fechaPresentacion": fecha})
+
+    assert (respuesta.status_code, respuesta.json()["codigo"]) == (422, "DatoInvalidoError")
