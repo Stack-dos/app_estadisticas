@@ -32,3 +32,7 @@ static_check:
 # Uso, en la rama release/vX.Y.Z: make changelog VERSION=X.Y.Z
 changelog:
 	uvx git-cliff@2.14.2 --unreleased --tag v$(VERSION)
+
+# API local sola, con la documentacion en /docs (US-236). Usa la base real de ~/.statspro/.
+api:
+	cd src && uv run python -m infraestructura.api.servidor

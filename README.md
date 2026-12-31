@@ -43,7 +43,7 @@ src/
 ├── utils.py            Helpers puros compartidos
 ├── dominio/            Entidades, contratos de repositorios y excepciones de negocio
 ├── aplicacion/         Casos de uso, DTOs y la sesión en memoria
-└── infraestructura/    SQLite, logger, seguridad y la GUI (ui/flet: composition root y pantallas)
+└── infraestructura/    SQLite, logger, seguridad y la GUI (ui/flet) y la API local (api)
 tests/
 ├── unit/               Tests sin base de datos (rápidos), incluidas las pantallas sin ventana
 └── integration/        Tests con SQLite real y los casos de uso de punta a punta
@@ -59,6 +59,7 @@ docs/                   Documentación técnica, plan de desarrollo (PRD) e info
 | Qué hace cada caso de uso, paso a paso                | [docs/info_modulo/03-casos-de-uso.md](docs/info_modulo/03-casos-de-uso.md) |
 | Arquitectura, patrones, testing, Docker               | [docs/info_modulo/](docs/info_modulo/) (guías numeradas)                   |
 | La GUI: Flet, eventos, rutas y pantallas              | [13-gui-flet-y-eventos.md](docs/info_modulo/13-gui-flet-y-eventos.md)      |
+| La API local: HTTP, FastAPI, token y errores          | [15-api-local-fastapi.md](docs/info_modulo/15-api-local-fastapi.md)        |
 | Informes de trabajo y decisiones tomadas              | [docs/context_ia/](docs/context_ia/)                                       |
 | Ideas de mejora y revisión del CI                     | [docs/ideas-aprendizaje.md](docs/ideas-aprendizaje.md)                     |
 

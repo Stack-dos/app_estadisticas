@@ -57,6 +57,8 @@ Implementaciones técnicas y herramientas externas.
 - **Repositorios (`repositorios/`):** implementaciones `Sqlite*Repositorio` de los contratos del dominio.
 - **UI (`ui/flet/`):** adaptador de entrada: la GUI de escritorio con **Flet**. `app.py` es el *Composition Root* (arma las dependencias, la tabla de rutas y la ruta protegida),
   `errores.py` muestra los errores junto al formulario y `screens/` tiene una pantalla por archivo. Detalle en [13-gui-flet-y-eventos.md](13-gui-flet-y-eventos.md).
+- **API local (`api/`):** el otro adaptador de entrada (US-236): los mismos casos de uso por HTTP, con **FastAPI**. Detalle en [15-api-local-fastapi.md](15-api-local-fastapi.md).
+- **Armado (`composicion.py`):** `armar_dependencias` crea repositorios y casos de uso sobre una conexión. Lo comparten la GUI y la API.
 - **Seguridad (`security/`):** `Pbkdf2PasswordHasher`, la implementación del puerto `PasswordHasher` del dominio.
 - **Logger (`logger.py`):** configuración central del logging (ver [01-logger.md](01-logger.md)).
 - **Análisis (`analytics/`):** *(todavía no existe)* motor estadístico con **Pandas** para el Hito 2.
