@@ -3,8 +3,8 @@ export function cantidad(numero: number, singular: string, plural = `${singular}
   return `${numero} ${numero === 1 ? singular : plural}`;
 }
 
-/** Sin tildes ni mayusculas, para comparar. Lo mismo que `normalizar_texto` en Python. */
-const normalizar = (texto: string) => texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** Sin tildes, mayusculas ni espacios en los bordes, para comparar. Lo mismo que `normalizar_texto` en Python. */
+export const normalizar = (texto: string) => texto.trim().normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** Si el nombre tiene todas las palabras buscadas, en cualquier orden: "perez ju" encuentra a "Juan Pérez". */
 export function coincide(nombre: string, busqueda: string): boolean {
