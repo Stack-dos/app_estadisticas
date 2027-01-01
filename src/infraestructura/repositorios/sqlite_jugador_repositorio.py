@@ -417,3 +417,102 @@ class SqliteJugadorRepositorio(JugadorRepositorio):
             """
         )
         return [JugadorConClub(self._row_to_entity(row), row["nombre_club"]) for row in cursor.fetchall()]
+
+    def partidos_en_comun(self, id_jugador: int, id_otro: int) -> list[str]:
+        """
+        Busca los partidos en los que los dos tienen estadisticas (US-234).
+
+        Args:
+            id_jugador (int): Uno de los jugadores.
+            id_otro (int): El otro.
+
+        Returns:
+            list[str]: `fecha: local vs visitante` de cada uno, por fecha.
+        """
+        filas = self.conexion.execute(
+            """
+            SELECT p.fecha || ': ' || l.nombre || ' vs ' || v.nombre AS texto
+            FROM jugadorPartido AS a
+            JOIN jugadorPartido AS b ON b.idPartido = a.idPartido AND b.idJugador = ? AND b.deleted_at IS NULL
+            JOIN partido AS p ON p.idPartido = a.idPartido
+            JOIN club AS l ON l.idClub = p.idClubLocal
+            JOIN club AS v ON v.idClub = p.idClubVisitante
+            WHERE a.idJugador = ? AND a.deleted_at IS NULL
+            ORDER BY p.fecha, p.idPartido;
+            """,
+            (id_otro, id_jugador),
+        )
+        return [str(fila["texto"]) for fila in filas]
+
+    def contar_a_mover(self, id_queda: int, id_absorbido: int) -> tuple[int, int]:
+        """
+        Cuenta lo que pasaria de un jugador al otro (US-234).
+
+        Args:
+            id_queda (int): Jugador que queda.
+            id_absorbido (int): Jugador que desaparece.
+
+        Returns:
+            tuple[int, int]: Partidos y listas de buena fe. Las listas donde ya estan los dos no se cuentan.
+        """
+        fila = self.conexion.execute(
+            """
+            SELECT
+                (SELECT COUNT(*) FROM jugadorPartido WHERE idJugador = :absorbido AND deleted_at IS NULL),
+                (SELECT COUNT(*) FROM jugadorListaBuenaFe WHERE idJugador = :absorbido AND idListaBuenaFe NOT IN (
+                    SELECT idListaBuenaFe FROM jugadorListaBuenaFe WHERE idJugador = :queda
+                ));
+            """,
+            {"queda": id_queda, "absorbido": id_absorbido},
+        ).fetchone()
+        return int(fila[0]), int(fila[1])
+
+    def fusionar(self, id_queda: int, id_absorbido: int, vinculos: list[JugadorClub]) -> None:
+        """
+        Pasa todo lo del absorbido al que queda y lo elimina con su tombstone (US-234).
+
+        Al outbox van los partidos movidos y la baja: los vinculos y las listas no tienen `sync_id` (ADR-012).
+
+        Args:
+            id_queda (int): Jugador que queda.
+            id_absorbido (int): Jugador que desaparece.
+            vinculos (list[JugadorClub]): Los vinculos con los que termina el que queda (`fusionar_vinculos`).
+        """
+        ids = (id_queda, id_absorbido)
+        try:
+            cursor = self.conexion.cursor()
+            # Las listas donde ya estaban los dos se ignoran aca y las borra `eliminar`
+            cursor.execute("UPDATE OR IGNORE jugadorListaBuenaFe SET idJugador = ? WHERE idJugador = ?;", ids)
+            cursor.execute("DELETE FROM jugadorClub WHERE idJugador IN (?, ?);", ids)
+            cursor.executemany(
+                "INSERT INTO jugadorClub (idJugador, idClub, fechaDesde, fechaHasta) VALUES (?, ?, ?, ?);",
+                [(id_queda, v.idClub, v.fechaDesde, v.fechaHasta) for v in vinculos],
+            )
+            self._mover_partidos(cursor, id_queda, id_absorbido)
+        except sqlite3.Error as e:
+            raise PersistenciaError("No se pudieron fusionar los jugadores.") from e
+        self.eliminar(id_absorbido)
+
+    def _mover_partidos(self, cursor: sqlite3.Cursor, id_queda: int, id_absorbido: int) -> None:
+        """Cambia el jugador de cada fila de partido. Conserva su `sync_id`: es la misma fila, con otro dueño."""
+        # Si al que queda lo sacaron de un partido que jugo el absorbido, su tombstone ocupa la clave primaria:
+        # las dos filas cambian de dueño, pasando por un id que no existe (la FK se revisa recien en el commit).
+        # El PRAGMA dura una transaccion: tiene que haber una abierta, por eso esto va despues de otra escritura
+        cursor.execute("PRAGMA defer_foreign_keys = ON;")
+        ahora = ahora_utc()
+        filas = cursor.execute(
+            "SELECT idPartido, sync_id FROM jugadorPartido WHERE idJugador = ? AND deleted_at IS NULL;",
+            (id_absorbido,),
+        ).fetchall()
+        for fila in filas:
+            id_partido = fila["idPartido"]
+            sync_id = str(fila["sync_id"]) if fila["sync_id"] is not None else nuevo_sync_id()
+            mover = "UPDATE jugadorPartido SET idJugador = ? WHERE idJugador = ? AND idPartido = ?;"
+            cursor.execute(mover, (-id_queda, id_queda, id_partido))
+            cursor.execute(
+                "UPDATE jugadorPartido SET idJugador = ?, sync_id = ?, updated_at = ? "
+                "WHERE idJugador = ? AND idPartido = ?;",
+                (id_queda, sync_id, ahora, id_absorbido, id_partido),
+            )
+            cursor.execute(mover, (id_absorbido, -id_queda, id_partido))
+            registrar_outbox(cursor, "jugadorPartido", sync_id, "UPSERT", creado_en=ahora)

@@ -24,6 +24,7 @@ from aplicacion.casos_uso.eliminar_competencia import EliminarCompetenciaUseCase
 from aplicacion.casos_uso.eliminar_inscripcion import EliminarInscripcionUseCase
 from aplicacion.casos_uso.eliminar_jugador import EliminarJugadorUseCase
 from aplicacion.casos_uso.eliminar_partido import EliminarPartidoUseCase
+from aplicacion.casos_uso.fusionar_jugadores import FusionarJugadoresUseCase
 from aplicacion.casos_uso.habilitar_categoria_competencia import HabilitarCategoriaEnCompetenciaUseCase
 from aplicacion.casos_uso.importar_lista_buena_fe import ImportarListaBuenaFeUseCase
 from aplicacion.casos_uso.importar_planilla_partido import ImportarPlanillaPartidoUseCase
@@ -36,6 +37,7 @@ from aplicacion.casos_uso.listar_clubes_usr import ListarClubesUsuarioUseCase
 from aplicacion.casos_uso.listar_competencias import ListarCompetenciasUseCase
 from aplicacion.casos_uso.listar_inscripciones_club import ListarInscripcionesClubUseCase
 from aplicacion.casos_uso.listar_jugador_club import ListarJugadoresClubUseCase
+from aplicacion.casos_uso.listar_jugadores_duplicados import ListarJugadoresDuplicadosUseCase
 from aplicacion.casos_uso.listar_jugadores_todos import ListarJugadoresTodosUseCase
 from aplicacion.casos_uso.listar_lideres_club import ListarLideresClubUseCase
 from aplicacion.casos_uso.listar_lista_buena_fe import ListarListaBuenaFeUseCase
@@ -105,6 +107,8 @@ class Dependencias:
     listar_jugadores_todos_uc: ListarJugadoresTodosUseCase
     editar_jugador_uc: EditarJugadorUseCase
     eliminar_jugador_uc: EliminarJugadorUseCase
+    listar_jugadores_duplicados_uc: ListarJugadoresDuplicadosUseCase
+    fusionar_jugadores_uc: FusionarJugadoresUseCase
     listar_partidos_uc: ListarPartidosPorClubUseCase
     obtener_boxscore_uc: ObtenerBoxscorePartidoUseCase
     obtener_totales_uc: ObtenerTotalesPartidoUseCase
@@ -195,6 +199,8 @@ def armar_dependencias(conexion: sqlite3.Connection, hasher: PasswordHasher, ses
         listar_jugadores_todos_uc=ListarJugadoresTodosUseCase(repo_jugador),
         editar_jugador_uc=EditarJugadorUseCase(repo_jugador, unidad_de_trabajo=unidad_de_trabajo),
         eliminar_jugador_uc=EliminarJugadorUseCase(repo_jugador, unidad_de_trabajo=unidad_de_trabajo),
+        listar_jugadores_duplicados_uc=ListarJugadoresDuplicadosUseCase(repo_jugador),
+        fusionar_jugadores_uc=FusionarJugadoresUseCase(repo_jugador, unidad_de_trabajo),
         listar_partidos_uc=ListarPartidosPorClubUseCase(repo_partido),
         obtener_boxscore_uc=ObtenerBoxscorePartidoUseCase(repo_partido),
         obtener_totales_uc=ObtenerTotalesPartidoUseCase(repo_partido),

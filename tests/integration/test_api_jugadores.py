@@ -81,3 +81,28 @@ def test_si_no_se_puede_sumar_al_club_el_jugador_tampoco_queda_creado(api, club,
 
     assert (respuesta.status_code, respuesta.json()["codigo"]) == esperado
     assert api.get("/api/jugadores").json() == []
+
+
+def test_ver_los_duplicados_y_fusionarlos(api, club, jugador):
+    otro = api.post("/api/jugadores", json={"nombre": "MANU", "apellido": "GINOBILI"}).json()["id"]
+    api.post(f"/api/jugadores/{otro}/vinculo", json={"idClub": club, "fechaDesde": "2026-01-01"})
+
+    [par] = api.get("/api/jugadores/duplicados").json()
+    assert {par["uno"]["id"], par["otro"]["id"]} == {jugador, otro}
+
+    previa = api.get(f"/api/jugadores/{jugador}/fusion", params={"idAbsorbido": otro})
+    assert previa.json() == {
+        "partidos": 0,
+        "vinculos": 1,
+        "listas": 0,
+        "partidos_en_comun": [],
+        "club_que_deja": None,
+    }
+
+    fusion = api.post(f"/api/jugadores/{jugador}/fusion", json={"idAbsorbido": otro})
+    assert (fusion.status_code, fusion.json()["id"]) == (200, jugador)
+    assert [(j["id"], j["club"]) for j in api.get("/api/jugadores").json()] == [(jugador, "Atenas")]
+    assert api.get("/api/jugadores/duplicados").json() == []
+
+    repetida = api.post(f"/api/jugadores/{jugador}/fusion", json={"idAbsorbido": otro})
+    assert (repetida.status_code, repetida.json()["codigo"]) == (404, "JugadorNoEncontradoError")
