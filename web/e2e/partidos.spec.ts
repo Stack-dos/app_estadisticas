@@ -78,7 +78,9 @@ test("cargar un partido entero, editarlo y eliminarlo", async ({ page, api }) =>
   ] as const) {
     for (const [i, valor] of puntos.entries()) await page.getByLabel(`${equipo}, Q${i + 1}`).fill(valor);
   }
-  await expect(page.getByRole("status", { name: "Marcador" })).toHaveText(`${club} 40 - 31 ${rival}`);
+  const marcador = page.getByRole("status", { name: "Marcador" });
+  await expect(marcador).toHaveText(`${club} 40 - 31 ${rival}`);
+  await expect(marcador).toBeInViewport({ ratio: 1 }); // los cuartos estan al final: el marcador baja con la pantalla
   await page.getByRole("button", { name: "Siguiente" }).click();
 
   await expect(page.getByText(`«${rival}» no existe todavía`)).toBeVisible();

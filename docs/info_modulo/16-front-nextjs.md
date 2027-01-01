@@ -200,6 +200,10 @@ guardar: si cambia una regla en `dominio/entidades/partido.py`, hay que cambiarl
 **El teclado de la planilla** se escucha una sola vez, en la `<table>` (`moverConTeclado`): lo que pasa en una celda "sube"
 a los elementos que la contienen. Enter y las flechas buscan la celda de al lado y le pasan el **foco**.
 
+**El marcador queda fijo** (`sticky`) debajo de la barra de arriba. Las celdas llevan `scroll-margin-top`: cuando el teclado
+llega a una que está fuera de la vista, el navegador la frena antes de que el marcador la tape. La fila donde se escribe se
+resalta con `focus-within`, que se activa si el foco está en cualquier elemento de adentro: no hace falta estado de React.
+
 **Una pantalla por partido:** `/partidos/ver?id=5` y no `/partidos/ver/5`. El front se compila a archivos, y haría falta uno
 por partido. `ConId` lee el id de la dirección, dentro de `Suspense`: al compilar todavía no se conoce.
 

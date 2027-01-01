@@ -6,8 +6,10 @@ import {
   type ErrorCelda,
   hayTiros,
   puntosDeTotales,
+  separador,
 } from "@/components/planilla-boxscore/modelo";
 import { ListaErrores } from "@/components/planilla-boxscore/planilla";
+import { cn } from "@/lib/utils";
 
 interface Props {
   id: string;
@@ -35,7 +37,7 @@ export function TotalesEquipo({ id, equipo, edicion, errores, alCambiar }: Props
                 PTS
               </th>
               {COLUMNAS_TOTALES.map(({ campo, sigla, nombre }) => (
-                <th key={campo} scope="col" title={nombre} className={titulo}>
+                <th key={campo} scope="col" title={nombre} className={cn(titulo, separador(campo))}>
                   {sigla}
                 </th>
               ))}
@@ -58,7 +60,7 @@ export function TotalesEquipo({ id, equipo, edicion, errores, alCambiar }: Props
                 />
               </td>
               {COLUMNAS_TOTALES.map(({ campo, sigla }) => (
-                <td key={campo} className="px-0.5 py-1">
+                <td key={campo} className={cn("px-0.5 py-1", separador(campo))}>
                   <Celda
                     id={idCelda(id, CLAVE_TOTALES, campo)}
                     aria-label={`${equipo}, ${sigla}`}

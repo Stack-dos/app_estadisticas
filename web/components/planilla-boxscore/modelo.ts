@@ -31,6 +31,10 @@ export type Campo = (typeof COLUMNAS)[number]["campo"];
 export type Celdas = Partial<Record<Campo, string>>;
 type Numeros = Record<Campo, number>;
 
+/** Donde empieza un grupo: cada par de tiros y lo que viene despues. Ahi va una linea, para no confundir los pares. */
+const INICIOS: readonly Campo[] = ["t2c", "t3c", "t1c", "rebotesDef"];
+export const separador = (campo: Campo) => INICIOS.includes(campo) && "border-l border-l-foreground/25";
+
 /** Los totales de un equipo no llevan minutos. */
 export const COLUMNAS_TOTALES = COLUMNAS.filter(({ campo }) => campo !== "minutosJugados");
 
