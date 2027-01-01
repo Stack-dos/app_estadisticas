@@ -181,10 +181,18 @@ class TotalesEquipoFilaDTO:
 
 @dataclass
 class LiderClubDTO:
-    """Sale de ListarLideresClubUseCase: promedios de un jugador en los partidos de su club (US-113)."""
+    """Sale de ListarLideresClubUseCase: totales de un jugador en los partidos de su club (US-113)."""
 
+    idJugador: int
     nombreJugador: str
     partidosJugados: int
-    puntosPromedio: float
-    rebotesPromedio: float
-    asistenciasPromedio: float
+    puntos: int
+    t2c: int
+    t2l: int
+    t3c: int
+    t3l: int
+    t1c: int
+    t1l: int
+    rebotesOf: int
+    rebotesDef: int
+    asistencias: int

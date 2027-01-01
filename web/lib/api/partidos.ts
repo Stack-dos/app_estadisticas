@@ -26,7 +26,7 @@ export function usePartidos(idClub: number | null) {
   );
 }
 
-/** Los que mas puntos promedian en el club. */
+/** Los totales de cada jugador del club, del que mas puntos promedia al que menos. */
 export function useLideres(idClub: number) {
   return useSWR<Lider[], ErrorApi>(`/api/clubes/${idClub}/lideres`, () =>
     pedir(api.GET("/api/clubes/{id_club}/lideres", { params: { path: { id_club: idClub } } })),

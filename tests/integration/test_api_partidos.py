@@ -57,7 +57,8 @@ def test_cargar_un_partido_crea_al_rival_y_se_ve_en_todas_las_consultas(api, par
     assert [f["puntos"] for f in api.get(f"/api/partidos/{id_partido}/boxscore").json()] == [10]
     totales = api.get(f"/api/partidos/{id_partido}/totales").json()
     assert {t["nombreClub"]: t["origen"] for t in totales} == {"Atenas": "boxscore", "Pesca": "totales"}
-    assert [lider["puntosPromedio"] for lider in api.get(f"/api/clubes/{club}/lideres").json()] == [10]
+    (lider,) = api.get(f"/api/clubes/{club}/lideres").json()
+    assert (lider["puntos"], lider["partidosJugados"]) == (10, 1)
 
 
 def test_un_empate_da_422_y_no_deja_creado_al_rival(api, pedido):

@@ -4877,7 +4877,7 @@
           "Partidos"
         ],
         "summary": "Listar Lideres",
-        "description": "Los jugadores del club con mejor promedio de puntos, de mayor a menor.",
+        "description": "Los totales de cada jugador del club, de mayor a menor promedio de puntos.",
         "operationId": "listar_lideres",
         "security": [
           {
@@ -4892,16 +4892,6 @@
             "schema": {
               "type": "integer",
               "title": "Id Club"
-            }
-          },
-          {
-            "name": "limite",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 5,
-              "title": "Limite"
             }
           }
         ],
@@ -7321,6 +7311,10 @@
       },
       "LiderClubDTO": {
         "properties": {
+          "idJugador": {
+            "type": "integer",
+            "title": "Idjugador"
+          },
           "nombreJugador": {
             "type": "string",
             "title": "Nombrejugador"
@@ -7329,29 +7323,65 @@
             "type": "integer",
             "title": "Partidosjugados"
           },
-          "puntosPromedio": {
-            "type": "number",
-            "title": "Puntospromedio"
+          "puntos": {
+            "type": "integer",
+            "title": "Puntos"
           },
-          "rebotesPromedio": {
-            "type": "number",
-            "title": "Rebotespromedio"
+          "t2c": {
+            "type": "integer",
+            "title": "T2C"
           },
-          "asistenciasPromedio": {
-            "type": "number",
-            "title": "Asistenciaspromedio"
+          "t2l": {
+            "type": "integer",
+            "title": "T2L"
+          },
+          "t3c": {
+            "type": "integer",
+            "title": "T3C"
+          },
+          "t3l": {
+            "type": "integer",
+            "title": "T3L"
+          },
+          "t1c": {
+            "type": "integer",
+            "title": "T1C"
+          },
+          "t1l": {
+            "type": "integer",
+            "title": "T1L"
+          },
+          "rebotesOf": {
+            "type": "integer",
+            "title": "Rebotesof"
+          },
+          "rebotesDef": {
+            "type": "integer",
+            "title": "Rebotesdef"
+          },
+          "asistencias": {
+            "type": "integer",
+            "title": "Asistencias"
           }
         },
         "type": "object",
         "required": [
+          "idJugador",
           "nombreJugador",
           "partidosJugados",
-          "puntosPromedio",
-          "rebotesPromedio",
-          "asistenciasPromedio"
+          "puntos",
+          "t2c",
+          "t2l",
+          "t3c",
+          "t3l",
+          "t1c",
+          "t1l",
+          "rebotesOf",
+          "rebotesDef",
+          "asistencias"
         ],
         "title": "LiderClubDTO",
-        "description": "Sale de ListarLideresClubUseCase: promedios de un jugador en los partidos de su club (US-113)."
+        "description": "Sale de ListarLideresClubUseCase: totales de un jugador en los partidos de su club (US-113)."
       },
       "ListaVaciadaRespuesta": {
         "properties": {

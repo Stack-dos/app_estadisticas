@@ -1,3 +1,5 @@
+from dataclasses import astuple
+
 import pytest
 
 from aplicacion.casos_uso.cargar_partido import CargarPartidoUseCase
@@ -344,13 +346,18 @@ def test_reintentar_despues_del_fallo_no_duplica(db_conexion):
     assert _contar(db_conexion, "SELECT COUNT(*) FROM jugador WHERE apellido = 'Inventado'") == 1
 
 
-def test_lideres_por_club_promedia_desde_la_vista(db_conexion):
-    lideres = SqlitePartidoRepositorio(db_conexion).lideres_por_club(1, 3)
+def test_lideres_por_club_suma_cada_columna_y_ordena_por_promedio(db_conexion):
+    lideres = SqlitePartidoRepositorio(db_conexion).lideres_por_club(1)
 
-    assert 0 < len(lideres) <= 3
-    promedios = [lider.puntosPromedio for lider in lideres]
+    promedios = [lider.puntos / lider.partidosJugados for lider in lideres]
     assert promedios == sorted(promedios, reverse=True)
-    assert all(lider.partidosJugados >= 1 for lider in lideres)
+    sumas = db_conexion.execute(
+        "SELECT idJugador, COUNT(*), SUM(puntos), SUM(T2C), SUM(T2L), SUM(T3C), SUM(T3L), SUM(T1C), SUM(T1L), "
+        "SUM(rebotesOf), SUM(rebotesDef), SUM(asistencias) "
+        "FROM jugadorPartido WHERE idClub = 1 AND deleted_at IS NULL GROUP BY idJugador"
+    ).fetchall()
+    assert lideres
+    assert {(lider.idJugador, *astuple(lider)[2:]) for lider in lideres} == {tuple(suma) for suma in sumas}
 
 
 # ----------------------------------------------------------------------------- US-114: rival nuevo, editar y eliminar

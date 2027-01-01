@@ -68,6 +68,6 @@ class PartidoRepositorio(ABC):
         pass
 
     @abstractmethod
-    def lideres_por_club(self, id_club: int, limite: int) -> list[LiderClub]:
-        "Devuelve los jugadores del club con mejor promedio de puntos, desde la vista `v_lideres_club` (US-113)"
+    def lideres_por_club(self, id_club: int) -> list[LiderClub]:
+        "Devuelve los jugadores del club con sus totales, por promedio de puntos, desde `v_lideres_club` (US-113)"
         pass

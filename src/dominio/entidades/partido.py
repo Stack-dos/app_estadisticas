@@ -392,11 +392,18 @@ class AltaPlantelRival:
 
 @dataclass
 class LiderClub:
-    """Vista de lectura de `v_lideres_club`: promedios de un jugador en los partidos de su club."""
+    """Vista de lectura de `v_lideres_club`: totales de un jugador en los partidos de su club."""
 
     idJugador: int
     nombreJugador: str
     partidosJugados: int
-    puntosPromedio: float
-    rebotesPromedio: float
-    asistenciasPromedio: float
+    puntos: int
+    t2c: int
+    t2l: int
+    t3c: int
+    t3l: int
+    t1c: int
+    t1l: int
+    rebotesOf: int
+    rebotesDef: int
+    asistencias: int
