@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Arma el .deb de Linux (US-109, AC9) a partir de la carpeta que genera "flet build linux".
-# Uso (desde la raiz del repo): empaquetado/linux/armar_deb.sh <version sin la v> <carpeta de flet build> <carpeta de salida>
-#   empaquetado/linux/armar_deb.sh 0.1.0 build/linux dist
+# Arma el .deb de Linux (US-109, AC9) a partir de la carpeta que arma PyInstaller.
+# Uso (desde la raiz del repo): empaquetado/linux/armar_deb.sh <version sin la v> <carpeta de la app> <carpeta de salida>
+#   empaquetado/linux/armar_deb.sh 1.2.0 dist/StatsPro salida
 #
 # Estructura del paquete:
 #   /opt/statspro/                      la app (ejecutable StatsPro, bibliotecas y Python empaquetado)
@@ -33,14 +33,14 @@ install -m 644 "$AQUI/statspro.desktop" "$PAQUETE/usr/share/applications/statspr
 install -m 644 "$AQUI/../../src/assets/icon.svg" \
                "$PAQUETE/usr/share/icons/hicolor/scalable/apps/statspro.svg"
 
-# libgtk-3-0t64 es el nombre desde Ubuntu 24.04 / Debian 13; libgtk-3-0 el de antes
+# La ventana usa GTK y WebKit del sistema. libgirepository-2.0-0 esta desde Ubuntu 24.04 y Debian 13
 cat > "$PAQUETE/DEBIAN/control" <<EOF
 Package: statspro
 Version: $VERSION_DEB
 Section: misc
 Priority: optional
 Architecture: amd64
-Depends: libgtk-3-0t64 | libgtk-3-0
+Depends: gir1.2-gtk-3.0, gir1.2-webkit2-4.1, libgirepository-2.0-0
 Maintainer: StatsPro <nicopinera@users.noreply.github.com>
 Homepage: https://github.com/nicopinera/app_estadisticas
 Description: Estadisticas de basquet para entrenadores
