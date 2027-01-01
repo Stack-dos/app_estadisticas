@@ -1,0 +1,184 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, it, vi } from "vitest";
+
+import Inicio from "@/app/(interna)/inicio/page";
+import Partidos from "@/app/(interna)/partidos/page";
+import VerPartido from "@/app/(interna)/partidos/ver/page";
+
+import { DatosNuevos, SESION, simularApi } from "./api-falsa";
+
+const navegacion = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), busqueda: "id=1" }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => navegacion,
+  useSearchParams: () => new URLSearchParams(navegacion.busqueda),
+}));
+beforeEach(() => {
+  navegacion.replace.mockReset();
+  navegacion.busqueda = "id=1";
+});
+
+const partido = (idPartido: number, cambio = {}) => ({
+  idPartido,
+  fecha: `2026-05-0${idPartido}`,
+  estadio: null,
+  competencia: "Apertura",
+  anioCompetencia: 2026,
+  categoria: "U13",
+  clubLocal: "Atenas",
+  clubVisitante: "Unión",
+  puntosLocal: 61,
+  puntosVisitante: 48,
+  ...cambio,
+});
+const GANADO = partido(1);
+const PERDIDO = partido(2, { competencia: "Liga", categoria: "U15", clubLocal: "Unión", clubVisitante: "Atenas" });
+const AJENO = partido(3, { clubLocal: "Unión", clubVisitante: "Sur" });
+
+const BASE = {
+  "GET /api/sesion": { cuerpo: SESION },
+  "GET /api/clubes": {
+    cuerpo: [
+      { idClub: 7, nombre: "Atenas" },
+      { idClub: 8, nombre: "Unión" },
+    ],
+  },
+  "GET /api/competencias": {
+    cuerpo: [
+      { idCompetencia: 1, nombre: "Apertura", anio: 2026, tipo: null },
+      { idCompetencia: 2, nombre: "Liga", anio: 2026, tipo: null },
+      { idCompetencia: 3, nombre: "Ajena", anio: 2026, tipo: null },
+    ],
+  },
+  "GET /api/competencias/1/categorias": { cuerpo: [] },
+  "GET /api/competencias/2/categorias": { cuerpo: [] },
+  "GET /api/competencias/3/categorias": { cuerpo: [] },
+  "GET /api/categorias": {
+    cuerpo: [
+      { idCategoria: 1, nombre: "U13" },
+      { idCategoria: 2, nombre: "U15" },
+    ],
+  },
+  "GET /api/clubes/7/inscripciones": {
+    cuerpo: [
+      { idInscripcion: 1, idClub: 7, idCompetencia: 1, idCategoria: 1, idListaBuenaFe: 1 },
+      { idInscripcion: 2, idClub: 7, idCompetencia: 2, idCategoria: 2, idListaBuenaFe: 2 },
+    ],
+  },
+  "GET /api/clubes/8/inscripciones": { cuerpo: [] },
+  "GET /api/clubes/7/lideres": {
+    cuerpo: [{ nombreJugador: "Ana Gómez", partidosJugados: 2, puntosPromedio: 17.75, rebotesPromedio: 4, asistenciasPromedio: 1.5 }],
+  },
+  "GET /api/partidos": { cuerpo: [GANADO, PERDIDO] },
+};
+type Respuestas = Parameters<typeof simularApi>[0];
+const mostrar = (pantalla: React.ReactElement, extra: Respuestas = {}) => {
+  const pedidos = simularApi({ ...BASE, ...extra });
+  render(pantalla, { wrapper: DatosNuevos });
+  return pedidos;
+};
+const filas = () => within(screen.getByRole("table", { name: "Partidos" })).getAllByRole("row").slice(1);
+
+it("Inicio muestra el ultimo partido y los promedios de los lideres", async () => {
+  mostrar(<Inicio />);
+  expect(await screen.findByRole("heading", { name: "Hola, Ana" })).toBeInTheDocument();
+  expect(await screen.findByText("Derrota")).toBeInTheDocument(); // el ultimo es el perdido
+  expect(await screen.findByRole("row", { name: "Ana Gómez 2 17,8 4,0 1,5" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Ver el detalle" })).toHaveAttribute("href", "/partidos/ver?id=2");
+});
+
+it("Inicio sin club invita a elegir uno, y no pide partidos", async () => {
+  const pedidos = mostrar(<Inicio />, { "GET /api/sesion": { cuerpo: { ...SESION, club_activo: null } } });
+  expect(await screen.findByRole("link", { name: "Elegir club" })).toHaveAttribute("href", "/clubes");
+  expect(pedidos).toHaveLength(1);
+});
+
+it("el listado dice si el club gano y filtra sin volver a pedir", async () => {
+  const pedidos = mostrar(<Partidos />);
+  await screen.findByRole("table", { name: "Partidos" });
+  expect(filas()[0]).toHaveTextContent("Atenas61 - 48UniónVictoria");
+  expect(filas()[1]).toHaveTextContent("Derrota");
+
+  const antes = pedidos.length;
+  await userEvent.selectOptions(screen.getByLabelText("Filtrar por categoría"), "U15");
+  expect(filas()).toHaveLength(1);
+  await userEvent.selectOptions(screen.getByLabelText("Filtrar por competencia"), "Apertura (2026)");
+  expect(screen.getByText("No hay partidos para mostrar con los filtros elegidos.")).toBeInTheDocument();
+  expect(pedidos).toHaveLength(antes);
+});
+
+it("las competencias son las del club elegido, y con todos los clubes no hay victoria ni derrota", async () => {
+  const pedidos = mostrar(<Partidos />);
+  await screen.findByRole("table", { name: "Partidos" });
+  const opciones = () => within(screen.getByLabelText("Filtrar por competencia")).getAllByRole("option").length - 1;
+  await waitFor(() => expect(opciones()).toBe(2));
+
+  await userEvent.selectOptions(screen.getByLabelText("Club"), "Todos los clubes");
+  await waitFor(() => expect(opciones()).toBe(3));
+  await screen.findByRole("table", { name: "Partidos" });
+  expect(screen.queryByText("Victoria")).not.toBeInTheDocument();
+  const busquedas = pedidos.filter((p) => p.url.includes("/api/partidos")).map((p) => new URL(p.url).search);
+  expect(busquedas).toEqual(["?idClub=7", ""]);
+});
+
+const boxscore = (cambio = {}) => ({
+  idPartido: 1, idJugador: 1, idClub: 7, nombreJugador: "Ana Gómez", nombreClub: "Atenas", minutosJugados: 13.483333,
+  puntos: 12, t2c: 6, t2l: 9, t3c: 0, t3l: 1, t1c: 0, t1l: 0, rebotesDef: 3, rebotesOf: 2, rebotesTotales: 5,
+  asistencias: 4, recuperos: 0, perdidas: 0, taponesRecibidos: 0, taponesRealizados: 0, faltasRecibidas: 0,
+  faltasCometidas: 0, dorsal: "00", titular: true, ...cambio,
+}); // prettier-ignore
+const DETALLE = {
+  "GET /api/partidos/1": {
+    cuerpo: {
+      idPartido: 1, fecha: "2026-05-01", idCompetencia: 1, idCategoria: 1, idClubLocal: 7, idClubVisitante: 8,
+      estadio: null, cuartos: [{ idClub: 7, nroCuarto: 1, puntos: 61 }, { idClub: 8, nroCuarto: 1, puntos: 48 }],
+    }, // prettier-ignore
+  },
+  "GET /api/partidos/1/boxscore": { cuerpo: [boxscore()] },
+  "GET /api/partidos/1/totales": {
+    cuerpo: [
+      { ...boxscore(), origen: "boxscore" },
+      { ...boxscore({ idClub: 8, nombreClub: "Unión", puntos: 48 }), origen: "totales" },
+    ],
+  },
+};
+
+it("el detalle muestra cuartos, totales y el boxscore de quien lo tiene", async () => {
+  mostrar(<VerPartido />, DETALLE);
+  expect(await screen.findByRole("heading", { name: "Atenas vs Unión" })).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: "Atenas 61 61" })).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: /^Unión Totales cargados 48/ })).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: /^00 Ana Gómez\s*· titular 13:29 12 6\/9/ })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Boxscore · Unión" })).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Editar partido" })).toHaveAttribute("href", "/partidos/editar?id=1");
+});
+
+it("un partido de otros clubes no se puede editar", async () => {
+  const ajeno = { ...DETALLE["GET /api/partidos/1"].cuerpo, idClubLocal: 8, idClubVisitante: 9 };
+  mostrar(<VerPartido />, {
+    ...DETALLE,
+    "GET /api/partidos": { cuerpo: [{ ...AJENO, idPartido: 1 }] },
+    "GET /api/partidos/1": { cuerpo: ajeno },
+  });
+  expect(await screen.findByRole("heading", { name: "Unión vs Sur" })).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Editar partido" })).not.toBeInTheDocument();
+});
+
+it.each(["id=99", "id=abc", ""])("con «%s» en la direccion avisa que no esta", async (busqueda) => {
+  navegacion.busqueda = busqueda;
+  const nada = { estado: 404, cuerpo: { codigo: "RecursoNoEncontradoError", mensaje: "No existe" } };
+  mostrar(<VerPartido />, {
+    "GET /api/partidos/99": nada,
+    "GET /api/partidos/99/boxscore": { cuerpo: [] },
+    "GET /api/partidos/99/totales": { cuerpo: [] },
+  });
+  expect(await screen.findByText(/No se encontró el partido/)).toBeInTheDocument();
+});
+
+it("eliminar pregunta antes y vuelve al listado", async () => {
+  const pedidos = mostrar(<VerPartido />, { ...DETALLE, "DELETE /api/partidos/1": { estado: 204 } });
+  await userEvent.click(await screen.findByRole("button", { name: "Eliminar partido" }));
+  expect(pedidos.some((p) => p.method === "DELETE")).toBe(false);
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Eliminar" }));
+  await waitFor(() => expect(navegacion.replace).toHaveBeenCalledWith("/partidos"));
+});

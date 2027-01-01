@@ -10,6 +10,8 @@ export interface Api {
   registrar: () => Promise<{ email: string }>;
   /** Crea un club propio y lo deja activo. Hace falta haber registrado una cuenta. */
   usarClubNuevo: () => Promise<string>;
+  /** Un POST cualquiera, para crear los datos que el test necesita ya cargados. Devuelve lo que contesto la API. */
+  crear: <Datos>(ruta: string, datos: unknown) => Promise<Datos>;
 }
 
 /**
@@ -37,6 +39,11 @@ export const test = base.extend<{ api: Api }>({
           const { idClub } = await (await pedidos.post("/api/clubes", { data: { nombre } })).json();
           expect((await pedidos.put("/api/sesion/club", { data: { idClub } })).status()).toBe(200);
           return nombre;
+        },
+        crear: async (ruta, datos) => {
+          const respuesta = await pedidos.post(ruta, { data: datos });
+          expect(respuesta.status(), await respuesta.text()).toBe(201);
+          return respuesta.json();
         },
       });
       await pedidos.dispose();

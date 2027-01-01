@@ -1,6 +1,6 @@
 # El front en Next.js
 
-> Cómo está armada la interfaz nueva de StatsPro y los conceptos para entenderla. Código: `web/`. Historias: US-237 a US-239.
+> Cómo está armada la interfaz nueva de StatsPro y los conceptos para entenderla. Código: `web/`. Historias: US-237 a US-240.
 > Decisión: [ADR-014](../adr/ADR-014-interfaz-web-y-escritorio.md). La API con la que habla:
 > [guía 15](15-api-local-fastapi.md).
 
@@ -181,6 +181,21 @@ de la pantalla depende de él: en Inscripciones, las categorías que se ofrecen 
 
 **La `key` también sirve para empezar de cero.** Si cambia, React descarta el componente y arma otro, sin su estado. La
 vista previa de una importación la usa para olvidar lo elegido al cambiar de club.
+
+**El asistente de carga guarda solo lo que se decidió** (`components/partidos/carga.ts`). El `Borrador` vive arriba de los
+tres pasos, y por eso "Atrás" no pierde nada. Lo que se puede calcular no se guarda: los puntos, el marcador, la fila
+"Equipo" y las filas de la planilla se rehacen en cada dibujo. Se llama **estado derivado**, y así nunca quedan dos datos
+que se contradicen.
+
+**La planilla es la excepción a "no valida nada".** La API rechaza un T2C mayor que el T2L, pero no dice en qué fila. Las
+reglas que se pueden señalar en una celda están también en `planilla-boxscore/modelo.ts`. Python las vuelve a revisar al
+guardar: si cambia una regla en `dominio/entidades/partido.py`, hay que cambiarla en los dos lados.
+
+**El teclado de la planilla** se escucha una sola vez, en la `<table>` (`moverConTeclado`): lo que pasa en una celda "sube"
+a los elementos que la contienen. Enter y las flechas buscan la celda de al lado y le pasan el **foco**.
+
+**Una pantalla por partido:** `/partidos/ver?id=5` y no `/partidos/ver/5`. El front se compila a archivos, y haría falta uno
+por partido. `ConIdDePartido` lee el id de la dirección, dentro de `Suspense`: al compilar todavía no se conoce.
 
 **Subir un archivo:** no entra en un JSON, así que viaja como `FormData` (`useImportacionLista`). La API devuelve lo que
 leyó, y el front lo manda otra vez para la vista previa y para confirmar: la API no guarda nada entre un paso y otro.

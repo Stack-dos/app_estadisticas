@@ -2384,7 +2384,17 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   - **AC4 (viene de la US-233):** la planilla permite cargar dorsal y titular, los dos opcionales. La
     API ya los acepta.
 - **Testing Mínimo:** _manual guiado_ de una carga completa; _unitarias_ de la planilla.
-- **Archivos:** `web/app/` (pantallas), `web/components/planilla-boxscore/`.
+- **Decisiones (2026-12-31):**
+  - **Las reglas de cada celda se revisan también en el front**, para marcar el jugador y la columna (AC2). Python las
+    vuelve a revisar al guardar.
+  - **Un dorsal guardado se cambia, pero no se borra:** para la API, vacío es "dejá el que estaba".
+  - **Titular:** con uno marcado, los demás van como suplentes. Sin ninguno no se sabe, y va `null`.
+  - **El partido va en la dirección como `?id=5`:** el front se compila a archivos fijos.
+  - **Los minutos se escriben como `12:30`, `12,5` o `25`** y se muestran como en Gesdeportiva. Flet mostraba `13.4833`.
+  - **"Editar" no aparece en un partido de otros clubes.** En Flet llevaba a un error.
+- **Archivos:** `web/app/(interna)/inicio/`, `web/app/(interna)/partidos/{ver,cargar,editar}/`,
+  `web/components/{partidos,planilla-boxscore}/`, `web/lib/api/partidos.ts`, `web/lib/minutos.ts`,
+  `web/e2e/partidos.spec.ts`.
 
 #### US-241 — Importar Planillas de Partido en la Interfaz Nueva
 

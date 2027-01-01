@@ -16,7 +16,7 @@ test("sin club, Jugadores lleva a crear el primero y despues se puede usar", asy
 
   await expect(page).toHaveURL("/inicio/");
   await expect(page.getByRole("banner")).toContainText(nombre);
-  await page.getByRole("link", { name: "Jugadores" }).click();
+  await page.getByRole("banner").getByRole("link", { name: "Jugadores" }).click();
   await expect(page).toHaveURL("/jugadores/");
 });
 
