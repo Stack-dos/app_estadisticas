@@ -9,6 +9,7 @@ import {
   jugo,
   numeros,
   puntosDe,
+  separador,
   sumar,
 } from "@/components/planilla-boxscore/modelo";
 import { textoMinutos } from "@/lib/minutos";
@@ -26,7 +27,8 @@ interface Props {
 }
 
 const TITULO = "h-10 px-1 text-center text-sm font-semibold text-muted-foreground";
-const FIJA = "sticky left-0 z-10 bg-card pr-3 text-left"; // el nombre queda a la vista al correr la tabla al costado
+// El nombre queda a la vista al correr la tabla al costado. Lleva fondo propio, asi que tambien lo cambia con su fila
+const FIJA = "sticky left-0 z-10 bg-card pr-3 pl-2 text-left group-focus-within/fila:bg-muted";
 
 /** La planilla de un equipo: una fila por jugador y abajo la suma. No guarda nada: avisa cada cambio a la pantalla. */
 export function PlanillaBoxscore({ id, equipo, rival = false, filas, errores, alCambiar }: Props) {
@@ -53,7 +55,7 @@ export function PlanillaBoxscore({ id, equipo, rival = false, filas, errores, al
                 PTS
               </th>
               {COLUMNAS.map(({ campo, sigla, nombre }) => (
-                <th key={campo} scope="col" title={nombre} className={TITULO}>
+                <th key={campo} scope="col" title={nombre} className={cn(TITULO, separador(campo))}>
                   {sigla}
                 </th>
               ))}
@@ -69,8 +71,8 @@ export function PlanillaBoxscore({ id, equipo, rival = false, filas, errores, al
               const cambiarCelda = (campo: Campo, texto: string) =>
                 alCambiar(clave, { celdas: { ...fila.celdas, [campo]: texto } });
               return (
-                <tr key={clave} className="border-t">
-                  <th scope="row" className={cn(FIJA, "font-semibold whitespace-nowrap")}>
+                <tr key={clave} className="group/fila border-t focus-within:bg-muted">
+                  <th scope="row" className={cn(FIJA, "max-w-56 min-w-36 leading-tight font-semibold")}>
                     {fila.idJugador !== null ? (
                       titulo
                     ) : (
@@ -112,7 +114,7 @@ export function PlanillaBoxscore({ id, equipo, rival = false, filas, errores, al
                     {jugo(fila) || hayTiros(fila.celdas) ? puntosDe(numeros(fila.celdas)) : ""}
                   </td>
                   {COLUMNAS.map(({ campo, sigla }) => (
-                    <td key={campo} className="px-0.5 py-1">
+                    <td key={campo} className={cn("px-0.5 py-1", separador(campo))}>
                       <Celda
                         {...celda(campo)}
                         aria-label={`${titulo}, ${sigla}`}
@@ -137,7 +139,7 @@ export function PlanillaBoxscore({ id, equipo, rival = false, filas, errores, al
                 {puntosDe(total)}
               </td>
               {COLUMNAS.map(({ campo }) => (
-                <td key={campo} className="text-center">
+                <td key={campo} className={cn("text-center", separador(campo))}>
                   {campo === "minutosJugados" ? textoMinutos(total[campo]) : total[campo]}
                 </td>
               ))}

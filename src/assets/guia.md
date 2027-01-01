@@ -36,7 +36,7 @@ Entrá a **Partidos → Cargar partido**. La carga tiene **tres pasos** (arriba 
    Si tu lista tiene 12 o menos, ya vienen todos marcados.
 3. **Tu planilla**: una fila por convocado, como en el Excel.
    - Dejá vacía la fila de quien no jugó: no se guarda.
-   - Los puntos y la fila *Equipo* se calculan solos.
+   - Los puntos y la fila *Equipo* se calculan solos, y el marcador queda siempre a la vista, arriba.
    - Pasá el mouse por una sigla (T2C, RD...) para ver qué significa.
 4. **El rival**, de dos maneras:
    - *Solo totales o resultado*: si solo sabés cuántos puntos hizo, escribí los puntos y listo.

@@ -42,12 +42,24 @@ export function PasoBoxscore({ club, rival, borrador, cambiar, ...props }: Props
 
   const lados = [
     { nombre: club.nombre, puntos: puntos[0], color: "text-marca-texto" },
-    { nombre: rival, puntos: puntos[1], color: "text-rival" },
+    { nombre: rival, puntos: puntos[1], color: "" },
   ];
   const [local, visitante] = borrador.deLocal ? lados : lados.toReversed();
 
   return (
-    <div className="space-y-8">
+    // La barra de arriba y el marcador estan fijos: el margen es para que no tapen la celda a la que se llega
+    <div className="space-y-8 [&_input]:scroll-mt-16">
+      {/* Pegado abajo de la barra, que en una ventana angosta tiene dos renglones */}
+      <div className="sticky top-35 z-20 bg-background pb-2 lg:top-21">
+        <p
+          role="status"
+          aria-label="Marcador"
+          className="flex flex-wrap items-center justify-center gap-x-3 rounded-xl bg-card px-5 py-2 text-lg font-bold"
+        >
+          {local.nombre} <span className={`cifra text-4xl ${local.color}`}>{local.puntos}</span> -{" "}
+          <span className={`cifra text-4xl ${visitante.color}`}>{visitante.puntos}</span> {visitante.nombre}
+        </p>
+      </div>
       <section className="space-y-3">
         <h2 className="text-xl font-extrabold">Tu equipo: {club.nombre}</h2>
         <Convocados borrador={borrador} jugadores={props.jugadores} cambiar={cambiar} />
@@ -109,10 +121,6 @@ export function PasoBoxscore({ club, rival, borrador, cambiar, ...props }: Props
         periodos={borrador.periodos}
         alCambiar={(periodos) => cambiar({ periodos })}
       />
-      <p role="status" aria-label="Marcador" className="flex flex-wrap items-baseline gap-x-3 text-xl font-bold">
-        {local.nombre} <span className={`cifra text-5xl ${local.color}`}>{local.puntos}</span> -{" "}
-        <span className={`cifra text-5xl ${visitante.color}`}>{visitante.puntos}</span> {visitante.nombre}
-      </p>
     </div>
   );
 }
