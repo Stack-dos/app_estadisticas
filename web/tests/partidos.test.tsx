@@ -84,6 +84,7 @@ it("Inicio muestra el ultimo partido y los promedios de los lideres", async () =
   expect(await screen.findByRole("heading", { name: "Hola, Ana" })).toBeInTheDocument();
   expect(await screen.findByText("Derrota")).toBeInTheDocument(); // el ultimo es el perdido
   expect(await screen.findByRole("row", { name: "Ana Gómez 2 17,8 4,0 1,5" })).toBeInTheDocument();
+  expect(screen.getByText("61")).toHaveClass("sr-only"); // el tablero gira, pero se lee el numero entero
   expect(screen.getByRole("link", { name: "Ver el detalle" })).toHaveAttribute("href", "/partidos/ver?id=2");
 });
 

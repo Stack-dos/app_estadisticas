@@ -20,7 +20,10 @@ interface Props<Fila> {
   vacio: { mensaje: string; accion?: ReactNode };
 }
 
-/** La tabla de todas las pantallas: numeros a la derecha y la fila que responde al mouse. Reemplaza a `tabla_datos.py`. */
+/**
+ * La tabla de todas las pantallas: numeros a la derecha y la fila que responde al mouse. Una celda puede acompañarla
+ * con `group-hover/fila:`.
+ */
 export function TablaDatos<Fila>({ nombre, columnas, filas, clave, vacio }: Props<Fila>) {
   if (filas.length === 0) {
     return (
@@ -45,7 +48,7 @@ export function TablaDatos<Fila>({ nombre, columnas, filas, clave, vacio }: Prop
         </TableHeader>
         <TableBody>
           {filas.map((fila) => (
-            <TableRow key={clave(fila)}>
+            <TableRow key={clave(fila)} className="group/fila">
               {columnas.map((columna) => (
                 <TableCell key={columna.titulo} className={alineacion(columna)}>
                   {columna.celda(fila)}

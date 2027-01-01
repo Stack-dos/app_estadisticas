@@ -69,7 +69,7 @@ export function CargaPartido({ club, idPartido }: { club: Club; idPartido: numbe
   const error = pedidos.find((pedido) => pedido.error)?.error;
   if (error) {
     return (
-      <Pagina titulo={titulo} acciones={volver}>
+      <Pagina quieta titulo={titulo} acciones={volver}>
         <AvisoError
           titulo="No se pudo abrir la planilla"
           error={error}
@@ -86,14 +86,14 @@ export function CargaPartido({ club, idPartido }: { club: Club; idPartido: numbe
     (idPartido !== null && !partido.data)
   ) {
     return (
-      <Pagina titulo={titulo}>
+      <Pagina quieta titulo={titulo}>
         <Skeleton className="h-64" />
       </Pagina>
     );
   }
   if (inscripciones.data.length === 0) {
     return (
-      <Pagina titulo={titulo} acciones={volver}>
+      <Pagina quieta titulo={titulo} acciones={volver}>
         <div className="flex flex-col items-start gap-4 rounded-xl bg-card p-6">
           <p>Tu club todavía no está inscripto en ninguna competencia. Inscribilo para poder cargar partidos.</p>
           <Button asChild>
@@ -108,13 +108,13 @@ export function CargaPartido({ club, idPartido }: { club: Club; idPartido: numbe
     : borradorNuevo(inscripciones.data);
   if (typeof inicial === "string") {
     return (
-      <Pagina titulo={titulo} acciones={volver}>
+      <Pagina quieta titulo={titulo} acciones={volver}>
         <p>{inicial}</p>
       </Pagina>
     );
   }
   return (
-    <Pagina titulo={titulo} subtitulo="Tu boxscore completo; del rival, sus totales o su boxscore.">
+    <Pagina quieta titulo={titulo} subtitulo="Tu boxscore completo; del rival, sus totales o su boxscore.">
       <Asistente
         club={club}
         inicial={inicial}

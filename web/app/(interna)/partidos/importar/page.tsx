@@ -36,7 +36,7 @@ export default function ImportarPlanillas() {
     return <Importacion competencias={competencias.data} categorias={categorias.data} />;
   }
   return (
-    <Pagina titulo="Importar planilla">
+    <Pagina quieta titulo="Importar planilla">
       {error ? (
         <AvisoError
           titulo="No se pudieron cargar las competencias y categorías"
@@ -235,7 +235,7 @@ function Importacion({ competencias, categorias }: { competencias: Competencia[]
 
   const resumen = resumenTanda(tanda);
   return (
-    <Pagina titulo="Importar planilla" subtitulo="Excel o PDF de Gesdeportiva (.xlsx, .pdf)">
+    <Pagina quieta titulo="Importar planilla" subtitulo="Excel o PDF de Gesdeportiva (.xlsx, .pdf)">
       <p className="max-w-3xl text-muted-foreground">
         Elegí una o varias planillas de partido. Cada partido se revisa y se guarda por separado: vas a completar la
         fecha y resolver los nombres que se parezcan a jugadores que ya tenés.
