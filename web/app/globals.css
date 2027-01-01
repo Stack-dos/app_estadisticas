@@ -123,7 +123,9 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.5);
 
-  --animate-entrada: entrada 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-entrada: entrada 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  --animate-rodar: rodar 1.1s cubic-bezier(0.16, 0.84, 0.24, 1) backwards;
+  --animate-barra: barra 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   --animate-camara: camara 26s ease-in-out infinite alternate;
   --animate-flash: flash 8.2s linear infinite;
 
@@ -131,6 +133,17 @@
     from {
       opacity: 0;
       transform: translateY(14px);
+    }
+  }
+  /* Solo dicen desde donde arranca: terminan en lo que ya tiene el elemento (el digito, el ancho de la barra) */
+  @keyframes rodar {
+    from {
+      transform: translateY(0);
+    }
+  }
+  @keyframes barra {
+    from {
+      width: 0;
     }
   }
   @keyframes camara {
@@ -158,6 +171,35 @@
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * Cada bloque entra cuando aparece, uno despues del otro. Va en el que los contiene: asi se anima el contenido al
+ * llegar de la API, y no la pantalla vacia que lo espera. El esqueleto de carga conserva su propia animacion.
+ */
+@utility cascada {
+  & > :not([data-slot="skeleton"]) {
+    animation: var(--animate-entrada);
+  }
+  & > :nth-child(2) {
+    animation-delay: 80ms;
+  }
+  & > :nth-child(3) {
+    animation-delay: 160ms;
+  }
+  & > :nth-child(n + 4) {
+    animation-delay: 240ms;
+  }
+}
+
+/* Los diez digitos, uno debajo del otro. En CSS y no en el HTML: no son texto de la pantalla. */
+@utility rodillo {
+  &::before {
+    content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9";
+    display: block;
+    line-height: 1;
+    white-space: pre;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -176,6 +218,7 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }

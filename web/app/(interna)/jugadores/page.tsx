@@ -61,6 +61,13 @@ const JUGADOR = {
   titulo: "Jugador",
   celda: (jugador: { nombre_completo: string }) => <span className="font-bold">{jugador.nombre_completo}</span>,
 };
+/** Del club propio: con el mouse encima, el nombre toma su color. */
+const JUGADOR_PROPIO = {
+  ...JUGADOR,
+  celda: (jugador: Jugador) => (
+    <span className="font-bold transition-colors group-hover/fila:text-marca-texto">{jugador.nombre_completo}</span>
+  ),
+};
 const ANIO = {
   titulo: "Año",
   celda: (jugador: { anioNacimiento: number | null }) => jugador.anioNacimiento ?? "—",
@@ -72,7 +79,7 @@ function Plantel({ club, busqueda }: ListaProps) {
   if (error) return <FalloLista error={error} alReintentar={() => void mutate()} />;
   if (!plantel) return <Skeleton className="h-64" />;
   const columnas: Columna<Jugador>[] = [
-    JUGADOR,
+    JUGADOR_PROPIO,
     ANIO,
     {
       titulo: "Acciones",

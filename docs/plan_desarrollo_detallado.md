@@ -2345,6 +2345,8 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
     la API aceptaba una fecha vacía.
   - **Sin club activo**, el aviso de "Mis clubes" se ve siempre, no solo al llegar desde otra sección.
   - **Los E2E corren en el CI** (Playwright, job `e2e`), con una carpeta de usuario temporal.
+  - **Las animaciones del diseño se completaron después (2027-01-01):** marcador que gira, entrada en cascada, barras de
+    los líderes y respuesta al mouse. La carga de un partido y la importación no se animan. Los gráficos son de la US-408.
 - **Queda para otras historias:** el nombre de cada jugador como link a su ficha es de la US-408.
 - **Archivos:** `web/app/`, `web/components/`, `web/e2e/`, `src/aplicacion/casos_uso/crear_jugador_en_club.py`,
   `.github/workflows/MainAction.yml`.

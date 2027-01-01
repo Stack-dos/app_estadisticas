@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -163,6 +164,7 @@ function columnas(club: string | undefined): Columna<PartidoResumen>[] {
             aria-label={`Ver ${p.clubLocal} contra ${p.clubVisitante}, ${p.fecha}`}
           >
             Ver
+            <ArrowRight aria-hidden className="transition-transform group-hover/fila:translate-x-1" />
           </Link>
         </Button>
       ),

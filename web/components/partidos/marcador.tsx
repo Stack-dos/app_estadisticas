@@ -1,5 +1,6 @@
 import { EscudoClub } from "@/components/escudo-club";
 import { Estadio } from "@/components/estadio";
+import { NumeroTablero } from "@/components/numero-tablero";
 import type { PartidoResumen } from "@/lib/api/partidos";
 import { cn } from "@/lib/utils";
 
@@ -37,7 +38,7 @@ export function Marcador({ partido, club }: { partido: PartidoResumen; club: str
       </div>
       <EscudoClub nombre={nombre} rival={nombre !== club} className="hidden h-14 sm:block" />
       <p className={cn("cifra text-6xl sm:text-8xl", nombre === club ? "text-marca-texto" : "text-rival")}>
-        {puntos ?? "—"}
+        {puntos == null ? "—" : <NumeroTablero valor={puntos} />}
       </p>
     </div>
   );
