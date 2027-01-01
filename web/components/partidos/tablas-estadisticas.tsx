@@ -2,8 +2,8 @@ import { type Columna, TablaDatos } from "@/components/tabla-datos";
 import type { FilaBoxscore, FilaTotales } from "@/lib/api/partidos";
 import { textoMinutos } from "@/lib/minutos";
 
-/** Lo que tienen en comun la fila de un jugador y la de un equipo. */
-const ESTADISTICAS: Columna<FilaBoxscore | FilaTotales>[] = [
+/** Lo que tienen en comun la fila de un jugador, la de un equipo y la de una planilla importada. */
+export const ESTADISTICAS: Columna<Omit<FilaTotales, "idClub" | "nombreClub" | "origen">>[] = [
   { titulo: "PTS", celda: (f) => <span className="font-extrabold">{f.puntos}</span>, numerica: true },
   { titulo: "T2", celda: (f) => `${f.t2c}/${f.t2l}`, numerica: true },
   { titulo: "T3", celda: (f) => `${f.t3c}/${f.t3l}`, numerica: true },

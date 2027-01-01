@@ -1,12 +1,12 @@
 "use client";
 
 import { Check, Link2, ListPlus, type LucideIcon, UserPlus } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { AvisoError } from "@/components/aviso-error";
 import { Casilla } from "@/components/casilla";
-import { Selector } from "@/components/selector";
 import { type Columna, TablaDatos } from "@/components/tabla-datos";
+import { type Elegidos, etiquetaJugador, FilaAmbiguo, resolver } from "@/components/torneos/fila-ambiguo";
 import { Button } from "@/components/ui/button";
 import { useAccion } from "@/lib/api/accion";
 import {
@@ -19,14 +19,6 @@ import {
   type VistaPrevia,
 } from "@/lib/api/torneos";
 import { cantidad, normalizar } from "@/lib/texto";
-
-type Ambiguo = VistaPrevia["ambiguos"][number];
-type Jugador = VistaPrevia["ausentes_en_archivo"][number];
-
-const OTRO = "otro";
-
-const etiquetaJugador = ({ nombre_completo, anioNacimiento }: Jugador) =>
-  anioNacimiento === null ? nombre_completo : `${nombre_completo} (${anioNacimiento})`;
 
 /**
  * Compara el titulo del archivo con el destino elegido. Es solo un aviso: Gesdeportiva nombra distinto la misma
@@ -72,14 +64,10 @@ interface Props {
 export function ContenidoVistaPrevia({ listado, destino, vista, ...props }: Props) {
   const { confirmar } = useImportacionLista();
   const { fallo, enCurso, ejecutar } = useAccion();
-  const [elegidos, setElegidos] = useState<Record<number, string>>({});
+  const [elegidos, setElegidos] = useState<Elegidos>({});
   const [otros, setOtros] = useState<number[]>([]);
 
-  const resoluciones: Record<number, number | null> = {};
-  for (const { indice } of vista.ambiguos) {
-    const valor = elegidos[indice];
-    if (valor) resoluciones[indice] = valor === OTRO ? null : Number(valor);
-  }
+  const resoluciones = resolver(vista.ambiguos, elegidos);
   const faltan = vista.ambiguos.length - Object.keys(resoluciones).length;
   const agregados = faltan ? 0 : cantidadAAgregar(vista, resoluciones) + otros.length;
   const estado = faltan
@@ -200,44 +188,6 @@ export function ContenidoVistaPrevia({ listado, destino, vista, ...props }: Prop
         </details>
       )}
     </>
-  );
-}
-
-interface FilaAmbiguoProps {
-  ambiguo: Ambiguo;
-  valor: string;
-  deshabilitado: boolean;
-  alElegir: (valor: string) => void;
-}
-
-function FilaAmbiguo({ ambiguo, valor, deshabilitado, alElegir }: FilaAmbiguoProps) {
-  const idNombre = useId();
-  const candidatos = ambiguo.candidatos.map(({ jugador, tiene_vinculo_vigente, ya_en_lista }) => ({
-    valor: String(jugador.id),
-    texto: [
-      etiquetaJugador(jugador),
-      tiene_vinculo_vigente ? "plantel actual" : "desvinculado",
-      ...(ya_en_lista ? ["ya en lista"] : []),
-    ].join(" · "),
-  }));
-  return (
-    <div className="grid items-end gap-2 md:grid-cols-[1fr_2fr]">
-      <p id={idNombre} className="md:pb-3">
-        {ambiguo.nombre_original}
-      </p>
-      <Selector
-        etiqueta="¿Quién es?"
-        aria-describedby={idNombre}
-        sinElegir="Elegí una opción"
-        disabled={deshabilitado}
-        value={valor}
-        onChange={(e) => alElegir(e.target.value)}
-        opciones={[
-          ...candidatos,
-          { valor: OTRO, texto: `Es otro jugador (dar de alta a ${ambiguo.nombre} ${ambiguo.apellido})` },
-        ]}
-      />
-    </div>
   );
 }
 

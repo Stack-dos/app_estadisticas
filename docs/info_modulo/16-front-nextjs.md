@@ -1,6 +1,6 @@
 # El front en Next.js
 
-> Cómo está armada la interfaz nueva de StatsPro y los conceptos para entenderla. Código: `web/`. Historias: US-237 a US-240.
+> Cómo está armada la interfaz nueva de StatsPro y los conceptos para entenderla. Código: `web/`. Historias: US-237 a US-241.
 > Decisión: [ADR-014](../adr/ADR-014-interfaz-web-y-escritorio.md). La API con la que habla:
 > [guía 15](15-api-local-fastapi.md).
 
@@ -132,8 +132,7 @@ Con `make web` abierto, `/muestrario` los muestra juntos. No existe en la app co
 
 **Agregar una pantalla:** crear `app/(interna)/<ruta>/page.tsx` con `<Pagina>` adentro. El menú y la barra ya vienen del
 `layout.tsx` de esa carpeta; los paréntesis de `(interna)` agrupan sin aparecer en la dirección. Si va en el menú, se
-agrega su fila en `lib/destinos.ts`. Con `conClub: true`, esa sección lleva a "Mis clubes" si no hay un club activo. Las
-secciones que todavía no se pasaron muestran `PantallaPendiente`.
+agrega su fila en `lib/destinos.ts`. Con `conClub: true`, esa sección lleva a "Mis clubes" si no hay un club activo.
 
 **Una tabla:**
 
@@ -199,6 +198,10 @@ por partido. `ConIdDePartido` lee el id de la dirección, dentro de `Suspense`: 
 
 **Subir un archivo:** no entra en un JSON, así que viaja como `FormData` (`useImportacionLista`). La API devuelve lo que
 leyó, y el front lo manda otra vez para la vista previa y para confirmar: la API no guarda nada entre un paso y otro.
+
+**Una tanda de planillas** (`components/importacion/`) es una lista de archivos, cada uno con su **estado** ("Listo para
+revisar", "Rechazado", "Importado"...). La pantalla solo dibuja esa lista. Los archivos van de a uno por pedido, con un
+`for` y `await`: así ninguno choca con el límite de tamaño de la web del Hito 5, y el que falla no frena a los demás.
 
 **La sesión decide la pantalla.** `MarcoInterno` lleva al login si no hay nadie, y `MarcoAcceso` lleva a Inicio si hay
 alguien. Por eso el login solo inicia la sesión y no navega: al cambiar la sesión, el marco redibuja y redirige solo.

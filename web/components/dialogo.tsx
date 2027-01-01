@@ -48,16 +48,19 @@ interface ConfirmacionProps extends Omit<DialogoProps, "children" | "descripcion
   /** El verbo, por ejemplo "Eliminar". Un "Sí" no dice que va a pasar. */
   boton: string;
   siFalla: string;
+  /** Lo que no entra en la descripcion, por ejemplo una lista. */
+  detalle?: ReactNode;
   alConfirmar: () => Promise<unknown>;
 }
 
 /** Pregunta antes de borrar algo. Si falla queda abierta, con el motivo. */
-export function Confirmacion({ boton, siFalla, alConfirmar, ...dialogo }: ConfirmacionProps) {
+export function Confirmacion({ boton, siFalla, detalle, alConfirmar, ...dialogo }: ConfirmacionProps) {
   const { fallo, enCurso, ejecutar } = useAccion();
   return (
     <Dialogo {...dialogo}>
       {(cerrar) => (
         <>
+          {detalle}
           {fallo && <AvisoError {...fallo} />}
           <DialogFooter>
             <Button
