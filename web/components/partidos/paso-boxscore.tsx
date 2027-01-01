@@ -63,17 +63,23 @@ export function PasoBoxscore({ club, rival, borrador, cambiar, ...props }: Props
       <section className="space-y-3">
         <h2 className="text-xl font-extrabold">Tu equipo: {club.nombre}</h2>
         <Convocados borrador={borrador} jugadores={props.jugadores} cambiar={cambiar} />
-        <p className="text-muted-foreground">
-          Dejá vacía la fila de quien no jugó: no se guarda. Los puntos y la fila Equipo se calculan solos. Con Enter y
-          las flechas pasás de celda en celda.
-        </p>
-        <PlanillaBoxscore
-          id="propia"
-          equipo={club.nombre}
-          filas={propias}
-          errores={errores.propios}
-          alCambiar={editar("propias")}
-        />
+        {propias.length === 0 ? (
+          <p className="rounded-xl bg-card p-6 text-muted-foreground">Marcá a los convocados para armar la planilla.</p>
+        ) : (
+          <>
+            <p className="text-muted-foreground">
+              Dejá vacía la fila de quien no jugó: no se guarda. Los puntos y la fila Equipo se calculan solos. Con Enter
+              y las flechas pasás de celda en celda.
+            </p>
+            <PlanillaBoxscore
+              id="propia"
+              equipo={club.nombre}
+              filas={propias}
+              errores={errores.propios}
+              alCambiar={editar("propias")}
+            />
+          </>
+        )}
       </section>
       <section className="space-y-3">
         <div className="flex flex-wrap items-center gap-4">

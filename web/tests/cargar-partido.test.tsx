@@ -61,7 +61,7 @@ async function irALaPlanilla(rival = "Unión", extra: Respuestas = {}) {
   const pedidos = mostrar(<CargarPartido />, extra);
   await userEvent.type(await screen.findByLabelText("Rival"), rival);
   await siguiente();
-  await screen.findByRole("table", { name: "Planilla de Atenas" });
+  await screen.findByRole("heading", { name: "Tu equipo: Atenas" });
   return pedidos;
 }
 const enviado = (pedidos: Request[], metodo = "POST") => pedidos.find((p) => p.method === metodo)!.json();
@@ -203,10 +203,13 @@ it("con mas de 12 en la lista hay que elegir, y no deja pasar de 12", async () =
   const lista = Array.from({ length: 13 }, (_, i) => jugador(i + 1, `Jugadora ${"ABCDEFGHIJKLM"[i]}`));
   await irALaPlanilla("Unión", { "GET /api/inscripciones/1/jugadores": { cuerpo: lista } });
   expect(screen.getByText("Convocados: 0/12")).toBeInTheDocument();
+  expect(screen.getByText("Marcá a los convocados para armar la planilla.")).toBeInTheDocument();
+  expect(screen.queryByRole("table", { name: "Planilla de Atenas" })).not.toBeInTheDocument();
   for (const { nombre_completo } of lista.slice(0, 12)) {
     await userEvent.click(screen.getByRole("checkbox", { name: nombre_completo }));
   }
   expect(screen.getByText("Convocados: 12/12")).toBeInTheDocument();
+  expect(screen.getByRole("table", { name: "Planilla de Atenas" })).toBeInTheDocument();
   expect(screen.getByRole("checkbox", { name: "Jugadora M" })).toBeDisabled();
 });
 
