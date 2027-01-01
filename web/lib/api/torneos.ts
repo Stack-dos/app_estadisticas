@@ -2,6 +2,7 @@
 
 import useSWR, { useSWRConfig } from "swr";
 
+import { conArchivo } from "@/lib/api/archivo";
 import { api, pedir } from "@/lib/api/cliente";
 import { claveInscripciones } from "@/lib/api/clubes";
 import type { ErrorApi } from "@/lib/api/errores";
@@ -137,16 +138,8 @@ export function useImportacionLista() {
   const { mutate } = useSWRConfig();
   return {
     /** Manda el archivo y vuelve su contenido. No toca la base. */
-    leer: (archivo: File): Promise<Listado> => {
-      const cuerpo = new FormData(); // un archivo no entra en un JSON: va como en un formulario
-      cuerpo.append("archivo", archivo);
-      return pedir(
-        api.POST("/api/importacion/listas/lectura", {
-          body: { archivo: archivo.name }, // solo para los tipos: lo que viaja es `cuerpo`
-          bodySerializer: () => cuerpo,
-        }),
-      );
-    },
+    leer: (archivo: File): Promise<Listado> =>
+      pedir(api.POST("/api/importacion/listas/lectura", conArchivo(archivo))),
     /** Que pasaria al confirmar. Tampoco guarda nada. */
     previsualizar: (listado: Listado, destino: Destino): Promise<VistaPrevia> =>
       pedir(api.POST("/api/importacion/listas/vista-previa", { body: { listado, ...destino } })),
