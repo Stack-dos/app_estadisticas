@@ -15,6 +15,7 @@ const BASE = {
   "GET /api/clubes/7/jugadores": { cuerpo: [JUAN, EVA] },
   "GET /api/jugadores": { cuerpo: [{ ...JUAN, club: "Atenas" }, { ...EVA, club: "Atenas" }, LIBRE] },
   "GET /api/jugadores/busqueda": { cuerpo: [] },
+  "GET /api/jugadores/duplicados": { cuerpo: [] },
 };
 
 async function mostrar(extra: Parameters<typeof simularApi>[0] = {}) {
@@ -160,4 +161,63 @@ it("si el jugador tiene partidos no se elimina y dice por que", async () => {
   await userEvent.click(await boton("Eliminar a Juan Pérez"));
   await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Eliminar" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Tiene partidos.");
+});
+
+describe("fusionar", () => {
+  const OTRO_JUAN = { id: 4, nombre_completo: "JUAN PEREZ", anioNacimiento: null, club: "Pesca" };
+  const PREVIA = { partidos: 3, vinculos: 1, listas: 0, partidos_en_comun: [], club_que_deja: "Pesca" };
+  const CON_DUPLICADOS = {
+    "GET /api/jugadores/duplicados": { cuerpo: [{ uno: { ...JUAN, club: "Atenas" }, otro: OTRO_JUAN }] },
+    "GET /api/jugadores/1/fusion": { cuerpo: PREVIA },
+  };
+  const verTodos = () => userEvent.click(screen.getByRole("radio", { name: "En todos los clubes" }));
+  const confirmar = () => within(screen.getByRole("dialog")).getByRole("button", { name: "Fusionar" });
+
+  it("sin duplicados no muestra la seccion", async () => {
+    await mostrar();
+    await verTodos();
+    await screen.findByText("Leo Ruiz");
+    expect(screen.queryByText("Posibles duplicados")).not.toBeInTheDocument();
+  });
+
+  it("desde un duplicado muestra que se mueve, y lo fusiona", async () => {
+    const pedidos = await mostrar({ ...CON_DUPLICADOS, "POST /api/jugadores/1/fusion": { cuerpo: JUAN } });
+    await verTodos();
+    await userEvent.click(await boton("Fusionar los dos Juan Pérez"));
+    expect(await screen.findByText(/pasan 3 partidos, 1 vínculo con clubes y 0 listas/)).toBeInTheDocument();
+    expect(screen.getByText(/queda en Atenas y su paso por Pesca se cierra/)).toBeInTheDocument();
+    await userEvent.click(confirmar());
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await enviado(pedidos, "POST")).toEqual({ idAbsorbido: 4 });
+    expect(pedidos.filter((p) => p.url.endsWith("/duplicados"))).toHaveLength(2);
+  });
+
+  it("si jugaron el mismo partido dice cual y no deja; al elegir el otro pide su vista previa", async () => {
+    const partidos_en_comun = ["2026-05-10: Atenas vs Pesca"];
+    const pedidos = await mostrar({
+      ...CON_DUPLICADOS,
+      "GET /api/jugadores/1/fusion": { cuerpo: { ...PREVIA, partidos_en_comun } },
+      "GET /api/jugadores/4/fusion": { cuerpo: { ...PREVIA, partidos_en_comun } },
+    });
+    await verTodos();
+    await userEvent.click(await boton("Fusionar los dos Juan Pérez"));
+    expect(await screen.findByText("2026-05-10: Atenas vs Pesca")).toBeInTheDocument();
+    expect(confirmar()).toBeDisabled();
+    await userEvent.click(screen.getByRole("radio", { name: /JUAN PEREZ/ }));
+    await waitFor(() => expect(pedidos.some((p) => p.url.endsWith("/4/fusion?idAbsorbido=1"))).toBe(true));
+  });
+
+  it("uno mal escrito se busca a mano", async () => {
+    await mostrar({ "GET /api/jugadores/3/fusion": { cuerpo: { ...PREVIA, club_que_deja: null } } });
+    await verTodos();
+    await userEvent.click(await boton("Fusionar a Leo Ruiz con otro"));
+    const dialogo = within(screen.getByRole("dialog"));
+    await userEvent.type(dialogo.getByLabelText("Buscar al otro jugador"), "leo");
+    expect(dialogo.getByText("No se encontraron otros jugadores con ese nombre.")).toBeInTheDocument();
+    await userEvent.clear(dialogo.getByLabelText("Buscar al otro jugador"));
+    await userEvent.type(dialogo.getByLabelText("Buscar al otro jugador"), "sosa");
+    await userEvent.click(dialogo.getByRole("button", { name: /Eva Sosa/ }));
+    expect(await screen.findByText(/pasan 3 partidos/)).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Leo Ruiz/ })).toBeChecked();
+  });
 });

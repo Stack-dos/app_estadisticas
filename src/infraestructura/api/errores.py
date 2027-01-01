@@ -48,6 +48,7 @@ ESTADO_POR_ERROR: dict[type[ex.ErrorDeDominio], int] = {
     ex.CategoriaEnUsoError: 409,
     ex.InscripcionEnUsoError: 409,
     ex.JugadorEnUsoError: 409,
+    ex.JugadoresConPartidoEnComunError: 409,
     ex.ClubEnUsoError: 409,
     ex.PartidoYaCargadoError: 409,
     ex.JugadorNoPerteneceAlClubError: 422,
