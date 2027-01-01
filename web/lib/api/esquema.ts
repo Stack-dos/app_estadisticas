@@ -299,6 +299,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jugadores/duplicados": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar Duplicados
+         * @description Pares de jugadores que se llaman igual y podrian ser la misma persona.
+         */
+        get: operations["listar_duplicados"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jugadores/{id_jugador}": {
         parameters: {
             query?: never;
@@ -354,6 +374,30 @@ export interface paths {
          * @description Da de baja al jugador de su club actual. No es un DELETE: el vinculo queda en la historia, con su fecha.
          */
         post: operations["desvincular_jugador"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jugadores/{id_jugador}/fusion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ver Fusion
+         * @description Que pasaria al fusionar, sin hacerlo. El del path es el que queda.
+         */
+        get: operations["ver_fusion"];
+        put?: never;
+        /**
+         * Fusionar Jugadores
+         * @description Pasa todo lo del absorbido al del path y lo elimina. Si jugaron un mismo partido, no se puede (409).
+         */
+        post: operations["fusionar_jugadores"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1289,6 +1333,11 @@ export interface components {
             /** Masmenos */
             masMenos?: number | null;
         };
+        /** FusionPedido */
+        FusionPedido: {
+            /** Idabsorbido */
+            idAbsorbido: number;
+        };
         /**
          * ImportarListaPedido
          * @description `resoluciones` va de `indice` del ambiguo a `idJugador`, o a `null` si es otro jugador y hay que crearlo.
@@ -1587,6 +1636,14 @@ export interface components {
         OmitirVersionPedido: {
             /** Tag */
             tag: string;
+        };
+        /**
+         * ParDuplicadoDTO
+         * @description Sale de ListarJugadoresDuplicadosUseCase: dos jugadores que se llaman igual (US-234).
+         */
+        ParDuplicadoDTO: {
+            uno: components["schemas"]["JugadorConClubDTO"];
+            otro: components["schemas"]["JugadorConClubDTO"];
         };
         /**
          * PartidoDTO
@@ -1958,6 +2015,25 @@ export interface components {
             fechaDesde: string;
             /** Fechahasta */
             fechaHasta: string | null;
+        };
+        /**
+         * VistaPreviaFusionDTO
+         * @description Sale de FusionarJugadoresUseCase.vista_previa(): que pasaria al fusionar, sin hacerlo (US-234).
+         *
+         *     `partidos`, `vinculos` y `listas` son los que pasan al que queda. Si `partidos_en_comun` trae alguno, no se
+         *     puede fusionar. `club_que_deja` es el club actual del absorbido cuando el que queda esta en otro.
+         */
+        VistaPreviaFusionDTO: {
+            /** Partidos */
+            partidos: number;
+            /** Vinculos */
+            vinculos: number;
+            /** Listas */
+            listas: number;
+            /** Partidos En Comun */
+            partidos_en_comun: string[];
+            /** Club Que Deja */
+            club_que_deja: string | null;
         };
         /**
          * VistaPreviaListaPedido
@@ -3517,6 +3593,80 @@ export interface operations {
             };
         };
     };
+    listar_duplicados: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParDuplicadoDTO"][];
+                };
+            };
+            /** @description Falta el token o la sesión */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description No existe */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description Choca con algo que ya está guardado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description Un dato no sirve */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description Error inesperado */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description La base no pudo guardar */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+        };
+    };
     editar_jugador: {
         parameters: {
             query?: never;
@@ -3773,6 +3923,164 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VinculoDTO"];
+                };
+            };
+            /** @description Falta el token o la sesión */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description No existe */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description Choca con algo que ya está guardado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description Un dato no sirve */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description Error inesperado */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description La base no pudo guardar */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+        };
+    };
+    ver_fusion: {
+        parameters: {
+            query: {
+                idAbsorbido: number;
+            };
+            header?: never;
+            path: {
+                id_jugador: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VistaPreviaFusionDTO"];
+                };
+            };
+            /** @description Falta el token o la sesión */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description No existe */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description Choca con algo que ya está guardado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description Un dato no sirve */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description Error inesperado */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+            /** @description La base no pudo guardar */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorRespuesta"];
+                };
+            };
+        };
+    };
+    fusionar_jugadores: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id_jugador: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FusionPedido"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JugadorDTO"];
                 };
             };
             /** @description Falta el token o la sesión */

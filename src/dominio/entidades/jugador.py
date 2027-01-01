@@ -82,3 +82,35 @@ class JugadorConClub:
 
     jugador: Jugador
     nombreClub: str | None
+
+
+def fusionar_vinculos(del_que_queda: list[JugadorClub], del_absorbido: list[JugadorClub]) -> list[JugadorClub]:
+    """
+    Une los vinculos de dos jugadores que son la misma persona (US-234), con un solo vinculo vigente como maximo.
+
+    Manda el vigente del que queda. Si el absorbido esta en el mismo club, queda uno solo desde la fecha mas vieja;
+    si esta en otro, ese vinculo se cierra. Si el que queda no tiene club, se conserva el vigente del absorbido.
+
+    Args:
+        del_que_queda (list[JugadorClub]): Vinculos del jugador que queda.
+        del_absorbido (list[JugadorClub]): Vinculos del jugador que desaparece.
+
+    Returns:
+        list[JugadorClub]: Vinculos nuevos del que queda, sin repetir club y fecha de inicio. No llevan `idJugador`.
+    """
+    vigente = next((v for v in del_que_queda if v.fechaHasta is None), None)
+    hasta: dict[tuple[int | None, str], str | None] = {(v.idClub, v.fechaDesde): v.fechaHasta for v in del_que_queda}
+    for v in del_absorbido:
+        desde, fin = v.fechaDesde, v.fechaHasta
+        if fin is None and vigente is not None:
+            if v.idClub == vigente.idClub:
+                del hasta[vigente.idClub, vigente.fechaDesde]
+                desde = min(desde, vigente.fechaDesde)
+            else:
+                fin = max(desde, vigente.fechaDesde)
+        clave = (v.idClub, desde)
+        if clave in hasta:
+            otro = hasta[clave]
+            fin = None if fin is None or otro is None else max(fin, otro)
+        hasta[clave] = fin
+    return [JugadorClub(fechaDesde=d, fechaHasta=h, idClub=c) for (c, d), h in hasta.items()]

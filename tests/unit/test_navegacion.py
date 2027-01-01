@@ -26,6 +26,7 @@ from aplicacion.casos_uso.eliminar_competencia import EliminarCompetenciaUseCase
 from aplicacion.casos_uso.eliminar_inscripcion import EliminarInscripcionUseCase
 from aplicacion.casos_uso.eliminar_jugador import EliminarJugadorUseCase
 from aplicacion.casos_uso.eliminar_partido import EliminarPartidoUseCase
+from aplicacion.casos_uso.fusionar_jugadores import FusionarJugadoresUseCase
 from aplicacion.casos_uso.habilitar_categoria_competencia import HabilitarCategoriaEnCompetenciaUseCase
 from aplicacion.casos_uso.importar_lista_buena_fe import ImportarListaBuenaFeUseCase
 from aplicacion.casos_uso.importar_planilla_partido import ImportarPlanillaPartidoUseCase
@@ -38,6 +39,7 @@ from aplicacion.casos_uso.listar_clubes_usr import ListarClubesUsuarioUseCase
 from aplicacion.casos_uso.listar_competencias import ListarCompetenciasUseCase
 from aplicacion.casos_uso.listar_inscripciones_club import ListarInscripcionesClubUseCase
 from aplicacion.casos_uso.listar_jugador_club import ListarJugadoresClubUseCase
+from aplicacion.casos_uso.listar_jugadores_duplicados import ListarJugadoresDuplicadosUseCase
 from aplicacion.casos_uso.listar_jugadores_todos import ListarJugadoresTodosUseCase
 from aplicacion.casos_uso.listar_lideres_club import ListarLideresClubUseCase
 from aplicacion.casos_uso.listar_lista_buena_fe import ListarListaBuenaFeUseCase
@@ -194,6 +196,8 @@ def deps():
         listar_jugadores_todos_uc=MagicMock(spec=ListarJugadoresTodosUseCase, **{"ejecutar.return_value": []}),
         editar_jugador_uc=MagicMock(spec=EditarJugadorUseCase),
         eliminar_jugador_uc=MagicMock(spec=EliminarJugadorUseCase),
+        listar_jugadores_duplicados_uc=MagicMock(spec=ListarJugadoresDuplicadosUseCase),
+        fusionar_jugadores_uc=MagicMock(spec=FusionarJugadoresUseCase),
         listar_partidos_uc=MagicMock(spec=ListarPartidosPorClubUseCase, **{"ejecutar.return_value": []}),
         obtener_boxscore_uc=MagicMock(spec=ObtenerBoxscorePartidoUseCase, **{"ejecutar.return_value": []}),
         obtener_totales_uc=MagicMock(spec=ObtenerTotalesPartidoUseCase, **{"ejecutar.return_value": []}),

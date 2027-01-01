@@ -44,3 +44,45 @@ test("cargar un jugador, corregirlo, darlo de baja y volver a sumarlo sin duplic
   await expect(fila("Juan")).toHaveCount(1);
   await expect(page.getByRole("dialog")).toBeHidden();
 });
+
+test("fusionar a dos que se llaman igual y a uno mal escrito", async ({ page, api }) => {
+  await api.registrar();
+  await api.usarClubNuevo();
+  const apellido = `Pérez ${randomUUID().slice(0, 8)}`;
+  await page.goto("/jugadores/");
+
+  async function darDeAlta(nombre: string, anio = "") {
+    await page.getByRole("button", { name: "Nuevo jugador" }).click();
+    await page.getByLabel("Nombre", { exact: true }).fill(nombre);
+    await page.getByLabel("Apellido").fill(apellido);
+    await page.getByLabel("Año de nacimiento").fill(anio);
+    await page.getByRole("button", { name: "Registrar jugador" }).click();
+  }
+  const fila = (nombre: string) => page.getByRole("row", { name: `${nombre} ${apellido}` });
+  const dialogo = page.getByRole("dialog");
+
+  await darDeAlta("Lucas");
+  await expect(fila("Lucas")).toBeVisible();
+  await darDeAlta("LUCAS", "2010");
+  await page.getByRole("button", { name: "Es otra persona: crearlo" }).click();
+  await darDeAlta("Lcuas");
+  await expect(fila("Lcuas")).toBeVisible();
+  await page.getByRole("radio", { name: "En todos los clubes" }).check();
+
+  await page.getByRole("button", { name: new RegExp(`^Fusionar los dos Lucas ${apellido}`, "i") }).click();
+  await dialogo.getByRole("radio", { name: `Lucas ${apellido}`, exact: false }).first().check();
+  await expect(dialogo.getByText("1 vínculo con clubes")).toBeVisible();
+  await dialogo.getByRole("button", { name: "Fusionar" }).click();
+  await expect(dialogo).toBeHidden();
+  await expect(page.getByRole("button", { name: /^Fusionar los dos/ })).toHaveCount(0);
+  await expect(fila("Lucas")).toHaveCount(1);
+  await expect(fila("Lucas")).toContainText("2010"); // el año del que lo tenia
+
+  await page.getByRole("button", { name: new RegExp(`^Fusionar a Lucas ${apellido} con otro`, "i") }).click();
+  await dialogo.getByLabel("Buscar al otro jugador").fill(`lcuas ${apellido}`);
+  await dialogo.getByRole("button", { name: `Lcuas ${apellido}` }).click();
+  await dialogo.getByRole("button", { name: "Fusionar" }).click();
+  await expect(dialogo).toBeHidden();
+  await expect(fila("Lcuas")).toHaveCount(0);
+  await expect(fila("Lucas")).toHaveCount(1);
+});

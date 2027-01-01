@@ -161,6 +161,12 @@ class JugadorEnUsoError(ErrorDeDominio):
     pass
 
 
+class JugadoresConPartidoEnComunError(ErrorDeDominio):
+    """Se lanza al fusionar dos jugadores que jugaron el mismo partido: no pueden ser la misma persona (US-234)."""
+
+    pass
+
+
 class ClubEnUsoError(ErrorDeDominio):
     """Se lanza al eliminar o renombrar un club con partidos cargados o que es club propio de un usuario (US-114)."""
 

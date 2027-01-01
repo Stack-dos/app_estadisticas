@@ -1,14 +1,16 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { Merge, Search } from "lucide-react";
 import { useState } from "react";
 
 import { AvisoError } from "@/components/aviso-error";
 import { DarDeBaja, EditarJugador, EliminarJugador } from "@/components/jugadores/acciones-jugador";
 import { AltaJugador } from "@/components/jugadores/alta-jugador";
+import { FusionarJugador, PosiblesDuplicados } from "@/components/jugadores/fusionar-jugador";
 import { Opciones } from "@/components/opciones";
 import { Pagina } from "@/components/pagina";
 import { type Columna, TablaDatos } from "@/components/tabla-datos";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { type Club, usePlantel } from "@/lib/api/clubes";
@@ -109,19 +111,40 @@ function Todos({ club, busqueda }: ListaProps) {
     { titulo: "Club actual", celda: (jugador) => jugador.club ?? "Sin club" },
     {
       titulo: "Acciones",
-      // Es una lista de consulta. Solo se borra al que no tiene club: los demas, desde el suyo
-      celda: (jugador) => !jugador.club && <EliminarJugador club={club} jugador={jugador} />,
+      // Solo se borra al que no tiene club: los demas, desde el suyo
+      celda: (jugador) => (
+        <div className="flex justify-end">
+          <FusionarJugador
+            club={club}
+            jugador={jugador}
+            disparador={
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`Fusionar a ${jugador.nombre_completo} con otro`}
+                title="Fusionar con otro"
+              >
+                <Merge aria-hidden />
+              </Button>
+            }
+          />
+          {!jugador.club && <EliminarJugador club={club} jugador={jugador} />}
+        </div>
+      ),
       numerica: true,
     },
   ];
   return (
-    <TablaDatos
-      nombre="Jugadores de todos los clubes"
-      columnas={columnas}
-      filas={jugadores.filter((jugador) => coincide(jugador.nombre_completo, busqueda))}
-      clave={(jugador) => jugador.id}
-      vacio={{ mensaje: jugadores.length ? SIN_COINCIDENCIAS : "Todavía no hay jugadores cargados." }}
-    />
+    <>
+      <PosiblesDuplicados club={club} />
+      <TablaDatos
+        nombre="Jugadores de todos los clubes"
+        columnas={columnas}
+        filas={jugadores.filter((jugador) => coincide(jugador.nombre_completo, busqueda))}
+        clave={(jugador) => jugador.id}
+        vacio={{ mensaje: jugadores.length ? SIN_COINCIDENCIAS : "Todavía no hay jugadores cargados." }}
+      />
+    </>
   );
 }
 
