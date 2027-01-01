@@ -27,6 +27,7 @@ aplicación, la base de datos, los tests y las herramientas de calidad. Para ent
 - **Git**, para clonar el repositorio.
 - **[uv](https://docs.astral.sh/uv/)**, la herramienta que instala Python y las dependencias del proyecto. Reemplaza a `pip` y a `python -m venv`: crea el entorno virtual y instala las versiones exactas
   de cada librería (las fijadas en `uv.lock`) con un solo comando. Si no tenés Python ≥ 3.12, uv lo descarga solo.
+- **Node 24.15 o más nuevo**, para compilar la interfaz (`web/`).
 - *(Opcional)* **Docker**, solo si querés correr los tests en un contenedor.
 
 **Instalar uv** (una sola vez):
@@ -45,6 +46,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 git clone https://github.com/nicopinera/app_estadisticas.git
 cd app_estadisticas
 uv sync
+cd web && npm ci && npm run build
 ```
 
 `uv sync` lee `pyproject.toml` y `uv.lock`, crea la carpeta `.venv/` con Python y deja instaladas **todas** las dependencias (las de la app y las de desarrollo: pytest, ruff, mypy).
@@ -63,13 +65,19 @@ uv run pytest -q
 Desde la **raíz del repositorio**:
 
 ```bash
-uv run python src/main.py
+make app                       # compila la interfaz y abre la aplicación completa, sobre una COPIA de tus datos
+uv run python src/main.py      # abre la aplicación sobre tus datos reales (usa la última interfaz compilada)
 ```
 
-Se abre la ventana en la pantalla de inicio de sesión. El programa queda corriendo hasta que se cierra la ventana.
+Las dos abren la misma ventana que la app instalada. El programa queda corriendo hasta que se cierra la ventana.
 
-- **Primera vez:** Flet descarga su cliente de escritorio (la ventana) y tarda unos segundos más. La base de datos (`~/.statspro/estadisticas.db`, en la carpeta de tu usuario; ver la sección 5) también se crea sola, con
-  todas sus tablas. No hay nada que preparar antes.
+- **`make app` es para probar sin miedo.** Copia `~/.statspro/` a una carpeta temporal (la dirección sale en la terminal) y trabaja ahí: podés
+  cargar, editar y borrar. La copia se rehace cada vez que lo corrés, así que lo que hagas se pierde. Sin `make`:
+  `cd web && npm run build && cd .. && uv run python empaquetado/probar.py`.
+- **La interfaz se compila aparte:** si cambiaste algo en `web/` y no lo ves, falta `npm run build` (`make app` ya lo hace).
+- **Primera vez:** la base de datos (`~/.statspro/estadisticas.db`, en la carpeta de tu usuario; ver la sección 5) se crea sola, con todas sus tablas.
+- **Linux:** la ventana usa GTK y WebKit del sistema: `sudo apt install gir1.2-gtk-3.0 gir1.2-webkit2-4.1`, y para que `uv sync` compile PyGObject,
+  `gcc pkg-config libcairo2-dev libgirepository-2.0-dev` (Ubuntu 24.04 o más nuevo).
 - **Desde WSL:** hace falta WSLg (el soporte gráfico de WSL en Windows 11). Si la ventana no aparece, abrí la app desde Windows, con su propio entorno (ver la sección 9).
 
 **Como comando instalado (opcional):** para abrirla desde cualquier carpeta, instalala en modo editable desde la raíz del repo:
@@ -86,9 +94,9 @@ Al ser editable, usa el código de esta carpeta y la **misma** base que `uv run`
 
 ---
 
-### La API local (en desarrollo)
+### La API local
 
-La interfaz nueva (épica H2-E4) va a hablar con una API que corre en la misma PC. Todavía no la usa la app, pero se puede levantar sola:
+La interfaz habla con una API que corre en la misma PC. La app la levanta sola; para probarla aparte:
 
 ```bash
 make api        # o: cd src && uv run python -m infraestructura.api.servidor
@@ -98,14 +106,14 @@ Imprime la dirección, que cambia en cada arranque, y el **token**. En `/docs` e
 y probá cada endpoint con "Try it out". **Trabaja sobre tu base real** (`~/.statspro/estadisticas.db`): lo que crees o borres ahí queda. Cómo funciona,
 en [docs/info_modulo/15-api-local-fastapi.md](docs/info_modulo/15-api-local-fastapi.md).
 
-### La interfaz nueva (en desarrollo)
+### La interfaz en el navegador, para desarrollar
 
 ```bash
 cd web && npm ci && cd ..   # la primera vez (Node 24.15 o más nuevo)
 make web                    # o: cd src && uv run python -m infraestructura.api.desarrollo
 ```
 
-Levanta la API y el front juntos e imprime la dirección para abrir en el navegador; el token ya va adentro. **Usa tu base real**, igual que `make api`.
+Levanta la API y el front juntos, con recarga al guardar, e imprime la dirección para abrir en el navegador; el token ya va adentro. **Usa tu base real**, igual que `make api`.
 Cómo funciona, en [docs/info_modulo/16-front-nextjs.md](docs/info_modulo/16-front-nextjs.md).
 
 ## 3. Qué se puede hacer hoy
@@ -168,6 +176,7 @@ La aplicación no se cierra por un error: después de cualquiera de estos mensaj
 | Logs | `~/.statspro/logs/app.log` (rota a los 10 MB, conserva 5 archivos). Una línea JSON por evento (ver abajo) |
 | Copias antes de actualizar la base | `~/.statspro/backups/antes-de-migrar-*.db` (US-208): una por cada actualización de la base, se guardan las últimas 5 |
 | Sesión recordada ("Recordarme") | `~/.statspro/session.json`, en la carpeta de tu usuario del sistema operativo (en Windows, `C:\Users\<usuario>\.statspro\`). Guarda id de usuario, email y club activo; nunca la contraseña |
+| Otra carpeta para todo lo anterior | `STATSPRO_DATOS=<carpeta>` (variable de entorno). Es lo que usa `make app` para no tocar tus datos |
 | Rutas y scripts SQL | `src/config/rutas.py` y `src/infraestructura/persistencia/sql/` |
 
 Todo lo que la app escribe vive en `~/.statspro/`, también cuando se trabaja desde el repo (US-109): instalada, la app no puede escribir en su
@@ -178,7 +187,7 @@ propia carpeta, y así una reinstalación no pisa los datos. Windows y WSL tiene
 Cada línea de `app.log` es un JSON:
 
 ```json
-{"ts": "2026-11-27T23:10:04.512+00:00", "nivel": "INFO", "logger": "infraestructura.ui.flet.errores",
+{"ts": "2026-11-27T23:10:04.512+00:00", "nivel": "INFO", "logger": "infraestructura.api.errores",
  "mensaje": "Fin de clubes.crear: ok", "correlation_id": "b92b...", "accion": "clubes.crear",
  "evento": "accion_fin", "pantalla": "clubes", "resultado": "ok", "duracion_ms": 3.1}
 ```
@@ -378,12 +387,12 @@ El resultado esperado es `No known vulnerabilities found`. Después de agregar o
 | Síntoma | Causa probable | Solución |
 | --- | --- | --- |
 | `uv: command not found` | uv no está instalado o la terminal no se reinició | Instalar uv (sección 1) y abrir una terminal nueva |
-| `ModuleNotFoundError: flet` (o `openpyxl`, `pytest`…) | Se está usando otro Python, no el entorno del proyecto | Ejecutar siempre con `uv run ...`, y `uv sync` si falta instalar |
+| `ModuleNotFoundError: webview` (o `openpyxl`, `pytest`…) | Se está usando otro Python, no el entorno del proyecto | Ejecutar siempre con `uv run ...`, y `uv sync` si falta instalar |
 | `AttributeError: module 'config.rutas' has no attribute 'LOG_DIR'` | Hay un paquete `config` de terceros instalado en tu Python global que tapa al del proyecto | Usar `uv run ...` (el entorno del proyecto no lo tiene) |
 | `error: failed to remove file ... .venv\lib64` (o el entorno deja de andar al alternar entre Windows y WSL) | La carpeta del proyecto la usan Windows **y** WSL, y cada sistema necesita su **propio** entorno virtual: uno intenta recrear el `.venv` del otro y lo deja a medias | Que uno de los dos use un entorno fuera del proyecto: en WSL, `export UV_PROJECT_ENVIRONMENT=~/.venvs/app_estadisticas` (por ejemplo en `~/.bashrc`) y después `uv sync`. Para reparar un `.venv` roto, borrarlo **desde el mismo sistema que lo creó** y correr `uv sync` |
-| La primera vez la ventana tarda en aparecer | Flet está descargando su cliente de escritorio | Esperar: pasa una sola vez |
+| La ventana dice que falta un componente de Microsoft | Windows no tiene WebView2, el navegador que va adentro de la ventana | Tocar el botón del aviso: abre la descarga de Microsoft. El instalador de StatsPro lo pone solo |
 | La ventana no aparece desde WSL | WSL sin soporte gráfico (WSLg) | Abrir la app desde Windows |
-| `Installing flet-desktop ...` al abrir la app | El entorno no tiene `flet-desktop` (por ejemplo, un `.venv` viejo) | `uv sync`: la dependencia es `flet[desktop]` y queda fijada en `uv.lock` |
+| La app abre con una interfaz vieja, o avisa que falta la interfaz | No se compiló el front | `cd web && npm run build` |
 | `Ocurrió un error inesperado` en un formulario | Un bug: el detalle está en `logs/app.log` | Reportarlo con el log |
 | Los acentos o la `ñ` se ven raros en los logs de la consola de Windows | Codificación de la consola | Ejecutar con `PYTHONUTF8=1` (o `chcp 65001` en cmd) |
 | Al abrir la app entra directo con otro usuario o sin pedir login | Quedó una sesión recordada ("Recordarme") | "Cerrar sesión", o borrar `~/.statspro/session.json` |
@@ -499,6 +508,18 @@ Cuando ya está en `develop` la última historia de la épica:
 
    Si choca en `CHANGELOG.md`, van las dos secciones. PR a `develop` con **merge commit** (no _squash_).
 
+### Armar el ejecutable en tu PC
+
+Sirve para probar el empaquetado sin sacar una versión. Queda en `dist/StatsPro/`, y usa **tus datos reales** salvo que definas `STATSPRO_DATOS`.
+
+```bash
+cd web && npm run build && cd ..
+uv run --python 3.14 --group empaquetado pyinstaller empaquetado/statspro.spec --noconfirm
+```
+
+El instalador de Windows y el `.deb` salen de esa carpeta: los comandos están al principio de `empaquetado/windows/statspro.iss` y de
+`empaquetado/linux/armar_deb.sh`.
+
 ### Si el workflow falla
 
 Si falla `etiquetar.yml`, el tag todavía no existe: se corrige con un PR (la versión embebida o el changelog) y al mergearlo se
@@ -510,7 +531,7 @@ reintenta solo. Si el tag se creó pero `release.yml` no arrancó: `gh workflow 
 | --- | --- | --- |
 | `version` | El tag no coincide con `version` de `pyproject.toml` o con `VERSION` de `src/config/version.py` | Borrar el tag (`git push --delete origin vX.Y.Z && git tag -d vX.Y.Z`), corregir con un PR a `main`; al mergearlo se vuelve a crear |
 | `tests-linux` / `tests-windows` | Un test que falla con Python 3.14 (el que va adentro del paquete) | Corregir con un PR; nuevo `-rc` |
-| `build-windows` / `build-linux` | `flet build`, Inno Setup o el `.deb` | Leer el log del paso que falló; corregir con un PR; nuevo `-rc` |
+| `build-windows` / `build-linux` | `npm run build`, PyInstaller, Inno Setup o el `.deb` | Leer el log del paso que falló; corregir con un PR; nuevo `-rc` |
 | `publicar` | Falta la sección `## [X.Y.Z]` en `CHANGELOG.md` | Borrar el tag y PR a `main` con la sección; al mergearlo se vuelve a crear |
 
 Un tag que **ya publicó** una versión no se reusa: si hay que corregirla, sale la siguiente (`vX.Y.Z+1`, ver "Hotfix" en el PRD).

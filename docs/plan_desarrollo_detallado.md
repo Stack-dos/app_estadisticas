@@ -2430,8 +2430,16 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   - **AC4:** se borran `src/infraestructura/ui/flet/` y la dependencia de Flet, y `version.py` deja
     de mencionar `flet build`.
 - **Testing Mínimo:** el AC14 de la US-109 con el binario nuevo, sobre una base de la v1.1.0.
-- **Archivos:** `.github/workflows/release.yml`, `empaquetado/`, `pyproject.toml`/`uv.lock`,
-  `src/main.py`, `src/config/version.py`, `RUNBOOK.md`.
+- **Decisiones (2027-01-01):**
+  - **Dos PR:** primero la app nueva y su instalador; después, el borrado de Flet.
+  - **Si falta WebView2, el instalador lo pone solo.** Lleva adentro el instalador chico de Microsoft (2 MB), que necesita internet.
+    Sin internet, la app lo explica al abrirla y ofrece un botón. La versión completa sumaba más de 100 MB para todos.
+  - **Python 3.14 adentro del paquete**, el mismo que prueba `release.yml`.
+  - **En Linux, GTK y WebKit los pone el sistema**, como dependencias del `.deb`. Pide Ubuntu 24.04 o Debian 13 en adelante.
+  - **`make app` trabaja sobre una copia** de los datos, para probar todo sin riesgo.
+- **Archivos:** `src/infraestructura/escritorio.py`, `src/infraestructura/api/front.py`, `src/main.py`,
+  `web/components/aviso-version.tsx`, `empaquetado/`, `.github/workflows/release.yml`, `pyproject.toml`/`uv.lock`,
+  `src/config/version.py`, `RUNBOOK.md`.
 
 ### Épica H2-E2: Motor Estadístico Avanzado (v1.3.0)
 
