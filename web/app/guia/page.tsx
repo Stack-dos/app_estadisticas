@@ -4,7 +4,7 @@ import Markdown, { type Components } from "react-markdown";
 
 import { MarcoGuia } from "@/components/marco-guia";
 
-/** El manual, el mismo archivo que muestra Flet. Se lee al compilar: queda escrito en el HTML. */
+/** El manual de uso. Se lee al compilar: queda escrito en el HTML. */
 const GUIA = "../src/assets/guia.md";
 
 const ESTILOS: Components = {

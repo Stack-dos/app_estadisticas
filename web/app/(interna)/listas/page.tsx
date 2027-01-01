@@ -32,7 +32,7 @@ const SIN_INSCRIPCIONES = "Tu club todavía no está inscripto en ningún torneo
 const LISTA_VACIA =
   "Esta lista todavía no tiene jugadores. Marcalos en «Habilitar jugadores» o importá el archivo de la liga.";
 
-/** Las listas de buena fe del club activo: ver, habilitar, quitar, importar. Es la pantalla de Flet `lista_buena_fe_screen.py`. */
+/** Las listas de buena fe del club activo: ver, habilitar, quitar, importar. */
 export default function Listas() {
   const club = useSesion().data?.club_activo;
   if (!club) return null; // el marco ya lleva a elegir uno

@@ -2437,6 +2437,8 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   - **Python 3.14 adentro del paquete**, el mismo que prueba `release.yml`.
   - **En Linux, GTK y WebKit los pone el sistema**, como dependencias del `.deb`. Pide Ubuntu 24.04 o Debian 13 en adelante.
   - **`make app` trabaja sobre una copia** de los datos, para probar todo sin riesgo.
+  - **La guía de Flet (`13-gui-flet-y-eventos.md`) queda como historia**, con un aviso arriba. Lo que este PRD dice de Flet en las
+    US anteriores tampoco se reescribe.
 - **Archivos:** `src/infraestructura/escritorio.py`, `src/infraestructura/api/front.py`, `src/main.py`,
   `web/components/aviso-version.tsx`, `empaquetado/`, `.github/workflows/release.yml`, `pyproject.toml`/`uv.lock`,
   `src/config/version.py`, `RUNBOOK.md`.

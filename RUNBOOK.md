@@ -2,7 +2,7 @@
 
 Un *runbook* es la guía práctica de **cómo se usa y se mantiene** algo: qué comandos correr, qué esperar como resultado y qué hacer cuando algo falla. Este documento cubre cómo abrir la
 aplicación, la base de datos, los tests y las herramientas de calidad. Para entender **por qué** el código está organizado como está, ver
-[docs/info_modulo/04-arquitectura.md](docs/info_modulo/04-arquitectura.md); para la interfaz gráfica, [docs/info_modulo/13-gui-flet-y-eventos.md](docs/info_modulo/13-gui-flet-y-eventos.md).
+[docs/info_modulo/04-arquitectura.md](docs/info_modulo/04-arquitectura.md); para la interfaz gráfica, [docs/info_modulo/16-front-nextjs.md](docs/info_modulo/16-front-nextjs.md).
 
 ## Índice
 
@@ -187,14 +187,14 @@ propia carpeta, y así una reinstalación no pisa los datos. Windows y WSL tiene
 Cada línea de `app.log` es un JSON:
 
 ```json
-{"ts": "2026-11-27T23:10:04.512+00:00", "nivel": "INFO", "logger": "infraestructura.api.errores",
- "mensaje": "Fin de clubes.crear: ok", "correlation_id": "b92b...", "accion": "clubes.crear",
- "evento": "accion_fin", "pantalla": "clubes", "resultado": "ok", "duracion_ms": 3.1}
+{"ts": "2026-11-27T23:10:04.512+00:00", "nivel": "INFO", "logger": "infraestructura.api.middlewares",
+ "mensaje": "Fin de POST /api/clubes: 201", "correlation_id": "b92b...", "accion": "POST /api/clubes",
+ "evento": "accion_fin", "estado_http": 201, "duracion_ms": 3.1}
 ```
 
-- **`correlation_id`**: el mismo en todo lo que pasó por un clic (pantalla, caso de uso, repositorio). Las acciones especiales son
-  `arranque` (esquema y sesión recordada) y `navegar` (cada cambio de pantalla).
-- **`evento`**: `accion_inicio` / `accion_fin` (con `resultado` `ok`, `error_dominio` o `error`, y `duracion_ms`), `error_dominio`
+- **`correlation_id`**: el mismo en todo lo que pasó por un pedido de la interfaz (API, caso de uso, repositorio). `arranque` es la acción
+  especial que migra la base y recupera la sesión recordada.
+- **`evento`**: `accion_inicio` / `accion_fin` (con `estado_http` y `duracion_ms`), `error_dominio`
   (WARNING), `error_inesperado` (ERROR, con `exc`), `login_ok`, `login_fallido`, `logout`, `set_active_club`,
   `partido_transaccion_inicio` / `partido_transaccion_fin`, y altas/ediciones/bajas (`club_creado`, `jugador_actualizado`...).
 - Contraseñas, hashes, tokens y **emails** salen como `***`.
@@ -209,13 +209,13 @@ Un valor desconocido usa el default (no impide abrir la app). Ejemplos:
 ```bash
 STATSPRO_LOG_SINK=consola STATSPRO_LOG_NIVEL=DEBUG uv run python src/main.py   # bash / WSL
 jq -c 'select(.nivel=="ERROR")' ~/.statspro/logs/app.log                       # solo errores
-jq -c 'select(.correlation_id=="b92b...")' ~/.statspro/logs/app.log            # un clic completo
+jq -c 'select(.correlation_id=="b92b...")' ~/.statspro/logs/app.log            # un pedido completo
 ```
 
 ```powershell
 $env:STATSPRO_LOG_SINK="consola"; uv run python src/main.py
 Get-Content ~/.statspro/logs/app.log | ConvertFrom-Json | Where-Object nivel -eq "ERROR"
-Get-Content ~/.statspro/logs/app.log | ConvertFrom-Json | Where-Object accion -eq "carga_partido.guardar" | Format-Table ts, evento, mensaje
+Get-Content ~/.statspro/logs/app.log | ConvertFrom-Json | Where-Object accion -eq "POST /api/partidos" | Format-Table ts, evento, mensaje
 ```
 
 Para reportar un bug: buscar la línea `error_inesperado`, copiar su `correlation_id` y adjuntar todas las líneas con ese id.

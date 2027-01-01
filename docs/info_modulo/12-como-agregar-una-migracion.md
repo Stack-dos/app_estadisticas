@@ -80,7 +80,7 @@ Notas importantes:
 
 ## 4. Cómo funciona el arranque de la app
 
-Al abrir StatsPro (`src/infraestructura/ui/flet/app.py` → `SQLiteManager.inicializar_schema()`):
+Al abrir StatsPro (`escritorio.py` levanta la API local; su arranque, en `api/app.py`, llama a `SQLiteManager.inicializar_schema()` antes de atender el primer pedido). `make api` y los tests de la API siguen el mismo camino:
 
 0. **Antes de escribir nada** (US-208), se lee la base con `sqlite3`, sin yoyo: armar el backend de yoyo y su `lock()` ya escriben en el archivo.
    - Si tiene migraciones aplicadas que esta versión **no trae** (la migró una versión más nueva), la app no abre, pide instalar la última versión y **no toca el archivo**.

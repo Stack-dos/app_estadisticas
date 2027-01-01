@@ -1,6 +1,6 @@
 """Crea la API local de StatsPro con FastAPI (US-236, ADR-014).
 
-La API es un adaptador de entrada, igual que las pantallas de Flet: traduce un pedido HTTP a la llamada de un caso de
+La API es un adaptador de entrada: traduce un pedido HTTP a la llamada de un caso de
 uso, y su resultado a JSON. No tiene reglas de negocio.
 """
 

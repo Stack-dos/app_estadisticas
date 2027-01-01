@@ -1,7 +1,7 @@
 """Recibe un archivo por HTTP y se lo pasa a los lectores de `ingest` (US-236).
 
-Los lectores piden una ruta (`Path`) porque Flet les da la del archivo elegido. Por HTTP llegan los bytes: se guardan
-en una carpeta temporal mientras se leen y se borran enseguida. Ninguna planilla queda guardada (ADR-014).
+Los lectores piden una ruta (`Path`), pero por HTTP llegan los bytes: se guardan en una carpeta temporal mientras se
+leen y se borran enseguida. Ninguna planilla queda guardada (ADR-014).
 """
 
 import tempfile

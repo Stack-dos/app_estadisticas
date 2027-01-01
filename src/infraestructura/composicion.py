@@ -1,7 +1,6 @@
-"""Armado de los casos de uso sobre SQLite: la parte del composition root que comparten las interfaces (US-236).
+"""Armado de los casos de uso sobre SQLite: el centro del composition root (US-236).
 
-La GUI de Flet y la API local reciben los mismos casos de uso, armados igual. Este modulo no conoce a ninguna de
-las dos: cada interfaz abre su conexion, crea su sesion y llama a `armar_dependencias`.
+No conoce a la API: ella abre la conexion, crea la sesion y llama a `armar_dependencias`.
 """
 
 import sqlite3

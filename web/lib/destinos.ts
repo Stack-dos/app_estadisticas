@@ -8,7 +8,7 @@ export interface Destino {
   conClub?: true;
 }
 
-/** Las mismas secciones y rutas que en Flet (`menu_lateral.py`), en el orden de uso. Una nueva agrega su fila aca. */
+/** Las secciones del menu, en el orden de uso. Una nueva agrega su fila aca. */
 export const DESTINOS: readonly Destino[] = [
   { ruta: "/inicio", texto: "Inicio" },
   {
