@@ -43,9 +43,13 @@ def test_el_excel_y_el_pdf_se_leen_igual(api, que, nombre):
 
     assert excel.status_code == pdf.status_code == 200
 
-    # El listado viene en otro orden en cada formato; la planilla no
+    # El listado viene en otro orden en cada formato; la planilla no, pero solo el PDF marca a los titulares (US-233)
     def ordenado(respuesta) -> dict:
         cuerpo = respuesta.json()
+        if que == "planillas":
+            for lado in ("local", "visitante"):
+                for jugador in cuerpo["planilla"][lado]["jugadores"]:
+                    del jugador["titular"]
         return cuerpo | {"nombres": sorted(cuerpo.get("nombres", []))}
 
     assert ordenado(excel) == ordenado(pdf)

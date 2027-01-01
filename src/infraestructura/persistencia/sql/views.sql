@@ -118,7 +118,11 @@ SELECT
     part.taponesRecibidos AS tapones_recibidos,
     part.taponesRealizados AS tapones_realizados,
     part.faltasRecibidas AS faltas_recibidas,
-    part.faltasCometidas AS faltas_cometidas
+    part.faltasCometidas AS faltas_cometidas,
+    part.dorsal,
+    part.titular,
+    part.valoracion,
+    part.masMenos AS mas_menos
 FROM jugadorPartido AS part
     INNER JOIN jugador AS j ON part.idJugador = j.idJugador
     INNER JOIN club AS c ON part.idClub = c.idClub

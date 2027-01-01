@@ -38,6 +38,7 @@ from infraestructura.repositorios.sqlite_partido_repositorio import SqlitePartid
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 FIXTURE_EXCEL = FIXTURES_DIR / "planilla_partido_anonima.xlsx"
 FIXTURE_PDF = FIXTURES_DIR / "planilla_partido_anonima.pdf"
+FIXTURE_EXCEL_2024 = FIXTURES_DIR / "planilla_partido_cabb_2024_anonima.xlsx"
 FECHA = "2026-05-10"
 TABLAS = (
     "club",
@@ -214,3 +215,25 @@ def test_club_existente_sin_inscripcion_y_jugador_ambiguo(env):
     assert reporte.ambiguos_resueltos == 1
     fila = next(f for f in env.repo_partido.boxscore_por_partido(reporte.id_partido) if f.idJugador == homonimos[1])
     assert fila.puntos == planilla.local.jugadores[0].puntos
+
+
+@pytest.mark.parametrize("archivo", [FIXTURE_EXCEL, FIXTURE_PDF, FIXTURE_EXCEL_2024], ids=["excel", "pdf", "cabb-2024"])
+def test_guarda_dorsal_titular_val_y_mas_menos_de_cada_jugador(env, archivo):
+    """US-233: lo que lee el lector es lo que queda en la base, y lo que el archivo no trae queda en None."""
+    planilla = leer_planilla(archivo)
+
+    reporte = env.uc.confirmar(planilla, env.comp, env.cat, FECHA)
+
+    guardado = {
+        f.idJugador: (f.dorsal, f.titular, f.valoracion, f.masMenos)
+        for f in env.repo_partido.boxscore_por_partido(reporte.id_partido)
+    }
+    leido = {
+        id_jugador: (j.dorsal, j.titular, j.valoracion, j.masMenos)
+        for equipo, res in ((planilla.local, reporte.local), (planilla.visitante, reporte.visitante))
+        for j, id_jugador in zip(equipo.jugadores, res.ids_por_indice, strict=True)
+    }
+    assert guardado == leido
+    assert all(val is not None for _, _, val, _ in guardado.values())
+    assert all((titular is not None) == (archivo is FIXTURE_PDF) for _, titular, _, _ in guardado.values())
+    assert all((mas_menos is None) == (archivo is FIXTURE_EXCEL_2024) for *_, mas_menos in guardado.values())

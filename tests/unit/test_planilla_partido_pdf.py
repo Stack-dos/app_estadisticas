@@ -1,11 +1,13 @@
 """Tests del lector de la planilla de partido en PDF (US-214), contra el fixture anonimizado y PDFs a mano."""
 
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from ayudantes_pdf import pdf_con_filas
 
+from aplicacion.dtos.ingest_dto import EquipoPlanillaDTO
 from dominio.exceptions import FormatoArchivoInvalidoError
 from infraestructura.ingest.lectores import leer_planilla
 from infraestructura.ingest.planilla_partido import ENCABEZADOS, GRUPOS
@@ -38,25 +40,38 @@ def _guardar_pdf(tmp_path: Path, filas: list[str]) -> Path:
 
 
 def test_el_pdf_y_el_excel_del_mismo_partido_dan_la_misma_planilla():
-    assert leer_planilla_pdf(FIXTURE) == leer_planilla(FIXTURES / "planilla_partido_anonima.xlsx")
+    pdf, excel = leer_planilla_pdf(FIXTURE), leer_planilla(FIXTURES / "planilla_partido_anonima.xlsx")
+
+    # Lo unico distinto (US-233): el PDF marca a los 5 titulares de cada equipo y el Excel no
+    for equipo in (pdf.local, pdf.visitante):
+        assert sum(j.titular is True for j in equipo.jugadores) == 5
+    assert {j.titular for j in (*excel.local.jugadores, *excel.visitante.jugadores)} == {None}
+
+    def sin_titulares(equipo: EquipoPlanillaDTO) -> EquipoPlanillaDTO:
+        return replace(equipo, jugadores=tuple(replace(j, titular=None) for j in equipo.jugadores))
+
+    assert replace(pdf, local=sin_titulares(pdf.local), visitante=sin_titulares(pdf.visitante)) == excel
 
 
 @pytest.mark.parametrize(
-    ("en_el_pdf", "nombre"),
+    ("en_el_pdf", "nombre", "dorsal", "titular"),
     [
-        ("4 PEREZ, JUAN", "PEREZ, JUAN"),
-        ("10 *PEREZ, JUAN", "PEREZ, JUAN"),
-        ("14 *PEREZ, JUAN (CAP)", "PEREZ, JUAN"),
-        ("14 PEREZ, JUAN (CAP)", "PEREZ, JUAN"),
-        (f"7 PEREZ{G}GOMEZ, JUAN DE LOS SANTOS", "PEREZ-GOMEZ, JUAN DE LOS SANTOS"),
+        ("4 PEREZ, JUAN", "PEREZ, JUAN", "4", False),
+        ("00 *PEREZ, JUAN", "PEREZ, JUAN", "00", True),
+        ("14 *PEREZ, JUAN (CAP)", "PEREZ, JUAN", "14", True),
+        ("14 PEREZ, JUAN (CAP)", "PEREZ, JUAN", "14", False),
+        ("*PEREZ, JUAN", "PEREZ, JUAN", None, True),
+        (f"7 PEREZ{G}GOMEZ, JUAN DE LOS SANTOS", "PEREZ-GOMEZ, JUAN DE LOS SANTOS", "7", False),
     ],
 )
-def test_al_nombre_le_quita_el_dorsal_y_las_marcas(tmp_path, en_el_pdf, nombre):
+def test_separa_el_dorsal_y_las_marcas_del_nombre(tmp_path, en_el_pdf, nombre, dorsal, titular):
     equipo = [linea.replace("4 PEREZ, JUAN", en_el_pdf) for linea in EQUIPO_A]
 
     planilla = leer_planilla_pdf(_guardar_pdf(tmp_path, [*TITULO, *equipo, *EQUIPO_B]))
 
-    assert [jugador.nombre for jugador in planilla.local.jugadores] == [nombre]
+    assert [(j.nombre, j.dorsal, j.titular) for j in planilla.local.jugadores] == [(nombre, dorsal, titular)]
+    # Los negativos vienen con guion blando
+    assert (planilla.local.jugadores[0].valoracion, planilla.local.jugadores[0].masMenos) == (-2, -4)
 
 
 def test_el_guion_del_nombre_de_un_club_no_corta_el_titulo(tmp_path):

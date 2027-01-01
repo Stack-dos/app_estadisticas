@@ -5826,6 +5826,50 @@
           "faltasCometidas": {
             "type": "integer",
             "title": "Faltascometidas"
+          },
+          "dorsal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dorsal"
+          },
+          "titular": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Titular"
+          },
+          "valoracion": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valoracion"
+          },
+          "masMenos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Masmenos"
           }
         },
         "type": "object",
@@ -6383,6 +6427,50 @@
             "type": "string",
             "title": "Apellido",
             "default": ""
+          },
+          "dorsal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dorsal"
+          },
+          "titular": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Titular"
+          },
+          "valoracion": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valoracion"
+          },
+          "masMenos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Masmenos"
           }
         },
         "type": "object",
@@ -6390,7 +6478,7 @@
           "idJugador"
         ],
         "title": "EstadisticaInputDTO",
-        "description": "Estadistica individual de un jugador para cargar un partido (entra en BoxscoreDTO).\n\nPara el equipo propio `idJugador` es obligatorio. Para el rival (US-113) puede ser None: entonces el\njugador se identifica por `nombre` y `apellido` dentro del club rival y, si no existe, se crea."
+        "description": "Estadistica individual de un jugador para cargar un partido (entra en BoxscoreDTO).\n\nPara el equipo propio `idJugador` es obligatorio. Para el rival (US-113) puede ser None: entonces el\njugador se identifica por `nombre` y `apellido` dentro del club rival y, si no existe, se crea.\n\n`dorsal`, `titular`, `valoracion` y `masMenos` son opcionales (US-233). Al editar un partido, None deja el valor\nque ya estaba guardado."
       },
       "FilaPlanillaDTO": {
         "properties": {
@@ -6465,6 +6553,50 @@
           "faltasRecibidas": {
             "type": "integer",
             "title": "Faltasrecibidas"
+          },
+          "dorsal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dorsal"
+          },
+          "titular": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Titular"
+          },
+          "valoracion": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valoracion"
+          },
+          "masMenos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Masmenos"
           }
         },
         "type": "object",
@@ -6489,7 +6621,7 @@
           "faltasRecibidas"
         ],
         "title": "FilaPlanillaDTO",
-        "description": "Una fila de la planilla de partido: un jugador o la fila `TOTALES` de su equipo (US-201).\n\n`nombre` va como en el archivo (`APELLIDOS, NOMBRES`, o `TOTALES`). `minutos` va sin redondear\n(`13:29` -> 13.4833...): la US-215 compara la suma contra `TOTALES` con tolerancia."
+        "description": "Una fila de la planilla de partido: un jugador o la fila `TOTALES` de su equipo (US-201).\n\n`nombre` va como en el archivo (`APELLIDOS, NOMBRES`, o `TOTALES`). `minutos` va sin redondear\n(`13:29` -> 13.4833...): la US-215 compara la suma contra `TOTALES` con tolerancia.\n\nLos cuatro ultimos (US-233) son None si el archivo no los trae, y siempre en la fila `TOTALES`."
       },
       "FusionPedido": {
         "properties": {

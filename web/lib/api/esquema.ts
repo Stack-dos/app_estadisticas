@@ -958,6 +958,14 @@ export interface components {
             faltasRecibidas: number;
             /** Faltascometidas */
             faltasCometidas: number;
+            /** Dorsal */
+            dorsal?: string | null;
+            /** Titular */
+            titular?: boolean | null;
+            /** Valoracion */
+            valoracion?: number | null;
+            /** Masmenos */
+            masMenos?: number | null;
         };
         /**
          * CandidatoAmbiguoDTO
@@ -1150,6 +1158,9 @@ export interface components {
          *
          *     Para el equipo propio `idJugador` es obligatorio. Para el rival (US-113) puede ser None: entonces el
          *     jugador se identifica por `nombre` y `apellido` dentro del club rival y, si no existe, se crea.
+         *
+         *     `dorsal`, `titular`, `valoracion` y `masMenos` son opcionales (US-233). Al editar un partido, None deja el valor
+         *     que ya estaba guardado.
          */
         EstadisticaInputDTO: {
             /** Idjugador */
@@ -1249,6 +1260,14 @@ export interface components {
              * @default
              */
             apellido: string;
+            /** Dorsal */
+            dorsal?: string | null;
+            /** Titular */
+            titular?: boolean | null;
+            /** Valoracion */
+            valoracion?: number | null;
+            /** Masmenos */
+            masMenos?: number | null;
         };
         /**
          * FilaPlanillaDTO
@@ -1256,6 +1275,8 @@ export interface components {
          *
          *     `nombre` va como en el archivo (`APELLIDOS, NOMBRES`, o `TOTALES`). `minutos` va sin redondear
          *     (`13:29` -> 13.4833...): la US-215 compara la suma contra `TOTALES` con tolerancia.
+         *
+         *     Los cuatro ultimos (US-233) son None si el archivo no los trae, y siempre en la fila `TOTALES`.
          */
         FilaPlanillaDTO: {
             /** Nombre */
@@ -1294,6 +1315,14 @@ export interface components {
             faltasCometidas: number;
             /** Faltasrecibidas */
             faltasRecibidas: number;
+            /** Dorsal */
+            dorsal?: string | null;
+            /** Titular */
+            titular?: boolean | null;
+            /** Valoracion */
+            valoracion?: number | null;
+            /** Masmenos */
+            masMenos?: number | null;
         };
         /** FusionPedido */
         FusionPedido: {

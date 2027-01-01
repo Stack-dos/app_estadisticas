@@ -1,6 +1,7 @@
 """Tests del lector de la planilla de partido en Excel (US-201), contra el fixture anonimizado y filas a mano."""
 
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -84,6 +85,10 @@ def test_pone_cada_columna_en_su_campo():
             taponesRecibidos=13,
             faltasCometidas=14,
             faltasRecibidas=16,
+            dorsal="4",
+            titular=None,  # el Excel no lo dice
+            valoracion=17,
+            masMenos=18,
         ),
     )
 
@@ -91,7 +96,10 @@ def test_pone_cada_columna_en_su_campo():
 def test_lee_los_encabezados_de_los_excel_de_la_cabb_2024():
     filas = [("CLUB A",), GRUPOS, ENCABEZADOS_2024, _fila("PEREZ, JUAN")[:-1], _fila("TOTALES")[:-1]]
 
-    assert leer_equipo(filas_con_texto(filas)) == leer_equipo(filas_con_texto(EQUIPO_A))
+    equipo, de_2026 = leer_equipo(filas_con_texto(filas)), leer_equipo(filas_con_texto(EQUIPO_A))
+
+    assert equipo.totales == de_2026.totales
+    assert equipo.jugadores == (replace(de_2026.jugadores[0], masMenos=None),)  # ese formato no trae `+/-`
 
 
 def test_encuentra_el_bloque_corrido_de_fila_y_columna():

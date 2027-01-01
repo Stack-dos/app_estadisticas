@@ -1626,7 +1626,7 @@ Mapeo a `jugadorPartido`:
 | `AST`, `REC`, `PER`  | `asistencias`, `recuperos`, `perdidas`             |
 | `TAP` `TC` / `TR`    | `taponesRealizados` / `taponesRecibidos`           |
 | `FAL` `FC` / `FR`    | `faltasCometidas` / `faltasRecibidas`              |
-| `Num.`, `VAL`, `+/-` | no se guardan (ver la US-214)                      |
+| `Num.`, `VAL`, `+/-` | `dorsal`, `valoracion`, `masMenos` (US-233)        |
 
 **Variante de los Excel de la CABB de 2024** (verificada contra 184 archivos reales): el título
 dice `Estadisticas` sin tilde, a veces trae un guion sin espacio (`CORDOBA -ASOCIACIÓN`) y las
@@ -1952,7 +1952,8 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   - **AC2 — Bloques:** encuentra los dos bloques por texto aunque estén en filas distintas, cada uno
     con su club, sus jugadores y su fila `TOTALES`.
   - **AC3 — Valores:** `mm:ss` → minutos con decimales, `A/I` → convertidos y lanzados, según el
-    mapeo de arriba. Las columnas `%`, `Tot.`, `Num.`, `VAL` y `+/-` se ignoran.
+    mapeo de arriba. Las columnas `%` y `Tot.` se ignoran (`Num.`, `VAL` y `+/-` se leen desde la
+    US-233).
 - **Cómo quedó:**
   - Los DTOs son inmutables: `PlanillaPartidoDTO` tiene los datos del título y dos
     `EquipoPlanillaDTO` (`local` y `visitante`), cada uno con su club, sus `jugadores` y sus
@@ -1983,8 +1984,9 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
 - **Objetivo:** aceptar también el PDF de la planilla, con el mismo resultado que el Excel.
 - **Criterios de Aceptación:**
   - **AC1 — Mismo resultado:** el Excel y el PDF del mismo partido producen el mismo
-    `PlanillaPartidoDTO`.
-  - **AC2:** lo que solo trae el PDF (titulares, capitán, entrenador) se ignora.
+    `PlanillaPartidoDTO` (desde la US-233, salvo `titular`, que solo lo marca el PDF).
+  - **AC2:** lo que solo trae el PDF (capitán, entrenador) se ignora. Los titulares se leen desde la
+    US-233.
 - **Decisión tomada (2026-10-31):** dorsal, titular, capitán, entrenador, `VAL` y `+/-` no tienen
   lugar en el esquema y no se guardan. `VAL` se puede recalcular (US-202). El resto, si algún día
   hace falta, es una historia nueva con una **migración aditiva** (sección 3). `+/-` no se puede
@@ -2370,6 +2372,8 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   - **AC2:** la planilla de carga se maneja con el teclado como un Excel, y marca el jugador y la
     columna de cada error.
   - **AC3:** no se guarda nada a medias (la transacción ya está en el caso de uso).
+  - **AC4 (viene de la US-233):** la planilla permite cargar dorsal y titular, los dos opcionales. La
+    API ya los acepta.
 - **Testing Mínimo:** _manual guiado_ de una carga completa; _unitarias_ de la planilla.
 - **Archivos:** `web/app/` (pantallas), `web/components/planilla-boxscore/`.
 
@@ -2439,8 +2443,17 @@ tomar en paralelo con la H2-E1. La US-203 tampoco depende de nada y abre la lect
     solo sale del PDF (`*`); en el Excel queda `NULL`.
   - **AC3 — Validación:** `+/-` acepta negativos; un dorsal o una `VAL` que no es número rechaza el
     archivo con el mismo mensaje que los otros campos.
-  - **AC4 — Carga manual:** el formulario de la US-113 permite cargar dorsal y titular; `+/-` y
-    `VAL` no se piden.
+  - **AC4 — Carga manual:** la API acepta dorsal y titular al cargar o editar un partido. Los campos
+    del formulario van en la US-240, porque el de Flet (US-113) se borra en la US-242. `+/-` y `VAL`
+    no se piden.
+- **Cómo quedó:**
+  - `dorsal` es texto con solo dígitos: en básquet `0` y `00` son dorsales distintos. Una celda vacía
+    es `NULL`; hay planillas reales con jugadores sin dorsal.
+  - `VAL` también puede ser negativa. En la fila `TOTALES` ninguno de los cuatro se lee, y no entran
+    en la comparación de la US-215.
+  - Al editar un partido, un dato que no se manda conserva el valor guardado: si no, corregir un
+    rebote a mano borraría el `+/-`, que no se puede recalcular. Por eso todavía no se puede vaciar un
+    dorsal.
 - **Testing Mínimo:** _integración_ de la migración sobre una base con partidos; _unitarias_ de los
   lectores con los dos formatos de Excel y el PDF.
 - **Archivos:** `src/infraestructura/persistencia/sql/migrations/0004_*.sql` (o el próximo
