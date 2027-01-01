@@ -1,0 +1,129 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { AvisoError } from "@/components/aviso-error";
+import { Confirmacion } from "@/components/dialogo";
+import { Pagina } from "@/components/pagina";
+import { ConIdDePartido } from "@/components/partidos/con-id";
+import { Marcador } from "@/components/partidos/marcador";
+import { TablaCuartos } from "@/components/partidos/puntos-por-cuarto";
+import { TablaBoxscore, TablaTotales } from "@/components/partidos/tablas-estadisticas";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { Club } from "@/lib/api/clubes";
+import { useAccionesPartidos, usePartido, usePartidos } from "@/lib/api/partidos";
+import { useSesion } from "@/lib/api/sesion";
+
+/** El detalle de un partido, de cualquier club (US-114): resultado, cuartos, totales y boxscore. */
+export default function VerPartido() {
+  const club = useSesion().data?.club_activo;
+  if (!club) return null; // el marco ya lleva a elegir uno
+  return <ConIdDePartido>{(id) => <Detalle id={id} club={club} />}</ConIdDePartido>;
+}
+
+const VOLVER = (
+  <Button asChild variant="ghost">
+    <Link href="/partidos">Volver a partidos</Link>
+  </Button>
+);
+
+function Detalle({ id, club }: { id: number | null; club: Club }) {
+  const router = useRouter();
+  const { eliminar } = useAccionesPartidos();
+  const [borrado, setBorrado] = useState(false);
+  // Los nombres y el resultado vienen en el listado; el partido trae los ids y los cuartos
+  const listado = usePartidos(null);
+  const completo = usePartido(id);
+
+  const resumen = listado.data?.find((partido) => partido.idPartido === id);
+  if (!borrado && (id === null || (listado.data && !resumen))) {
+    return (
+      <Pagina titulo="Partido" acciones={VOLVER}>
+        <p>No se encontró el partido: puede que se haya eliminado.</p>
+      </Pagina>
+    );
+  }
+  const error = listado.error ?? completo.error;
+  if (error) {
+    return (
+      <Pagina titulo="Partido" acciones={VOLVER}>
+        <AvisoError
+          titulo="No se pudo cargar el partido"
+          error={error}
+          alReintentar={() => void Promise.all([listado.mutate(), completo.mutate()])}
+        />
+      </Pagina>
+    );
+  }
+  if (borrado || !resumen || !completo.data) return <Skeleton className="m-8 h-64" />;
+
+  const { partido, boxscore, totales } = completo.data;
+  const equipos: [number, string][] = [
+    [partido.idClubLocal, resumen.clubLocal],
+    [partido.idClubVisitante, resumen.clubVisitante],
+  ];
+  const esDelClub = equipos.some(([idClub]) => idClub === club.idClub);
+  const datos = [resumen.fecha, `${resumen.competencia} ${resumen.anioCompetencia}`, resumen.categoria, resumen.estadio];
+
+  return (
+    <Pagina
+      titulo={`${resumen.clubLocal} vs ${resumen.clubVisitante}`}
+      subtitulo={datos.filter(Boolean).join(" · ")}
+      acciones={
+        <>
+          {VOLVER}
+          {/* La carga es siempre desde el club activo: un partido ajeno no se puede editar */}
+          {esDelClub && (
+            <Button asChild variant="outline">
+              <Link href={`/partidos/editar?id=${partido.idPartido}`}>Editar partido</Link>
+            </Button>
+          )}
+          <Confirmacion
+            titulo="Eliminar partido"
+            descripcion={`Se borra ${resumen.clubLocal} ${resumen.puntosLocal ?? "—"} - ${resumen.puntosVisitante ?? "—"} ${resumen.clubVisitante} (${resumen.fecha}) con su boxscore y sus cuartos. No se puede deshacer.`}
+            boton="Eliminar"
+            siFalla="No se pudo eliminar el partido"
+            alConfirmar={() =>
+              eliminar(resumen.idPartido, () => {
+                setBorrado(true);
+                router.replace("/partidos");
+              })
+            }
+            disparador={
+              <Button variant="ghost" className="text-destructive">
+                Eliminar partido
+              </Button>
+            }
+          />
+        </>
+      }
+    >
+      <Marcador partido={resumen} club={club.nombre} />
+      {(partido.cuartos?.length ?? 0) > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-xl font-extrabold">Puntos por cuarto</h2>
+          <TablaCuartos cuartos={partido.cuartos!} equipos={equipos} />
+        </section>
+      )}
+      <section className="space-y-3">
+        <h2 className="text-xl font-extrabold">Totales por equipo</h2>
+        <TablaTotales filas={totales} />
+      </section>
+      {equipos.map(([idClub, nombre]) => {
+        const filas = boxscore.filter((fila) => fila.idClub === idClub);
+        // Sin filas no hay tabla: de ese equipo se cargaron solo los totales, que ya estan arriba
+        return (
+          filas.length > 0 && (
+            <section key={idClub} className="space-y-3">
+              <h2 className="text-xl font-extrabold">Boxscore · {nombre}</h2>
+              <TablaBoxscore equipo={nombre} filas={filas} />
+            </section>
+          )
+        );
+      })}
+    </Pagina>
+  );
+}
