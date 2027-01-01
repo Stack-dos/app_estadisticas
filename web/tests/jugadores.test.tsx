@@ -13,6 +13,7 @@ const LIBRE = { id: 3, nombre_completo: "Leo Ruiz", anioNacimiento: 2011, club: 
 const BASE = {
   "GET /api/sesion": { cuerpo: SESION },
   "GET /api/clubes/7/jugadores": { cuerpo: [JUAN, EVA] },
+  "GET /api/clubes/7/lideres": { cuerpo: [{ idJugador: 1, ultimoPartido: "2026-05-01" }] },
   "GET /api/jugadores": { cuerpo: [{ ...JUAN, club: "Atenas" }, { ...EVA, club: "Atenas" }, LIBRE] },
   "GET /api/jugadores/busqueda": { cuerpo: [] },
 };
@@ -48,6 +49,13 @@ describe("listas", () => {
     await screen.findByText("Eva Sosa");
     await userEvent.type(screen.getByLabelText("Buscar jugador"), "zzz");
     expect(screen.getByText("No se encontraron jugadores con ese nombre.")).toBeInTheDocument();
+  });
+
+  it("el nombre lleva a la ficha, y se ve cuando jugo por ultima vez", async () => {
+    await mostrar();
+    expect(await screen.findByRole("link", { name: "Juan Pérez" })).toHaveAttribute("href", "/jugadores/ver?id=1");
+    const columna = screen.getAllByRole("row").slice(1).map((fila) => within(fila).getAllByRole("cell")[2].textContent);
+    expect(columna).toEqual([expect.stringMatching(/1.*may.*2026/), "—"]);
   });
 
   it("un club sin jugadores dice como cargar el primero", async () => {

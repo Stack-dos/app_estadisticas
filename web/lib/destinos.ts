@@ -17,7 +17,7 @@ export const DESTINOS: readonly Destino[] = [
     subrutas: ["/partidos/cargar", "/partidos/editar", "/partidos/ver"],
     conClub: true,
   },
-  { ruta: "/jugadores", texto: "Jugadores", conClub: true },
+  { ruta: "/jugadores", texto: "Jugadores", subrutas: ["/jugadores/ver"], conClub: true },
   {
     ruta: "/competencias",
     texto: "Torneos",

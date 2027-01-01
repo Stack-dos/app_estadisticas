@@ -6,12 +6,12 @@ import { type ReactNode, Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /**
- * Le pasa a la pantalla el partido de la direccion: 5 en `/partidos/ver?id=5`, o `null` si no hay uno valido.
+ * Le pasa a la pantalla el id de la direccion: 5 en `/partidos/ver?id=5`, o `null` si no hay uno valido.
  *
- * Va como parametro y no como `/partidos/ver/5` porque el front se compila a archivos: haria falta uno por partido. Y
+ * Va como parametro y no como `/partidos/ver/5` porque el front se compila a archivos: haria falta uno por cada uno. Y
  * va dentro de `Suspense` porque al compilar todavia no se sabe el id: el archivo se arma con el esqueleto.
  */
-export function ConIdDePartido({ children }: { children: (id: number | null) => ReactNode }) {
+export function ConId({ children }: { children: (id: number | null) => ReactNode }) {
   return (
     <Suspense fallback={<Skeleton className="m-8 h-64" />}>
       <Leer>{children}</Leer>

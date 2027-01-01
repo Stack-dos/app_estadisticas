@@ -1,5 +1,7 @@
+import { NombreJugador } from "@/components/jugadores/nombre-jugador";
 import { type Columna, TablaDatos } from "@/components/tabla-datos";
 import type { Lider } from "@/lib/api/partidos";
+import { decimal } from "@/lib/texto";
 
 const EN_PROMEDIOS = 10;
 const EN_TOTALES = 5;
@@ -8,8 +10,7 @@ const MIN_PARTIDOS = 3;
 
 const promedio = (titulo: string, total: (lider: Lider) => number): Columna<Lider> => ({
   titulo,
-  celda: (lider) =>
-    (total(lider) / lider.partidosJugados).toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+  celda: (lider) => decimal(total(lider) / lider.partidosJugados),
   numerica: true,
 });
 const rebotes = (lider: Lider) => lider.rebotesOf + lider.rebotesDef;
@@ -26,7 +27,7 @@ const jugador = (filas: readonly Lider[]): Columna<Lider> => ({
       >
         {filas.indexOf(lider) + 1}
       </span>
-      {lider.nombreJugador}
+      <NombreJugador id={lider.idJugador} nombre={lider.nombreJugador} />
     </span>
   ),
 });

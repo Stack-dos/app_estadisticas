@@ -4,6 +4,7 @@ import Link from "next/link";
 import { EscudoClub } from "@/components/escudo-club";
 import { Resultado } from "@/components/partidos/marcador";
 import type { PartidoResumen } from "@/lib/api/partidos";
+import { textoFecha } from "@/lib/texto";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -14,10 +15,6 @@ interface Props {
   /** Desde que club se mira "Victoria" o "Derrota". Sin el (todos los clubes) no se dice. */
   elegido?: string;
 }
-
-// Con la hora, la fecha es la de esta PC. "2026-05-01" solo es medianoche en Londres: aca daria el dia anterior
-const textoFecha = (fecha: string, formato: Intl.DateTimeFormatOptions) =>
-  new Date(`${fecha}T00:00`).toLocaleDateString("es-AR", formato);
 
 /** Los partidos como renglones de un tablero, agrupados por mes. El renglon entero abre el detalle. */
 export function ListaPartidos({ partidos, propio, elegido }: Props) {

@@ -40,6 +40,7 @@ from aplicacion.casos_uso.listar_jugadores_todos import ListarJugadoresTodosUseC
 from aplicacion.casos_uso.listar_lideres_club import ListarLideresClubUseCase
 from aplicacion.casos_uso.listar_lista_buena_fe import ListarListaBuenaFeUseCase
 from aplicacion.casos_uso.login_local import LoginLocalUseCase
+from aplicacion.casos_uso.obtener_boxscore_jugador import ObtenerBoxscoreJugadorUseCase
 from aplicacion.casos_uso.obtener_boxscore_partido import ObtenerBoxscorePartidoUseCase
 from aplicacion.casos_uso.obtener_partido import ObtenerPartidoUseCase
 from aplicacion.casos_uso.obtener_totales_partido import ObtenerTotalesPartidoUseCase
@@ -107,6 +108,7 @@ class Dependencias:
     eliminar_jugador_uc: EliminarJugadorUseCase
     listar_partidos_uc: ListarPartidosPorClubUseCase
     obtener_boxscore_uc: ObtenerBoxscorePartidoUseCase
+    obtener_boxscore_jugador_uc: ObtenerBoxscoreJugadorUseCase
     obtener_totales_uc: ObtenerTotalesPartidoUseCase
     listar_lideres_uc: ListarLideresClubUseCase
     cargar_partido_uc: CargarPartidoUseCase
@@ -197,6 +199,7 @@ def armar_dependencias(conexion: sqlite3.Connection, hasher: PasswordHasher, ses
         eliminar_jugador_uc=EliminarJugadorUseCase(repo_jugador, unidad_de_trabajo=unidad_de_trabajo),
         listar_partidos_uc=ListarPartidosPorClubUseCase(repo_partido),
         obtener_boxscore_uc=ObtenerBoxscorePartidoUseCase(repo_partido),
+        obtener_boxscore_jugador_uc=ObtenerBoxscoreJugadorUseCase(repo_partido),
         obtener_totales_uc=ObtenerTotalesPartidoUseCase(repo_partido),
         listar_lideres_uc=ListarLideresClubUseCase(repo_partido),
         cargar_partido_uc=cargar_partido_uc,

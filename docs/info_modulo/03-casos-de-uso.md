@@ -531,6 +531,7 @@ partido siguiente, «JUAN rival» se reconoce y no se duplica.
 | Caso de uso                  | Archivo                    | Entra              | Sale                 | Qué valida                                                                   |
 | ---------------------------- | -------------------------- | ------------------ | -------------------- | ---------------------------------------------------------------------------- |
 | `ObtenerPartidoUseCase`      | `obtener_partido.py`       | `id_partido: int`  | `PartidoDTO \| None` | Nada: trae el partido con sus cuartos para llenar la pantalla de edición      |
+| `ObtenerBoxscoreJugadorUseCase` | `obtener_boxscore_jugador.py` | `id_jugador: int` | `list[BoxscoreFilaDTO]` | Nada: una fila por partido del jugador, en orden de fecha, para su ficha |
 | `EliminarPartidoUseCase`     | `eliminar_partido.py`      | `id_partido: int`  | `bool`               | Nada: borra partido, boxscore, cuartos y totales (el alta del rival queda)    |
 | `ListarClubesRivalesUseCase` | `listar_clubes_rivales.py` | _(nada)_           | `list[ClubDTO]`      | Los clubes sin ningún usuario                                                 |
 | `RenombrarClubUseCase`       | `renombrar_club.py`        | `RenombrarClubDTO` | `ClubDTO \| None`    | Que exista (`ClubNoEncontradoError`), que no sea propio (`ClubEnUsoError`) y que el nombre no lo use otro club (`ClubYaExisteError`) |
@@ -673,6 +674,7 @@ los llevó y en qué historia. Los casos de uso siguientes ya están implementad
 | `ObtenerBoxscorePartidoUseCase`         | `PartidosScreen` (US-112)                 | ✅ En Flet: detalle del partido                                          |
 | `ObtenerTotalesPartidoUseCase`          | `PartidosScreen` (US-113)                 | ✅ En Flet: tabla «Totales por equipo» del detalle                       |
 | `ListarLideresClubUseCase`              | `InicioScreen` (US-113)                   | ✅ Totales de cada jugador del club; el front arma los rankings de Inicio |
+| `ObtenerBoxscoreJugadorUseCase`         | `/jugadores/ver` (US-408)                 | ✅ Ficha del jugador; nunca estuvo en Flet                                |
 | `AgregarJugadoresAListaBuenaFeUseCase`  | `ListaBuenaFeScreen` (US-113)             | ✅ En Flet: alta masiva con casillas                                     |
 | `ListarClubesUseCase`                   | `CargaPartidoScreen`                      | ✅ En Flet: opciones del rival                                           |
 | `ObtenerPartidoUseCase`                 | `CargaPartidoScreen` (US-114)             | ✅ En Flet: «Editar partido» llega con lo guardado                       |

@@ -2087,6 +2087,108 @@
         }
       }
     },
+    "/api/jugadores/{id_jugador}/boxscore": {
+      "get": {
+        "tags": [
+          "Jugadores"
+        ],
+        "summary": "Ver Boxscore De Jugador",
+        "description": "Lo que hizo en cada partido, del mas antiguo al mas reciente. Vacia si todavia no jugo.",
+        "operationId": "ver_boxscore_de_jugador",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id_jugador",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id Jugador"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BoxscoreFilaDTO"
+                  },
+                  "title": "Response Ver Boxscore De Jugador"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token o la sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Choca con algo que ya está guardado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Un dato no sirve",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error inesperado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "La base no pudo guardar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jugadores/{id_jugador}/vinculo": {
       "post": {
         "tags": [
@@ -7045,6 +7147,10 @@
           "asistencias": {
             "type": "integer",
             "title": "Asistencias"
+          },
+          "ultimoPartido": {
+            "type": "string",
+            "title": "Ultimopartido"
           }
         },
         "type": "object",
@@ -7061,7 +7167,8 @@
           "t1l",
           "rebotesOf",
           "rebotesDef",
-          "asistencias"
+          "asistencias",
+          "ultimoPartido"
         ],
         "title": "LiderClubDTO",
         "description": "Sale de ListarLideresClubUseCase: totales de un jugador en los partidos de su club (US-113)."

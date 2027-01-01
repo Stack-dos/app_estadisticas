@@ -7,7 +7,7 @@ import { useState } from "react";
 import { AvisoError } from "@/components/aviso-error";
 import { Confirmacion } from "@/components/dialogo";
 import { Pagina } from "@/components/pagina";
-import { ConIdDePartido } from "@/components/partidos/con-id";
+import { ConId } from "@/components/con-id";
 import { Marcador } from "@/components/partidos/marcador";
 import { NombreClub } from "@/components/partidos/nombre-club";
 import { TablaCuartos } from "@/components/partidos/puntos-por-cuarto";
@@ -22,7 +22,7 @@ import { useSesion } from "@/lib/api/sesion";
 export default function VerPartido() {
   const club = useSesion().data?.club_activo;
   if (!club) return null; // el marco ya lleva a elegir uno
-  return <ConIdDePartido>{(id) => <Detalle id={id} club={club} />}</ConIdDePartido>;
+  return <ConId>{(id) => <Detalle id={id} club={club} />}</ConId>;
 }
 
 const VOLVER = (
