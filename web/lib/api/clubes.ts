@@ -8,10 +8,12 @@ import type { components } from "@/lib/api/esquema";
 import type { Jugador } from "@/lib/api/jugadores";
 
 export type Club = components["schemas"]["ClubDTO"];
+type Inscripcion = components["schemas"]["InscripcionDTO"];
 
 const CLAVE_PROPIOS = "/api/clubes/propios";
 const CLAVE_RIVALES = "/api/clubes/rivales";
 export const clavePlantel = (idClub: number) => `/api/clubes/${idClub}/jugadores`;
+export const claveInscripciones = (idClub: number) => `/api/clubes/${idClub}/inscripciones`;
 
 /** Los clubes del usuario: los que puede elegir como club activo. */
 export function useClubesPropios() {
@@ -32,7 +34,7 @@ export function usePlantel(idClub: number) {
 
 /** Las inscripciones del club en los torneos. */
 export function useInscripciones(idClub: number) {
-  return useSWR(`/api/clubes/${idClub}/inscripciones`, () =>
+  return useSWR<Inscripcion[], ErrorApi>(claveInscripciones(idClub), () =>
     pedir(api.GET("/api/clubes/{id_club}/inscripciones", { params: { path: { id_club: idClub } } })),
   );
 }

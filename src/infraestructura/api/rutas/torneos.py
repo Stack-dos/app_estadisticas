@@ -33,6 +33,11 @@ class AgregarJugadoresPedido:
 
 
 @dataclass
+class CambiarCategoriasPedido:
+    idCategorias: list[int]
+
+
+@dataclass
 class ListaVaciadaRespuesta:
     quitados: int
 
@@ -60,6 +65,12 @@ def eliminar_competencia(id_competencia: int, deps: Deps) -> None:
 @competencias.get("/{id_competencia}/categorias")
 def listar_categorias_de_competencia(id_competencia: int, deps: Deps) -> list[CategoriaDTO]:
     return deps.listar_categorias_comp_uc.ejecutar(id_competencia)
+
+
+@competencias.put("/{id_competencia}/categorias")
+def cambiar_categorias(id_competencia: int, datos: CambiarCategoriasPedido, deps: Deps) -> list[CategoriaDTO]:
+    """Deja habilitadas las categorias pedidas, todo junto o nada (409 si una a quitar tiene inscriptos)."""
+    return deps.cambiar_categorias_comp_uc.ejecutar(id_competencia, datos.idCategorias)
 
 
 @competencias.post("/{id_competencia}/categorias/{id_categoria}", status_code=201)

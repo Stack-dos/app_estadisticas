@@ -11,6 +11,7 @@ from ayudantes_flet import boton, controles, textos
 from aplicacion.casos_uso.agregar_jugador_lista import AgregarJugadorAListaBuenaFeUseCase
 from aplicacion.casos_uso.agregar_jugadores_lista import AgregarJugadoresAListaBuenaFeUseCase
 from aplicacion.casos_uso.buscar_jugadores_por_nombre import BuscarJugadoresPorNombreUseCase
+from aplicacion.casos_uso.cambiar_categorias_competencia import CambiarCategoriasDeCompetenciaUseCase
 from aplicacion.casos_uso.cambiar_club_activo import CambiarClubActivoUseCase
 from aplicacion.casos_uso.cargar_partido import CargarPartidoUseCase
 from aplicacion.casos_uso.crear_categoria import CrearCategoriaUseCase
@@ -174,6 +175,7 @@ def deps():
         habilitar_categoria_uc=MagicMock(spec=HabilitarCategoriaEnCompetenciaUseCase),
         listar_categorias_comp_uc=MagicMock(spec=ListarCategoriasDeCompetenciaUseCase, **{"ejecutar.return_value": []}),
         quitar_categoria_uc=MagicMock(spec=QuitarCategoriaDeCompetenciaUseCase),
+        cambiar_categorias_comp_uc=MagicMock(spec=CambiarCategoriasDeCompetenciaUseCase),
         eliminar_competencia_uc=MagicMock(spec=EliminarCompetenciaUseCase),
         eliminar_categoria_uc=MagicMock(spec=EliminarCategoriaUseCase),
         inscribir_club_uc=MagicMock(spec=InscribirClubEnCompetenciaUseCase),

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from aplicacion.casos_uso.agregar_jugador_lista import AgregarJugadorAListaBuenaFeUseCase
 from aplicacion.casos_uso.agregar_jugadores_lista import AgregarJugadoresAListaBuenaFeUseCase
 from aplicacion.casos_uso.buscar_jugadores_por_nombre import BuscarJugadoresPorNombreUseCase
+from aplicacion.casos_uso.cambiar_categorias_competencia import CambiarCategoriasDeCompetenciaUseCase
 from aplicacion.casos_uso.cambiar_club_activo import CambiarClubActivoUseCase
 from aplicacion.casos_uso.cargar_partido import CargarPartidoUseCase
 from aplicacion.casos_uso.crear_categoria import CrearCategoriaUseCase
@@ -86,6 +87,7 @@ class Dependencias:
     habilitar_categoria_uc: HabilitarCategoriaEnCompetenciaUseCase
     listar_categorias_comp_uc: ListarCategoriasDeCompetenciaUseCase
     quitar_categoria_uc: QuitarCategoriaDeCompetenciaUseCase
+    cambiar_categorias_comp_uc: CambiarCategoriasDeCompetenciaUseCase
     eliminar_competencia_uc: EliminarCompetenciaUseCase
     eliminar_categoria_uc: EliminarCategoriaUseCase
     inscribir_club_uc: InscribirClubEnCompetenciaUseCase
@@ -147,6 +149,11 @@ def armar_dependencias(conexion: sqlite3.Connection, hasher: PasswordHasher, ses
     )
     importar_lista_uc = ImportarListaBuenaFeUseCase(repo_club, repo_competencia, repo_jugador, unidad_de_trabajo)
     cargar_partido_uc = CargarPartidoUseCase(repo_partido, repo_competencia, repo_jugador, repo_club, unidad_de_trabajo)
+    habilitar_categoria_uc = HabilitarCategoriaEnCompetenciaUseCase(
+        repo_competencia, unidad_de_trabajo=unidad_de_trabajo
+    )
+    quitar_categoria_uc = QuitarCategoriaDeCompetenciaUseCase(repo_competencia, unidad_de_trabajo=unidad_de_trabajo)
+    listar_categorias_comp_uc = ListarCategoriasDeCompetenciaUseCase(repo_competencia)
     registrar_jugador_uc = RegistrarJugadorUseCase(repo_jugador, unidad_de_trabajo=unidad_de_trabajo)
     vincular_jugador_uc = VincularJugadorAClubUseCase(repo_jugador, repo_club, unidad_de_trabajo=unidad_de_trabajo)
     return Dependencias(
@@ -161,11 +168,12 @@ def armar_dependencias(conexion: sqlite3.Connection, hasher: PasswordHasher, ses
         listar_competencias_uc=ListarCompetenciasUseCase(repo_competencia),
         crear_categoria_uc=CrearCategoriaUseCase(repo_competencia, unidad_de_trabajo=unidad_de_trabajo),
         listar_categorias_uc=ListarCategoriasUseCase(repo_competencia),
-        habilitar_categoria_uc=HabilitarCategoriaEnCompetenciaUseCase(
-            repo_competencia, unidad_de_trabajo=unidad_de_trabajo
+        habilitar_categoria_uc=habilitar_categoria_uc,
+        listar_categorias_comp_uc=listar_categorias_comp_uc,
+        quitar_categoria_uc=quitar_categoria_uc,
+        cambiar_categorias_comp_uc=CambiarCategoriasDeCompetenciaUseCase(
+            habilitar_categoria_uc, quitar_categoria_uc, listar_categorias_comp_uc, unidad_de_trabajo
         ),
-        listar_categorias_comp_uc=ListarCategoriasDeCompetenciaUseCase(repo_competencia),
-        quitar_categoria_uc=QuitarCategoriaDeCompetenciaUseCase(repo_competencia, unidad_de_trabajo=unidad_de_trabajo),
         eliminar_competencia_uc=EliminarCompetenciaUseCase(repo_competencia, unidad_de_trabajo=unidad_de_trabajo),
         eliminar_categoria_uc=EliminarCategoriaUseCase(repo_competencia, unidad_de_trabajo=unidad_de_trabajo),
         inscribir_club_uc=InscribirClubEnCompetenciaUseCase(

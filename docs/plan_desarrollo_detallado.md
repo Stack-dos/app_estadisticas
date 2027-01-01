@@ -2358,7 +2358,16 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   fe hacen lo mismo que en la v1.1.0. **AC2:** importar una lista desde Excel o PDF, con la vista
   previa y los ambiguos, igual que en la US-213.
 - **Testing Mínimo:** _manual guiado_ contra la v1.1.0 con los fixtures de listas.
-- **Archivos:** `web/app/` (pantallas), `src/infraestructura/api/` (subir archivos).
+- **Decisiones:**
+  - **Las categorías de una competencia se cambian en un solo pedido**, todo o nada
+    (`CambiarCategoriasDeCompetenciaUseCase`). En Flet cada casilla se guardaba aparte: si fallaba una, las anteriores
+    quedaban guardadas.
+  - **La fecha de presentación es obligatoria en el caso de uso.** Antes la revisaba solo la pantalla de Flet.
+  - **Inscribir con todo el plantel son dos pedidos.** Si falla el segundo, el club queda inscripto y la pantalla dice
+    dónde sumar los jugadores.
+- **Archivos:** `web/app/(interna)/{competencias,categorias,inscripciones,listas}/`, `web/components/torneos/`,
+  `web/lib/api/torneos.ts`, `web/e2e/torneos.spec.ts`,
+  `src/aplicacion/casos_uso/cambiar_categorias_competencia.py`, `src/infraestructura/api/rutas/torneos.py`.
 
 #### US-240 — Partidos, Detalle y Carga Manual en la Interfaz Nueva
 
