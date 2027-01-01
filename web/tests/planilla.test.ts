@@ -42,10 +42,10 @@ describe("minutos", () => {
   ])("%s se lee", (texto, valor) => expect(leerMinutos(texto)).toBe(valor));
   it.each(["-3", "13:75", "abc", "1:2:3", "1e2"])("%s no son minutos", (texto) => expect(leerMinutos(texto)).toBeNull());
   it("lo guardado se muestra como reloj y se vuelve a leer igual", () => {
-    expect(textoMinutos(25)).toBe("25");
+    expect(textoMinutos(25)).toBe("25:00");
     expect(textoMinutos(13 + 29 / 60)).toBe("13:29");
     expect(leerMinutos("13:29")).toBe(13 + 29 / 60);
-    expect(textoMinutos(12.9999)).toBe("13");
+    expect(textoMinutos(12.9999)).toBe("13:00");
   });
 });
 

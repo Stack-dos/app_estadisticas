@@ -14,6 +14,7 @@ dependencies = [
     "openpyxl==3.1.5",
     "pdfplumber==0.11.11",
     "python-multipart==0.0.37",
+    "pywebview==6.2.1",
     "uvicorn==0.58.0",
     "yoyo-migrations==9.0.0",
 ]
@@ -35,6 +36,12 @@ dev = [
     "pytest-benchmark==5.3.1",
     # Lo usa el TestClient de FastAPI para llamar a la API sin abrir un puerto (US-236)
     "httpx2==2.18.4",
+]
+# Para armar la app instalable (US-242). Lo usan release.yml y quien arme el ejecutable a mano.
+empaquetado = [
+    "pyinstaller==6.22.3",
+    # La ventana en Linux. Se compila al instalar y pide paquetes del sistema: por eso no esta en las dependencias
+    "pygobject==3.58.2 ; sys_platform == 'linux'",
 ]
 
 # Empaquetado con "flet build windows|linux" (US-109). La version del paquete sale de [project].version

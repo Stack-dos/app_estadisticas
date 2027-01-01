@@ -49,6 +49,11 @@ web_check:
 web_e2e:
 	cd web && npm run build && npm run e2e
 
+# La aplicacion completa en su ventana, como la instalada, sobre una copia de tus datos (US-242)
+app:
+	cd web && npm run build
+	uv run python empaquetado/probar.py
+
 # API y front juntos, con recarga al guardar. Usa la base real de ~/.statspro/.
 web:
 	cd src && uv run python -m infraestructura.api.desarrollo

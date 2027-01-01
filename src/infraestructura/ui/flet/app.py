@@ -20,6 +20,7 @@ from aplicacion.servicios.session_manager import SessionManager
 from config.version import VERSION
 from dominio.servicios.password_hasher import PasswordHasher
 from infraestructura.composicion import VAR_SIN_AVISO_VERSION, Dependencias, armar_dependencias, restaurar_sesion
+from infraestructura.errores_usuario import texto_error_migracion
 from infraestructura.github_releases_fuente import GithubReleasesFuente
 from infraestructura.logger import get_logger
 from infraestructura.observabilidad import nueva_accion
@@ -426,22 +427,6 @@ def _main(page: ft.Page, deps: Dependencias, aviso_version: Callable[[ft.Page], 
     al_cambiar_ruta()  # dibuja la primera pantalla (al arrancar, page.route es "/")
     if aviso_version is not None:
         aviso_version(page)  # despues de dibujar: la consulta a GitHub nunca demora la primera pantalla
-
-
-def texto_error_migracion(err: MigracionError) -> str:
-    """El texto que ve el usuario cuando falla la migracion (F11).
-
-    No promete que los datos quedaron intactos: si ya se habia copiado la base, una migracion pudo haberse
-    aplicado antes de la que fallo. En ese caso dice donde esta la copia.
-    """
-    partes = [f"No se pudo iniciar StatsPro porque falló la actualización de la base de datos.\n\nDetalle: {err}"]
-    if err.copia is not None:
-        partes.append(
-            f"Antes de actualizar se guardó una copia de tus datos en:\n{err.copia}\n"
-            "Si la base quedó a medias, se puede volver a esa copia."
-        )
-    partes.append(f"Revisá el log en:\n{r.APP_LOG_FILE}")
-    return "\n\n".join(partes)
 
 
 def _mostrar_error_arranque(titulo: str, detalle: str) -> None:
