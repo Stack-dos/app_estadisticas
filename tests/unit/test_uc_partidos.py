@@ -1,6 +1,7 @@
 """Tests unitarios del caso de uso de partidos, con un repositorio falso (`unittest.mock`)."""
 
 from contextlib import nullcontext
+from dataclasses import asdict
 from unittest.mock import MagicMock
 
 import pytest
@@ -543,16 +544,16 @@ def test_obtener_totales_partido_traduce_filas(repo_partido):
     repo_partido.totales_por_partido.assert_called_once_with(1)
 
 
-def test_listar_lideres_club_pide_el_limite_y_traduce(repo_partido):
+def test_listar_lideres_club_traduce_los_totales(repo_partido):
     repo_partido.lideres_por_club.return_value = [
-        LiderClub(idJugador=1, nombreJugador="Tomas Valdez", partidosJugados=16, puntosPromedio=13.8,
-                  rebotesPromedio=7.9, asistenciasPromedio=2.3)
+        LiderClub(idJugador=1, nombreJugador="Tomas Valdez", partidosJugados=16, puntos=221, t2c=80, t2l=160,
+                  t3c=12, t3l=40, t1c=25, t1l=50, rebotesOf=40, rebotesDef=86, asistencias=37)
     ]  # fmt: skip
 
     (lider,) = ListarLideresClubUseCase(repo_partido).ejecutar(7)
 
-    assert (lider.nombreJugador, lider.puntosPromedio) == ("Tomas Valdez", 13.8)
-    repo_partido.lideres_por_club.assert_called_once_with(7, 5)
+    assert asdict(lider) == asdict(repo_partido.lideres_por_club.return_value[0])
+    repo_partido.lideres_por_club.assert_called_once_with(7)
 
 
 # ----------------------------------------------------------------------------- US-114: reglas nuevas de la carga

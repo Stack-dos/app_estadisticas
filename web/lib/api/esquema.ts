@@ -664,7 +664,7 @@ export interface paths {
         };
         /**
          * Listar Lideres
-         * @description Los jugadores del club con mejor promedio de puntos, de mayor a menor.
+         * @description Los totales de cada jugador del club, de mayor a menor promedio de puntos.
          */
         get: operations["listar_lideres"];
         put?: never;
@@ -1537,19 +1537,35 @@ export interface components {
         };
         /**
          * LiderClubDTO
-         * @description Sale de ListarLideresClubUseCase: promedios de un jugador en los partidos de su club (US-113).
+         * @description Sale de ListarLideresClubUseCase: totales de un jugador en los partidos de su club (US-113).
          */
         LiderClubDTO: {
+            /** Idjugador */
+            idJugador: number;
             /** Nombrejugador */
             nombreJugador: string;
             /** Partidosjugados */
             partidosJugados: number;
-            /** Puntospromedio */
-            puntosPromedio: number;
-            /** Rebotespromedio */
-            rebotesPromedio: number;
-            /** Asistenciaspromedio */
-            asistenciasPromedio: number;
+            /** Puntos */
+            puntos: number;
+            /** T2C */
+            t2c: number;
+            /** T2L */
+            t2l: number;
+            /** T3C */
+            t3c: number;
+            /** T3L */
+            t3l: number;
+            /** T1C */
+            t1c: number;
+            /** T1L */
+            t1l: number;
+            /** Rebotesof */
+            rebotesOf: number;
+            /** Rebotesdef */
+            rebotesDef: number;
+            /** Asistencias */
+            asistencias: number;
         };
         /** ListaVaciadaRespuesta */
         ListaVaciadaRespuesta: {
@@ -5590,9 +5606,7 @@ export interface operations {
     };
     listar_lideres: {
         parameters: {
-            query?: {
-                limite?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 id_club: number;

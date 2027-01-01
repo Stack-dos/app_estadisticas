@@ -4,7 +4,6 @@ from dataclasses import dataclass, replace
 
 from fastapi import APIRouter
 
-from aplicacion.casos_uso.listar_lideres_club import LIMITE_LIDERES
 from aplicacion.dtos.partido_dto import (
     BoxscoreDTO,
     BoxscoreFilaDTO,
@@ -99,6 +98,6 @@ def ver_totales(id_partido: int, deps: Deps) -> list[TotalesEquipoFilaDTO]:
 
 
 @router.get("/clubes/{id_club}/lideres")
-def listar_lideres(id_club: int, deps: Deps, limite: int = LIMITE_LIDERES) -> list[LiderClubDTO]:
-    """Los jugadores del club con mejor promedio de puntos, de mayor a menor."""
-    return deps.listar_lideres_uc.ejecutar(id_club, limite)
+def listar_lideres(id_club: int, deps: Deps) -> list[LiderClubDTO]:
+    """Los totales de cada jugador del club, de mayor a menor promedio de puntos."""
+    return deps.listar_lideres_uc.ejecutar(id_club)

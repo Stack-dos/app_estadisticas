@@ -2347,6 +2347,10 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   - **Los E2E corren en el CI** (Playwright, job `e2e`), con una carpeta de usuario temporal.
   - **Las animaciones del diseño se completaron después (2027-01-01):** marcador que gira, entrada en cascada, barras de
     los líderes y respuesta al mouse. La carga de un partido y la importación no se animan. Los gráficos son de la US-408.
+  - **Inicio con más estadísticas (2027-01-01):** los 10 mejores promedios (con 3 partidos o más) y los 5 primeros en
+    totales de puntos, rebotes, T2, T3 y T1. La barra de los líderes se sacó: no decía nada que no dijera el número.
+    Abajo van dos gráficos del club: % de tiro y de dónde salen los puntos. PPP y plays esperan a la US-202.
+    `v_lideres_club` devuelve totales de todo el plantel y el front arma los seis rankings con una sola respuesta.
 - **Queda para otras historias:** el nombre de cada jugador como link a su ficha es de la US-408.
 - **Archivos:** `web/app/`, `web/components/`, `web/e2e/`, `src/aplicacion/casos_uso/crear_jugador_en_club.py`,
   `.github/workflows/MainAction.yml`.
@@ -2533,6 +2537,8 @@ tomar en paralelo con la H2-E1. La US-203 tampoco depende de nada y abre la lect
   valores calculados a mano.
 - **Narrativa:** Como DT, quiero ver métricas como eFG%, EFF, PPP y los cuatro factores para evaluar el impacto real
   de mis jugadores y comparar a mi equipo contra el rival.
+- **Referencia:** [17-estadisticas-avanzadas.md](info_modulo/17-estadisticas-avanzadas.md), con las fórmulas del Excel del
+  club y sus diferencias con las de esta historia.
 - **Entrega:** `infraestructura/analytics/formulas.py` y `CalculationError` (datos inconsistentes,
   ej. lanzamientos negativos). Las usan la US-223, la US-224, la US-226, la US-227, la US-229 y la
   US-303.

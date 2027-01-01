@@ -771,13 +771,12 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
             for row in cursor.fetchall()
         ]
 
-    def lideres_por_club(self, id_club: int, limite: int) -> list[LiderClub]:
+    def lideres_por_club(self, id_club: int) -> list[LiderClub]:
         """
-        Devuelve los jugadores del club ordenados por promedio de puntos, desde `v_lideres_club` (US-113).
+        Devuelve los totales de cada jugador, ordenados por promedio de puntos, desde `v_lideres_club` (US-113).
 
         Args:
             id_club (int): ID del club.
-            limite (int): Cuantos jugadores devolver como maximo.
 
         Returns:
             list[LiderClub]: Jugadores con al menos un partido en el club (lista vacia si no hay).
@@ -785,23 +784,29 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
         cursor = self.conexion.cursor()
         cursor.execute(
             """
-            SELECT id_jugador, nombre_jugador, partidos_jugados, puntos_promedio, rebotes_promedio,
-                   asistencias_promedio
+            SELECT id_jugador, nombre_jugador, partidos_jugados, puntos, t2c, t2l, t3c, t3l, t1c, t1l,
+                   rebotes_of, rebotes_def, asistencias
             FROM v_lideres_club
             WHERE id_club = ?
-            ORDER BY puntos_promedio DESC, nombre_jugador
-            LIMIT ?;
+            ORDER BY CAST(puntos AS REAL) / partidos_jugados DESC, nombre_jugador;
             """,
-            (id_club, limite),
+            (id_club,),
         )
         return [
             LiderClub(
                 idJugador=row["id_jugador"],
                 nombreJugador=row["nombre_jugador"],
                 partidosJugados=row["partidos_jugados"],
-                puntosPromedio=float(row["puntos_promedio"]),
-                rebotesPromedio=float(row["rebotes_promedio"]),
-                asistenciasPromedio=float(row["asistencias_promedio"]),
+                puntos=row["puntos"],
+                t2c=row["t2c"],
+                t2l=row["t2l"],
+                t3c=row["t3c"],
+                t3l=row["t3l"],
+                t1c=row["t1c"],
+                t1l=row["t1l"],
+                rebotesOf=row["rebotes_of"],
+                rebotesDef=row["rebotes_def"],
+                asistencias=row["asistencias"],
             )
             for row in cursor.fetchall()
         ]

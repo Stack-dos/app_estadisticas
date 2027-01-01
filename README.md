@@ -62,6 +62,7 @@ docs/                   Documentación técnica, plan de desarrollo (PRD) e info
 | Arquitectura, patrones, testing, Docker               | [docs/info_modulo/](docs/info_modulo/) (guías numeradas)                   |
 | La interfaz: Next.js, componentes y pantallas         | [16-front-nextjs.md](docs/info_modulo/16-front-nextjs.md)                  |
 | La API local: HTTP, FastAPI, token y errores          | [15-api-local-fastapi.md](docs/info_modulo/15-api-local-fastapi.md)        |
+| Estadísticas avanzadas: fórmulas y ejemplos           | [17-estadisticas-avanzadas.md](docs/info_modulo/17-estadisticas-avanzadas.md) |
 | Informes de trabajo y decisiones tomadas              | [docs/context_ia/](docs/context_ia/)                                       |
 | Ideas de mejora y revisión del CI                     | [docs/ideas-aprendizaje.md](docs/ideas-aprendizaje.md)                     |
 

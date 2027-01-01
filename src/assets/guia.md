@@ -68,9 +68,14 @@ En **Partidos** están todos tus partidos con el resultado, la categoría y si f
 
 ## 4. El inicio
 
-En **Inicio** ves el último partido con su resultado, los líderes del equipo
-(promedio de puntos, rebotes y asistencias por partido) y accesos directos para cargar un partido,
+En **Inicio** ves el último partido con su resultado, los líderes del equipo y accesos directos para cargar un partido,
 ver los partidos, los jugadores y las listas de buena fe.
+
+- **Líderes del club:** los 10 jugadores con más puntos por partido, con sus promedios de tiros, rebotes y asistencias.
+  Hacen falta 3 partidos para entrar; si nadie llegó a 3 todavía, entran los que más jugaron.
+- **Totales acumulados:** los 5 primeros en puntos, rebotes, dobles, triples y libres, sumando todos los partidos.
+  En los tiros, la **C** es de convertidos y la **L** de lanzados, y el orden es por convertidos.
+- **El club en general:** el porcentaje de acierto en dobles, triples y libres, y qué parte de los puntos sale de cada uno.
 
 ---
 

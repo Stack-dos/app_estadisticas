@@ -672,7 +672,7 @@ los llevó y en qué historia. Los casos de uso siguientes ya están implementad
 | `CargarPartidoUseCase`                  | `CargaPartidoScreen`                      | ✅ En Flet: boxscore propio + totales o boxscore del rival (sección 3.19) |
 | `ObtenerBoxscorePartidoUseCase`         | `PartidosScreen` (US-112)                 | ✅ En Flet: detalle del partido                                          |
 | `ObtenerTotalesPartidoUseCase`          | `PartidosScreen` (US-113)                 | ✅ En Flet: tabla «Totales por equipo» del detalle                       |
-| `ListarLideresClubUseCase`              | `InicioScreen` (US-113)                   | ✅ En Flet: líderes del club (5, por puntos por partido)                 |
+| `ListarLideresClubUseCase`              | `InicioScreen` (US-113)                   | ✅ Totales de cada jugador del club; el front arma los rankings de Inicio |
 | `AgregarJugadoresAListaBuenaFeUseCase`  | `ListaBuenaFeScreen` (US-113)             | ✅ En Flet: alta masiva con casillas                                     |
 | `ListarClubesUseCase`                   | `CargaPartidoScreen`                      | ✅ En Flet: opciones del rival                                           |
 | `ObtenerPartidoUseCase`                 | `CargaPartidoScreen` (US-114)             | ✅ En Flet: «Editar partido» llega con lo guardado                       |

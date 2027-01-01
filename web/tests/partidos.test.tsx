@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import Inicio from "@/app/(interna)/inicio/page";
 import Partidos from "@/app/(interna)/partidos/page";
 import VerPartido from "@/app/(interna)/partidos/ver/page";
+import type { Lider } from "@/lib/api/partidos";
 
 import { DatosNuevos, SESION, simularApi } from "./api-falsa";
 
@@ -34,6 +35,11 @@ const partido = (idPartido: number, cambio = {}) => ({
 const GANADO = partido(1);
 const PERDIDO = partido(2, { competencia: "Liga", categoria: "U15", clubLocal: "Unión", clubVisitante: "Atenas" });
 const AJENO = partido(3, { clubLocal: "Unión", clubVisitante: "Sur" });
+
+const lider = (idJugador: number, nombreJugador: string, datos: Partial<Lider> = {}): Lider => ({
+  idJugador, nombreJugador, partidosJugados: 2, puntos: 0, t2c: 0, t2l: 0, t3c: 0, t3l: 0, t1c: 0, t1l: 0,
+  rebotesOf: 0, rebotesDef: 0, asistencias: 0, ...datos,
+});
 
 const BASE = {
   "GET /api/sesion": { cuerpo: SESION },
@@ -67,7 +73,11 @@ const BASE = {
   },
   "GET /api/clubes/8/inscripciones": { cuerpo: [] },
   "GET /api/clubes/7/lideres": {
-    cuerpo: [{ nombreJugador: "Ana Gómez", partidosJugados: 2, puntosPromedio: 17.75, rebotesPromedio: 4, asistenciasPromedio: 1.5 }],
+    cuerpo: [
+      lider(1, "Ana Gómez", { partidosJugados: 5, puntos: 35, t2c: 13, t2l: 20, t3c: 1, t3l: 1, t1c: 6, t1l: 8, rebotesOf: 3, rebotesDef: 5, asistencias: 3 }),
+      lider(2, "Eva Paz", { partidosJugados: 10, puntos: 60, t3c: 20, t3l: 50 }),
+      lider(3, "Luz Rey", { partidosJugados: 10, puntos: 3, t3c: 1, t3l: 9 }),
+    ],
   },
   "GET /api/partidos": { cuerpo: [GANADO, PERDIDO] },
 };
@@ -83,9 +93,51 @@ it("Inicio muestra el ultimo partido y los promedios de los lideres", async () =
   mostrar(<Inicio />);
   expect(await screen.findByRole("heading", { name: "Hola, Ana" })).toBeInTheDocument();
   expect(await screen.findByText("Derrota")).toBeInTheDocument(); // el ultimo es el perdido
-  expect(await screen.findByRole("row", { name: "Ana Gómez 2 17,8 4,0 1,5" })).toBeInTheDocument();
+  expect(
+    await screen.findByRole("row", { name: "Ana Gómez 5 7,0 2,6 4,0 0,2 0,2 1,2 1,6 0,6 1,0 1,6 0,6" }),
+  ).toBeInTheDocument();
   expect(screen.getByText("61")).toHaveClass("sr-only"); // el tablero gira, pero se lee el numero entero
   expect(screen.getByRole("link", { name: "Ver el detalle" })).toHaveAttribute("href", "/partidos/ver?id=2");
+});
+
+it("los totales se ordenan por convertidos, desempatan por menos intentos y dejan afuera al que no sumo", async () => {
+  mostrar(<Inicio />);
+  const filas = (tabla: string) =>
+    within(screen.getByRole("table", { name: tabla })).getAllByRole("row").slice(1).map((fila) => fila.textContent);
+  await screen.findByRole("table", { name: "Goleadores" });
+  expect(filas("Goleadores")).toEqual(["1Eva Paz1060", "2Ana Gómez535", "3Luz Rey103"]); // en promedio gana Ana
+  expect(filas("Triples")).toEqual(["1Eva Paz205040%", "2Ana Gómez11100%", "3Luz Rey1911%"]);
+  expect(filas("Dobles")).toEqual(["1Ana Gómez132065%"]);
+});
+
+it.each([
+  ["con menos de 3 partidos no se entra a los promedios", 3, ["1Luz Rey"]],
+  ["si nadie llego a 3, entran los que mas jugaron", 2, ["1Eva Paz", "2Luz Rey"]],
+])("%s", async (_, partidosDeLuz, esperados) => {
+  mostrar(<Inicio />, {
+    "GET /api/clubes/7/lideres": {
+      cuerpo: [lider(2, "Eva Paz", { puntos: 40 }), lider(3, "Luz Rey", { partidosJugados: partidosDeLuz, puntos: 3 })],
+    },
+  });
+  const tabla = await screen.findByRole("table", { name: "Líderes del club" });
+  const nombres = within(tabla).getAllByRole("row").slice(1).map((fila) => within(fila).getAllByRole("cell")[0].textContent);
+  expect(nombres).toEqual(esperados);
+});
+
+it("los graficos suman a todo el club, y sin lanzamientos dan 0 %", async () => {
+  mostrar(<Inicio />, {
+    "GET /api/clubes/7/lideres": {
+      cuerpo: [
+        lider(1, "Ana Gómez", { puntos: 20, t2c: 7, t2l: 10, t3c: 2, t3l: 10 }),
+        lider(2, "Eva Paz", { puntos: 4, t2c: 2, t2l: 10 }),
+      ],
+    },
+  });
+  const barras = (grafico: string) =>
+    within(screen.getByRole("list", { name: grafico })).getAllByRole("listitem").map((barra) => barra.textContent);
+  await screen.findByRole("list", { name: "Porcentaje de tiro" });
+  expect(barras("Porcentaje de tiro")).toEqual(["Dobles 9 de 20 45%", "Triples 2 de 10 20%", "Libres 0 de 0 0%"]);
+  expect(barras("De dónde salen los puntos")).toEqual(["Dobles 18 de 24 75%", "Triples 6 de 24 25%", "Libres 0 de 24 0%"]);
 });
 
 it("Inicio sin club invita a elegir uno, y no pide partidos", async () => {

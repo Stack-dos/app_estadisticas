@@ -281,7 +281,7 @@ Todas las rutas empiezan con `/api`. Las de "Sesión" y "Versión" responden sin
 | Partidos | `/partidos?idClub=` | `GET` (sin `idClub`, los de todos), `POST` |
 | Partidos | `/partidos/{id}` | `GET`, `PUT`, `DELETE` |
 | Partidos | `/partidos/{id}/boxscore`, `/partidos/{id}/totales` | `GET` |
-| Partidos | `/clubes/{id}/lideres?limite=` | `GET` |
+| Partidos | `/clubes/{id}/lideres` | `GET` |
 | Importación | `/importacion/listas/lectura`, `.../vista-previa`, `/importacion/listas` | `POST` |
 | Importación | `/importacion/planillas/lectura`, `.../vista-previa`, `/importacion/planillas` | `POST` |
 | Importación | `/importacion/planillas/recalculo`, `.../repetidas` | `POST` |

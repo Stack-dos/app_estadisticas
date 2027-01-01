@@ -56,7 +56,7 @@ Cambiar de modo es cambiar el valor de los roles, y ninguna pantalla se entera.
   - **`cascada`** hace entrar de a uno los bloques de una pantalla. La pone `<Pagina>` en el contenedor, y cada bloque se
     anima cuando aparece. Así se ve el contenido que llega de la API y no la espera.
   - **`<NumeroTablero>`** hace girar los dígitos del marcador. Cada uno es una tira del 0 al 9 que se desliza.
-  - **`animate-barra`** hace crecer las barras de los líderes.
+  - **`animate-barra`** hace crecer las barras de los gráficos de Inicio.
   - **`<Pagina quieta>`** no anima nada. La usan la carga de un partido y la importación: al escribir, molesta.
 - `web/tests/tema.test.ts` lee el CSS y verifica el contraste AA de cada par de fondo y texto en los dos modos.
 
