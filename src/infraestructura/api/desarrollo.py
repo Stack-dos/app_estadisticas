@@ -12,17 +12,12 @@ import subprocess
 from pathlib import Path
 
 from infraestructura.api.app import crear_api
-from infraestructura.api.servidor import ServidorLocal, contexto_de_escritorio, generar_token
+from infraestructura.api.servidor import ServidorLocal, contexto_de_escritorio, generar_token, url_de_entrada
 
 CARPETA_WEB = Path(__file__).resolve().parents[3] / "web"
 HOST_WEB = "localhost"  # sin esto, `next dev` atiende a toda la red
 PUERTO_WEB = 3000
 VAR_URL_API = "STATSPRO_API_URL"
-
-
-def url_de_entrada(base: str, token: str) -> str:
-    """La direccion que abre la ventana. El token va despues del `#`: el navegador nunca manda esa parte al servidor."""
-    return f"{base}/#t={token}"
 
 
 def main() -> None:

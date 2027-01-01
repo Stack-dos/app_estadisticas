@@ -10,6 +10,7 @@ Dos grupos de rutas:
 """
 
 import os
+import sys
 
 RUTA_SRC = os.path.dirname(os.path.dirname(__file__))
 MIGRATIONS_DIR = os.path.join(RUTA_SRC, "infraestructura", "persistencia", "sql", "migrations")
@@ -21,8 +22,12 @@ ASSETS_DIR = os.path.join(RUTA_SRC, "assets")
 # Manual de uso que muestra la pantalla "Guía" (US-114)
 GUIA_MD = os.path.join(ASSETS_DIR, "guia.md")
 
+# El front compilado (US-242): en la app instalada va junto al codigo, y en el repo lo deja `npm run build`
+FRONT_DIR = os.path.join(RUTA_SRC, "front") if hasattr(sys, "frozen") else os.path.join(RUTA_SRC, "..", "web", "out")
+
 # Datos del usuario: en Windows, C:\Users\<usuario>\.statspro\; en Linux, /home/<usuario>/.statspro/
-DATOS_DIR = os.path.join(os.path.expanduser("~"), ".statspro")
+# STATSPRO_DATOS usa otra carpeta: con eso `make app` prueba sobre una copia
+DATOS_DIR = os.environ.get("STATSPRO_DATOS") or os.path.join(os.path.expanduser("~"), ".statspro")
 DB_FILE = os.path.join(DATOS_DIR, "estadisticas.db")
 LOG_DIR = os.path.join(DATOS_DIR, "logs")
 APP_LOG_FILE = os.path.join(LOG_DIR, "app.log")

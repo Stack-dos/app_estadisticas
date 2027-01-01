@@ -1,11 +1,10 @@
-"""Punto de entrada de StatsPro: abre la interfaz grafica (Flet).
+"""Punto de entrada de StatsPro: abre la aplicacion de escritorio.
 
-Todo el armado (base de datos, repositorios, casos de uso, pantallas) vive en el composition root de la
-GUI, `infraestructura/ui/flet/app.py`. Este archivo existe para que `python src/main.py` y el comando
-`statspro` (`[project.scripts]` en pyproject.toml) sigan siendo la forma de abrir la app.
+El armado vive en `infraestructura/escritorio.py`. Este archivo existe para que `python src/main.py`, el comando
+`statspro` (`[project.scripts]` en pyproject.toml) y el ejecutable instalado abran la app de la misma forma.
 """
 
-from infraestructura.ui.flet.app import ejecutar
+from infraestructura.escritorio import ejecutar
 
 
 def main() -> None:

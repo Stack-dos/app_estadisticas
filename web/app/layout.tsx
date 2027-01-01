@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
 
+import { AvisoVersion } from "@/components/aviso-version";
 import { ProveedorDatos } from "@/components/proveedor-datos";
 import { LEMA_APP, NOMBRE_APP } from "@/lib/marca";
 import { SCRIPT_TEMA } from "@/lib/tema-script";
@@ -27,6 +28,7 @@ export default function LayoutRaiz({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
       </head>
       <body className="min-h-dvh antialiased">
+        <AvisoVersion />
         <ProveedorDatos>{children}</ProveedorDatos>
       </body>
     </html>
