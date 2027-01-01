@@ -5,7 +5,14 @@ from dataclasses import dataclass
 from fastapi import APIRouter
 
 from aplicacion.dtos.club_dto import DesvincularJugadorDTO, VincularJugadorClubDTO, VinculoDTO
-from aplicacion.dtos.jugador_dto import CrearJugadorDTO, EditarJugadorDTO, JugadorConClubDTO, JugadorDTO
+from aplicacion.dtos.jugador_dto import (
+    CrearJugadorDTO,
+    EditarJugadorDTO,
+    JugadorConClubDTO,
+    JugadorDTO,
+    ParDuplicadoDTO,
+    VistaPreviaFusionDTO,
+)
 from aplicacion.dtos.partido_dto import BoxscoreFilaDTO
 from infraestructura.api.contexto import Deps
 from infraestructura.api.resultados import eliminado, guardado
@@ -24,6 +31,11 @@ class CerrarVinculoPedido:
     fechaHasta: str
 
 
+@dataclass
+class FusionPedido:
+    idAbsorbido: int
+
+
 @router.get("")
 def listar_jugadores(deps: Deps) -> list[JugadorConClubDTO]:
     """Todos los jugadores con su club actual (`null` si no tienen)."""
@@ -34,6 +46,12 @@ def listar_jugadores(deps: Deps) -> list[JugadorConClubDTO]:
 def buscar_jugadores(texto: str, deps: Deps) -> list[JugadorDTO]:
     """Por nombre y apellido, sin importar tildes. Sirve para avisar de un homonimo antes de dar de alta."""
     return deps.buscar_jugadores_uc.ejecutar(texto)
+
+
+@router.get("/duplicados")
+def listar_duplicados(deps: Deps) -> list[ParDuplicadoDTO]:
+    """Pares de jugadores que se llaman igual y podrian ser la misma persona."""
+    return deps.listar_jugadores_duplicados_uc.ejecutar()
 
 
 @router.post("", status_code=201)
@@ -72,3 +90,15 @@ def desvincular_jugador(id_jugador: int, datos: CerrarVinculoPedido, deps: Deps)
     """Da de baja al jugador de su club actual. No es un DELETE: el vinculo queda en la historia, con su fecha."""
     dto = DesvincularJugadorDTO(id_jugador, datos.fechaHasta)
     return guardado(deps.desvincular_jugador_uc.ejecutar(dto), "la baja del jugador")
+
+
+@router.get("/{id_jugador}/fusion")
+def ver_fusion(id_jugador: int, idAbsorbido: int, deps: Deps) -> VistaPreviaFusionDTO:
+    """Que pasaria al fusionar, sin hacerlo. El del path es el que queda."""
+    return deps.fusionar_jugadores_uc.vista_previa(id_jugador, idAbsorbido)
+
+
+@router.post("/{id_jugador}/fusion")
+def fusionar_jugadores(id_jugador: int, datos: FusionPedido, deps: Deps) -> JugadorDTO:
+    """Pasa todo lo del absorbido al del path y lo elimina. Si jugaron un mismo partido, no se puede (409)."""
+    return deps.fusionar_jugadores_uc.ejecutar(id_jugador, datos.idAbsorbido)
