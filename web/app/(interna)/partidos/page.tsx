@@ -1,18 +1,16 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
 import { AvisoError } from "@/components/aviso-error";
 import { Pagina } from "@/components/pagina";
-import { Resultado } from "@/components/partidos/marcador";
+import { ListaPartidos } from "@/components/partidos/lista-partidos";
 import { Selector } from "@/components/selector";
-import { type Columna, TablaDatos } from "@/components/tabla-datos";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { type Club, useInscripciones, useTodosLosClubes } from "@/lib/api/clubes";
-import { type PartidoResumen, usePartidos } from "@/lib/api/partidos";
+import { usePartidos } from "@/lib/api/partidos";
 import { useSesion } from "@/lib/api/sesion";
 import { useCategorias, useCompetencias } from "@/lib/api/torneos";
 
@@ -71,12 +69,14 @@ function Listado({ club }: { club: Club }) {
   const categoria = categorias.data.find((c) => String(c.idCategoria) === idCategoria);
   const nombreClub = clubes.data.find((c) => c.idClub === idClub)?.nombre;
 
-  const visibles = partidos.data?.filter(
-    (partido) =>
-      (!competencia ||
-        (partido.competencia === competencia.nombre && partido.anioCompetencia === competencia.anio)) &&
-      (!categoria || partido.categoria === categoria.nombre),
-  );
+  const visibles = partidos.data
+    ?.filter(
+      (partido) =>
+        (!competencia ||
+          (partido.competencia === competencia.nombre && partido.anioCompetencia === competencia.anio)) &&
+        (!categoria || partido.categoria === categoria.nombre),
+    )
+    .reverse(); // vienen del mas viejo al mas nuevo, y el que se busca suele ser el ultimo
 
   return (
     <>
@@ -115,14 +115,12 @@ function Listado({ club }: { club: Club }) {
       </div>
       {!partidos.data || !visibles ? (
         <Skeleton className="h-64" />
+      ) : visibles.length === 0 ? (
+        <p className="rounded-xl bg-card p-6 text-muted-foreground">
+          {mensajeVacio(partidos.data.length > 0, idClub, club)}
+        </p>
       ) : (
-        <TablaDatos
-          nombre="Partidos"
-          columnas={columnas(nombreClub)}
-          filas={visibles}
-          clave={(partido) => partido.idPartido}
-          vacio={{ mensaje: mensajeVacio(partidos.data.length > 0, idClub, club) }}
-        />
+        <ListaPartidos partidos={visibles} propio={club.nombre} elegido={nombreClub} />
       )}
     </>
   );
@@ -134,41 +132,4 @@ function mensajeVacio(hayPartidos: boolean, idClub: number | null, activo: Club)
   return idClub === activo.idClub
     ? "Todavía no cargaste partidos de este club. Empezá con «Cargar partido»."
     : "Este club todavía no tiene partidos cargados.";
-}
-
-/** "Victoria" o "Derrota" se mira desde el club elegido. Con todos los clubes no hay desde donde: queda vacia. */
-function columnas(club: string | undefined): Columna<PartidoResumen>[] {
-  const equipo = (nombre: string) => <span className={nombre === club ? "font-bold" : undefined}>{nombre}</span>;
-  return [
-    { titulo: "Fecha", celda: (p) => p.fecha },
-    { titulo: "Competencia", celda: (p) => `${p.competencia} ${p.anioCompetencia}` },
-    { titulo: "Cat.", celda: (p) => p.categoria ?? "—" },
-    { titulo: "Local", celda: (p) => equipo(p.clubLocal) },
-    {
-      titulo: "Resultado",
-      celda: (p) => (
-        <span className="font-extrabold">
-          {p.puntosLocal ?? "—"} - {p.puntosVisitante ?? "—"}
-        </span>
-      ),
-      numerica: true,
-    },
-    { titulo: "Visitante", celda: (p) => equipo(p.clubVisitante) },
-    { titulo: "Para el club", celda: (p) => club && <Resultado partido={p} club={club} /> },
-    {
-      titulo: "Acciones",
-      celda: (p) => (
-        <Button asChild variant="ghost">
-          <Link
-            href={`/partidos/ver?id=${p.idPartido}`}
-            aria-label={`Ver ${p.clubLocal} contra ${p.clubVisitante}, ${p.fecha}`}
-          >
-            Ver
-            <ArrowRight aria-hidden className="transition-transform group-hover/fila:translate-x-1" />
-          </Link>
-        </Button>
-      ),
-      numerica: true,
-    },
-  ];
 }

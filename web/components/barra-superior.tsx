@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, CircleQuestionMark, LogOut } from "lucide-react";
+import { ChevronDown, CircleQuestionMark, LogOut, Plus } from "lucide-react";
 import Link from "next/link";
 
 import { AvisoError } from "@/components/aviso-error";
@@ -12,52 +12,57 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAccion } from "@/lib/api/accion";
 import { useClubesPropios } from "@/lib/api/clubes";
 import { type Sesion, useAccionesSesion } from "@/lib/api/sesion";
 
-/** El menu, el club activo, la guia, el modo y "Cerrar sesión". Es el unico lugar que dice cual es el club: las pantallas no lo repiten. */
+/** El menu, el club activo, la guia, el modo y "Cerrar sesión". Es el unico lugar que dice cual es el club: las pantallas no lo repiten. Queda fija arriba. */
 export function BarraSuperior({ sesion }: { sesion: Sesion }) {
   const { elegirClub, cerrarSesion } = useAccionesSesion();
   const { fallo, ejecutar } = useAccion();
 
   return (
-    <header className="mx-auto max-w-[90rem] space-y-3 px-4 py-4 sm:px-8">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <Link href="/inicio" className="rounded-full">
-          <Logo />
-        </Link>
-        {/* En una ventana angosta baja a su propio renglon */}
-        <div className="max-lg:order-last max-lg:w-full">
-          <Menu />
+    // El fondo va de lado a lado: lo que se desplaza pasa por detras. Por debajo de los dialogos, que son z-50
+    <header className="sticky top-0 z-40 bg-background">
+      <div className="mx-auto max-w-[90rem] space-y-3 px-4 py-4 sm:px-8">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <Link href="/inicio" className="rounded-full">
+            <Logo />
+          </Link>
+          {/* En una ventana angosta baja a su propio renglon */}
+          <div className="max-lg:order-last max-lg:w-full">
+            <Menu />
+          </div>
+          <div className="ml-auto flex min-w-0 items-center">
+            <ClubActivo
+              club={sesion.club_activo}
+              alElegir={(id) => ejecutar("No se pudo cambiar de club", () => elegirClub(id))}
+            />
+            <Button asChild variant="ghost" size="icon">
+              <Link href="/guia" aria-label="Guía" title="Guía">
+                <CircleQuestionMark aria-hidden />
+              </Link>
+            </Button>
+            <BotonTema />
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Cerrar sesión"
+              title="Cerrar sesión"
+              onClick={() => ejecutar("No se pudo cerrar la sesión", cerrarSesion)}
+            >
+              <LogOut aria-hidden />
+            </Button>
+          </div>
         </div>
-        <div className="ml-auto flex min-w-0 items-center">
-          <ClubActivo
-            club={sesion.club_activo}
-            alElegir={(id) => ejecutar("No se pudo cambiar de club", () => elegirClub(id))}
-          />
-          <Button asChild variant="ghost" size="icon">
-            <Link href="/guia" aria-label="Guía" title="Guía">
-              <CircleQuestionMark aria-hidden />
-            </Link>
-          </Button>
-          <BotonTema />
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Cerrar sesión"
-            title="Cerrar sesión"
-            onClick={() => ejecutar("No se pudo cerrar la sesión", cerrarSesion)}
-          >
-            <LogOut aria-hidden />
-          </Button>
-        </div>
+        {fallo && <AvisoError {...fallo} />}
       </div>
-      {fallo && <AvisoError {...fallo} />}
     </header>
   );
 }
@@ -67,25 +72,16 @@ interface ClubActivoProps {
   alElegir: (idClub: number) => void;
 }
 
-/** El nombre del club. Con mas de uno es un menu, para cambiarlo sin pasar por "Mis clubes". */
+/** El club activo y el menu para cambiarlo. Esta tambien con un solo club: asi se ve que se puede sumar otro. */
 function ClubActivo({ club, alElegir }: ClubActivoProps) {
   // Si falla no se avisa: el club se ve igual y "Mis clubes" muestra el error
   const { data: clubes = [] } = useClubesPropios();
   const nombre = club?.nombre ?? "Sin club elegido";
-  const escudo = club && <EscudoClub nombre={club.nombre} className="h-7" />;
-  if (clubes.length < 2) {
-    return (
-      <p className="flex min-w-0 items-center gap-2.5 px-2 font-bold">
-        {escudo}
-        <span className="truncate">{nombre}</span>
-      </p>
-    );
-  }
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="max-w-64 min-w-0 shrink px-3 font-bold" title="Cambiar de club">
-          {escudo}
+        <Button variant="ghost" className="mr-1 max-w-64 min-w-0 shrink bg-card px-4 font-bold" title="Cambiar de club">
+          {club && <EscudoClub nombre={club.nombre} className="h-7" />}
           <span className="truncate">{nombre}</span>
           <ChevronDown aria-hidden />
         </Button>
@@ -98,6 +94,13 @@ function ClubActivo({ club, alElegir }: ClubActivoProps) {
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
+        {clubes.length > 0 && <DropdownMenuSeparator />}
+        <DropdownMenuItem asChild>
+          <Link href="/clubes">
+            <Plus aria-hidden />
+            Agregar club
+          </Link>
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

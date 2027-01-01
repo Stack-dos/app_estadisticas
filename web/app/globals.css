@@ -206,6 +206,11 @@
   }
   html {
     @apply font-sans;
+    /* La barra de arriba esta fija: sin esto taparia la celda a la que se llega con el teclado */
+    scroll-padding-top: 9.5rem; /* en una ventana angosta el menu baja a un segundo renglon */
+    @variant lg {
+      scroll-padding-top: 6rem;
+    }
   }
   body {
     @apply bg-background text-foreground;

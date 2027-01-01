@@ -34,6 +34,7 @@ const PARES_EXTRA = [
   ["popover", "muted-foreground"],
   ["background", "marca-texto"],
   ["card", "marca-texto"],
+  ["muted", "marca-texto"],
 ];
 
 describe.each([

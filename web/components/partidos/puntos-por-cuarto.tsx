@@ -2,6 +2,7 @@ import { Plus } from "lucide-react";
 
 import { leerEntero } from "@/components/planilla-boxscore/modelo";
 import { Celda, moverConTeclado } from "@/components/planilla-boxscore/celda";
+import { NombreClub } from "@/components/partidos/nombre-club";
 import { type Columna, TablaDatos } from "@/components/tabla-datos";
 import { Button } from "@/components/ui/button";
 import type { Cuarto } from "@/lib/api/partidos";
@@ -112,13 +113,21 @@ export function PuntosPorCuarto({ equipos, periodos, alCambiar }: Props) {
   );
 }
 
-/** Los cuartos ya guardados, para leer. `equipos` va en el orden en que se muestran: `[id, nombre]`. */
-export function TablaCuartos({ cuartos, equipos }: { cuartos: readonly Cuarto[]; equipos: readonly [number, string][] }) {
+interface TablaCuartosProps {
+  cuartos: readonly Cuarto[];
+  /** En el orden en que se muestran: `[id, nombre]`. */
+  equipos: readonly [number, string][];
+  /** El club activo, el que va en naranja. */
+  idPropio: number;
+}
+
+/** Los cuartos ya guardados, para leer. */
+export function TablaCuartos({ cuartos, equipos, idPropio }: TablaCuartosProps) {
   const periodos = Array.from({ length: Math.max(0, ...cuartos.map((c) => c.nroCuarto)) }, (_, i) => i + 1);
   const de = (idClub: number, numero: number) =>
     cuartos.find((cuarto) => cuarto.idClub === idClub && cuarto.nroCuarto === numero)?.puntos;
   const columnas: Columna<[number, string]>[] = [
-    { titulo: "Equipo", celda: ([, nombre]) => <span className="font-bold">{nombre}</span> },
+    { titulo: "Equipo", celda: ([id, nombre]) => <NombreClub nombre={nombre} propio={id === idPropio} /> },
     ...periodos.map((numero) => ({
       titulo: etiquetaPeriodo(numero),
       celda: ([idClub]: [number, string]) => de(idClub, numero) ?? "—",
