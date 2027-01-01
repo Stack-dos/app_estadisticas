@@ -13,12 +13,13 @@ const ATENAS = { idClub: 7, nombre: "Atenas" };
 const UNION = { idClub: 8, nombre: "Unión" };
 const mostrar = () => render(<MarcoInterno>contenido</MarcoInterno>, { wrapper: DatosNuevos });
 
-it("con un solo club muestra el nombre, sin menu", async () => {
+it("con un solo club el menu ya esta, y deja agregar otro", async () => {
   simularApi({ "GET /api/sesion": { cuerpo: SESION }, "GET /api/clubes/propios": { cuerpo: [ATENAS] } });
   mostrar();
-  expect(await screen.findByText("Atenas")).toBeInTheDocument();
+  await userEvent.click(await screen.findByRole("button", { name: "Atenas" }));
   expect(screen.getByText("contenido")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Atenas" })).not.toBeInTheDocument();
+  expect(await screen.findByRole("menuitemradio", { name: "Atenas" })).toBeChecked();
+  expect(screen.getByRole("menuitem", { name: "Agregar club" })).toHaveAttribute("href", "/clubes");
 });
 
 it("con mas de un club permite cambiarlo", async () => {

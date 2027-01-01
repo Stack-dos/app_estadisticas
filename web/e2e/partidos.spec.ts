@@ -85,11 +85,11 @@ test("cargar un partido entero, editarlo y eliminarlo", async ({ page, api }) =>
   await foto("3-confirmar");
   await page.getByRole("button", { name: "Guardar partido" }).click();
 
-  const fila = page.getByRole("table", { name: "Partidos" }).getByRole("row", { name: rival });
+  const fila = page.getByRole("link", { name: rival });
   await expect(fila).toContainText("40 - 31");
   await expect(fila).toContainText("Victoria");
   await foto("4-partidos");
-  await fila.getByRole("link", { name: /^Ver/ }).click();
+  await fila.click();
   await expect(page.getByRole("heading", { name: `${club} vs ${rival}` })).toBeVisible();
   const boxscore = page.getByRole("table", { name: `Boxscore de ${club}` });
   await expect(boxscore.getByRole("row", { name: jugadores[0] })).toContainText("32:15");

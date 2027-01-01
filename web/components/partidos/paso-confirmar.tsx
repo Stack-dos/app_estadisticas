@@ -70,6 +70,7 @@ export function PasoConfirmar({ confirmacion, club }: { confirmacion: Confirmaci
             [partido.idClubLocal, local.nombre],
             [partido.idClubVisitante, visitante.nombre],
           ]}
+          idPropio={club.idClub}
         />
       )}
     </section>

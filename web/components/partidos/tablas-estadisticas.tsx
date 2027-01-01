@@ -1,3 +1,4 @@
+import { NombreClub } from "@/components/partidos/nombre-club";
 import { type Columna, TablaDatos } from "@/components/tabla-datos";
 import type { FilaBoxscore, FilaTotales } from "@/lib/api/partidos";
 import { textoMinutos } from "@/lib/minutos";
@@ -22,17 +23,17 @@ export const ESTADISTICAS: Columna<Omit<FilaTotales, "idClub" | "nombreClub" | "
 
 const ORIGENES: Record<string, string> = { boxscore: "Suma del boxscore", totales: "Totales cargados" };
 
-const TOTALES: Columna<FilaTotales>[] = [
-  { titulo: "Equipo", celda: (f) => <span className="font-bold">{f.nombreClub}</span> },
-  { titulo: "Origen", celda: (f) => ORIGENES[f.origen] ?? f.origen },
-  ...ESTADISTICAS,
-];
-
-export function TablaTotales({ filas }: { filas: readonly FilaTotales[] }) {
+/** `idPropio` es el club activo, el que va en naranja. */
+export function TablaTotales({ filas, idPropio }: { filas: readonly FilaTotales[]; idPropio: number }) {
+  const columnas: Columna<FilaTotales>[] = [
+    { titulo: "Equipo", celda: (f) => <NombreClub nombre={f.nombreClub} propio={f.idClub === idPropio} /> },
+    { titulo: "Origen", celda: (f) => ORIGENES[f.origen] ?? f.origen },
+    ...ESTADISTICAS,
+  ];
   return (
     <TablaDatos
       nombre="Totales por equipo"
-      columnas={TOTALES}
+      columnas={columnas}
       filas={filas}
       clave={(fila) => fila.idClub}
       vacio={{ mensaje: "Este partido todavía no tiene estadísticas cargadas." }}

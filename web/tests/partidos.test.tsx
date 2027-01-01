@@ -77,7 +77,7 @@ const mostrar = (pantalla: React.ReactElement, extra: Respuestas = {}) => {
   render(pantalla, { wrapper: DatosNuevos });
   return pedidos;
 };
-const filas = () => within(screen.getByRole("table", { name: "Partidos" })).getAllByRole("row").slice(1);
+const renglones = () => screen.getAllByRole("link", { name: / - / });
 
 it("Inicio muestra el ultimo partido y los promedios de los lideres", async () => {
   mostrar(<Inicio />);
@@ -96,27 +96,39 @@ it("Inicio sin club invita a elegir uno, y no pide partidos", async () => {
 
 it("el listado dice si el club gano y filtra sin volver a pedir", async () => {
   const pedidos = mostrar(<Partidos />);
-  await screen.findByRole("table", { name: "Partidos" });
-  expect(filas()[0]).toHaveTextContent("Atenas61 - 48UniónVictoria");
-  expect(filas()[1]).toHaveTextContent("Derrota");
+  await screen.findByRole("heading", { name: "mayo de 2026" });
+  // El mas nuevo arriba. El renglon entero es el link, y se lee completo
+  expect(renglones()).toHaveLength(2);
+  expect(renglones()[0]).toHaveAccessibleName(/2 .*Liga 2026 · U15 Unión 61 - 48 Atenas Derrota$/);
+  expect(renglones()[1]).toHaveAccessibleName(/1 .*Apertura 2026 · U13 Atenas 61 - 48 Unión Victoria$/);
+  expect(renglones()[1]).toHaveAttribute("href", "/partidos/ver?id=1");
 
   const antes = pedidos.length;
   await userEvent.selectOptions(screen.getByLabelText("Filtrar por categoría"), "U15");
-  expect(filas()).toHaveLength(1);
+  expect(renglones()).toHaveLength(1);
   await userEvent.selectOptions(screen.getByLabelText("Filtrar por competencia"), "Apertura (2026)");
   expect(screen.getByText("No hay partidos para mostrar con los filtros elegidos.")).toBeInTheDocument();
   expect(pedidos).toHaveLength(antes);
 });
 
+it("los partidos se agrupan por mes, del mas nuevo al mas viejo", async () => {
+  const viejo = partido(1, { fecha: "2025-12-31" });
+  mostrar(<Partidos />, { "GET /api/partidos": { cuerpo: [viejo, partido(2), partido(3)] } });
+  await screen.findByRole("heading", { name: "mayo de 2026" });
+  const meses = screen.getAllByRole("heading", { level: 2 }).map((titulo) => titulo.textContent);
+  expect(meses).toEqual(["mayo de 2026", "diciembre de 2025"]);
+  expect(screen.getAllByRole("list").map((lista) => lista.children.length)).toEqual([2, 1]);
+});
+
 it("las competencias son las del club elegido, y con todos los clubes no hay victoria ni derrota", async () => {
   const pedidos = mostrar(<Partidos />);
-  await screen.findByRole("table", { name: "Partidos" });
+  await screen.findByRole("heading", { name: "mayo de 2026" });
   const opciones = () => within(screen.getByLabelText("Filtrar por competencia")).getAllByRole("option").length - 1;
   await waitFor(() => expect(opciones()).toBe(2));
 
   await userEvent.selectOptions(screen.getByLabelText("Club"), "Todos los clubes");
   await waitFor(() => expect(opciones()).toBe(3));
-  await screen.findByRole("table", { name: "Partidos" });
+  await screen.findByRole("heading", { name: "mayo de 2026" });
   expect(screen.queryByText("Victoria")).not.toBeInTheDocument();
   const busquedas = pedidos.filter((p) => p.url.includes("/api/partidos")).map((p) => new URL(p.url).search);
   expect(busquedas).toEqual(["?idClub=7", ""]);
@@ -150,7 +162,8 @@ it("el detalle muestra cuartos, totales y el boxscore de quien lo tiene", async 
   expect(screen.getByRole("row", { name: "Atenas 61 61" })).toBeInTheDocument();
   expect(screen.getByRole("row", { name: /^Unión Totales cargados 48/ })).toBeInTheDocument();
   expect(screen.getByRole("row", { name: /^00 Ana Gómez\s*· titular 13:29 12 6\/9/ })).toBeInTheDocument();
-  expect(screen.queryByRole("heading", { name: "Boxscore · Unión" })).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Boxscore Atenas" })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Boxscore Unión" })).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Editar partido" })).toHaveAttribute("href", "/partidos/editar?id=1");
 });
 

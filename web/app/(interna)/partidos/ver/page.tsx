@@ -9,6 +9,7 @@ import { Confirmacion } from "@/components/dialogo";
 import { Pagina } from "@/components/pagina";
 import { ConIdDePartido } from "@/components/partidos/con-id";
 import { Marcador } from "@/components/partidos/marcador";
+import { NombreClub } from "@/components/partidos/nombre-club";
 import { TablaCuartos } from "@/components/partidos/puntos-por-cuarto";
 import { TablaBoxscore, TablaTotales } from "@/components/partidos/tablas-estadisticas";
 import { Button } from "@/components/ui/button";
@@ -105,12 +106,12 @@ function Detalle({ id, club }: { id: number | null; club: Club }) {
       {(partido.cuartos?.length ?? 0) > 0 && (
         <section className="space-y-3">
           <h2 className="text-xl font-extrabold">Puntos por cuarto</h2>
-          <TablaCuartos cuartos={partido.cuartos!} equipos={equipos} />
+          <TablaCuartos cuartos={partido.cuartos!} equipos={equipos} idPropio={club.idClub} />
         </section>
       )}
       <section className="space-y-3">
         <h2 className="text-xl font-extrabold">Totales por equipo</h2>
-        <TablaTotales filas={totales} />
+        <TablaTotales filas={totales} idPropio={club.idClub} />
       </section>
       {equipos.map(([idClub, nombre]) => {
         const filas = boxscore.filter((fila) => fila.idClub === idClub);
@@ -118,7 +119,9 @@ function Detalle({ id, club }: { id: number | null; club: Club }) {
         return (
           filas.length > 0 && (
             <section key={idClub} className="space-y-3">
-              <h2 className="text-xl font-extrabold">Boxscore · {nombre}</h2>
+              <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl font-extrabold">
+                Boxscore <NombreClub nombre={nombre} propio={idClub === club.idClub} />
+              </h2>
               <TablaBoxscore equipo={nombre} filas={filas} />
             </section>
           )

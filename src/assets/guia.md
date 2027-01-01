@@ -57,9 +57,9 @@ pasar al paso siguiente. La app no deja guardar un empate (en básquet no hay) n
 ## 3. Ver, corregir o borrar un partido
 
 En **Partidos** están todos tus partidos con el resultado, la categoría y si fue
-**Victoria** o **Derrota**. Podés filtrarlos por torneo y categoría.
+**Victoria** o **Derrota**, del más nuevo al más viejo. Podés filtrarlos por torneo y categoría.
 
-- **Ver**: abre el partido con el marcador, los puntos por cuarto, los totales de cada equipo y el
+- **Tocá un partido**: abre el partido con el marcador, los puntos por cuarto, los totales de cada equipo y el
   boxscore de cada equipo.
 - **Editar partido**: abre la carga con todo lo que guardaste. Corregí y tocá *Guardar cambios*.
 - **Eliminar partido**: lo borra con su boxscore. Te pide confirmación porque no se puede deshacer.
@@ -83,7 +83,7 @@ En **Mis clubes**, abrí **Clubes rivales** (arranca cerrado) y ahí podés reno
 Tiene que estar en la lista de buena fe del torneo (**Torneos → Listas**) y marcado como convocado.
 
 **Tengo más de un club.**
-Creá los dos en **Mis clubes** y elegí con *Usar este club* con cuál trabajar. Después podés cambiar de club desde cualquier pantalla, tocando su nombre en la barra de arriba.
+Tocá el nombre del club, arriba a la derecha: ahí cambiás de club desde cualquier pantalla, y con *Agregar club* vas a **Mis clubes** para crear otro.
 
 **¿Dónde se guardan los datos?**
 En tu computadora, en la carpeta `.statspro` de tu usuario. No hace falta internet.

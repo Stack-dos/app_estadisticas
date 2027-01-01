@@ -118,9 +118,11 @@ bloquearía los pedidos (**CORS**). Los dos atienden solo a esta PC. **Usa la ba
 | Componente | Qué hace | Equivalente en Flet |
 |---|---|---|
 | `MarcoInterno` | menú, barra y contenido; sin sesión no muestra la pantalla | `crear_vista_interna` |
-| `BarraSuperior` | el menú, el club activo (un menú si hay más de uno), la guía, el modo y "Cerrar sesión" | `barra_superior.py` |
+| `BarraSuperior` | el menú, el club activo (un desplegable para cambiarlo o agregar otro), la guía, el modo y "Cerrar sesión". Queda fija arriba | `barra_superior.py` |
 | `Menu` | las secciones en pastillas, una por fila de `lib/destinos.ts` | `menu_lateral.py` |
 | `EscudoClub` | las iniciales del club: naranja el propio, lila el rival | el círculo de `clubes_screen.py` |
+| `NombreClub` | el escudo y el nombre de un equipo; el propio, en naranja | — |
+| `ListaPartidos` | los partidos como renglones de un tablero, por mes; el renglón entero es un link | `partidos_screen.py` |
 | `Pagina` | título, subtítulo, botones de la pantalla y márgenes | `crear_pagina` |
 | `TablaDatos` | números a la derecha y la fila que responde al mouse | `tabla_datos.py` |
 | `Tarjeta` | un bloque con su título | `_tarjeta` |
