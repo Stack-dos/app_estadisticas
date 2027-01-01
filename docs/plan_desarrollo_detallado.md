@@ -2406,7 +2406,15 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   a uno por pedido a la API, para que la web del Hito 5 no choque con el límite de tamaño de
   Vercel.
 - **Testing Mínimo:** _manual guiado_ con una tanda de los fixtures.
-- **Archivos:** `web/app/` (pantallas), `src/infraestructura/api/`.
+- **Decisiones (2026-12-31):**
+  - **Cada archivo viaja solo al leerlo** (AC2). Para buscar repetidos van juntas las planillas ya leídas: son JSON y
+    pesan pocos KB cada una.
+  - **Un partido que no se pudo importar se puede volver a revisar.** En Flet quedaba rechazado, y había que elegir el
+    archivo otra vez.
+  - **Los puntos por cuarto siguen el orden del archivo.** Invertir local y visitante no los mezcla.
+  - **No queda el resumen de la tanda en el log.** Lo escribía la pantalla de Flet; la API registra cada importación.
+- **Archivos:** `web/app/(interna)/partidos/importar/`, `web/components/importacion/`, `web/lib/api/planillas.ts`,
+  `web/e2e/importar.spec.ts`. La API no cambió.
 
 #### US-242 — Instalador con pywebview y Retiro de Flet
 
