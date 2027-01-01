@@ -132,13 +132,24 @@ interface DecidirProps {
   cerrar: () => void;
 }
 
-/** Cual queda, que se mueve y la confirmacion. */
+/**
+ * Cual queda, que se mueve y la confirmacion. Arranca en el que mas partidos tiene: es el que crearon las planillas, y
+ * al importar se busca ese nombre. Si queda el otro, la proxima importacion lo vuelve a dar de alta.
+ */
 function Decidir({ club, jugadores, cerrar }: DecidirProps) {
   const [uno, otro] = jugadores;
-  const [queda, setQueda] = useState(uno);
-  const absorbido = queda.id === uno.id ? otro : uno;
+  const [elegido, setElegido] = useState<JugadorConClub>();
   const { fusionar } = useAccionesJugadores(club.idClub);
-  const { data: previa, error, mutate } = useVistaPreviaFusion(queda.id, absorbido.id);
+  // Se piden las dos: cada una cuenta los partidos del que desaparece
+  const siQuedaUno = useVistaPreviaFusion(uno.id, otro.id);
+  const siQuedaOtro = useVistaPreviaFusion(otro.id, uno.id);
+  const error = siQuedaUno.error ?? siQuedaOtro.error;
+  const partidosDeUno = siQuedaOtro.data?.partidos;
+  const partidosDeOtro = siQuedaUno.data?.partidos;
+  const cargado = partidosDeUno !== undefined && partidosDeOtro !== undefined;
+  const queda = elegido ?? (cargado ? (partidosDeOtro > partidosDeUno ? otro : uno) : undefined);
+  const absorbido = queda?.id === uno.id ? otro : uno;
+  const previa = queda && (queda.id === uno.id ? siQuedaUno : siQuedaOtro).data;
   const { fallo, enCurso, ejecutar } = useAccion();
   const enComun = previa?.partidos_en_comun ?? [];
 
@@ -155,17 +166,21 @@ function Decidir({ club, jugadores, cerrar }: DecidirProps) {
               type="radio"
               name="queda"
               className="size-5 shrink-0 accent-primary outline-none"
-              checked={jugador.id === queda.id}
+              checked={jugador.id === queda?.id}
               disabled={enCurso}
-              onChange={() => setQueda(jugador)}
+              onChange={() => setElegido(jugador)}
             />
-            <Ficha jugador={jugador} />
+            <Ficha jugador={jugador} partidos={jugador.id === uno.id ? partidosDeUno : partidosDeOtro} />
           </label>
         ))}
       </fieldset>
       <div aria-live="polite" className="space-y-3">
         {error && (
-          <AvisoError titulo="No se pudo calcular qué se mueve" error={error} alReintentar={() => void mutate()} />
+          <AvisoError
+            titulo="No se pudo calcular qué se mueve"
+            error={error}
+            alReintentar={() => void Promise.all([siQuedaUno.mutate(), siQuedaOtro.mutate()])}
+          />
         )}
         {!previa && !error && <Skeleton className="h-20" />}
         {previa && enComun.length > 0 && (
@@ -186,7 +201,7 @@ function Decidir({ club, jugadores, cerrar }: DecidirProps) {
             </p>
             {previa.club_que_deja && (
               <p>
-                Los dos tienen club: queda en {queda.club} y su paso por {previa.club_que_deja} se cierra.
+                Los dos tienen club: queda en {queda?.club} y su paso por {previa.club_que_deja} se cierra.
               </p>
             )}
           </>
@@ -196,8 +211,9 @@ function Decidir({ club, jugadores, cerrar }: DecidirProps) {
       <DialogFooter>
         <Button
           variant="destructive"
-          disabled={enCurso || !previa || enComun.length > 0}
+          disabled={enCurso || !queda || !previa || enComun.length > 0}
           onClick={async () => {
+            if (!queda) return;
             if (await ejecutar("No se pudieron fusionar", () => fusionar(queda.id, absorbido.id))) cerrar();
           }}
         >
@@ -211,12 +227,13 @@ function Decidir({ club, jugadores, cerrar }: DecidirProps) {
   );
 }
 
-function Ficha({ jugador }: { jugador: JugadorConClub }) {
+function Ficha({ jugador, partidos }: { jugador: JugadorConClub; partidos?: number }) {
   return (
     <span>
       <span className="font-bold">{jugador.nombre_completo}</span>
       <span className="block text-muted-foreground">
         {jugador.anioNacimiento ?? "Sin año"} · {jugador.club ?? "Sin club"}
+        {partidos !== undefined && ` · ${cantidad(partidos, "partido")}`}
       </span>
     </span>
   );

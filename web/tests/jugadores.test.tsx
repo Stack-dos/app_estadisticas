@@ -169,6 +169,7 @@ describe("fusionar", () => {
   const CON_DUPLICADOS = {
     "GET /api/jugadores/duplicados": { cuerpo: [{ uno: { ...JUAN, club: "Atenas" }, otro: OTRO_JUAN }] },
     "GET /api/jugadores/1/fusion": { cuerpo: PREVIA },
+    "GET /api/jugadores/4/fusion": { cuerpo: { ...PREVIA, partidos: 9, club_que_deja: "Atenas" } },
   };
   const verTodos = () => userEvent.click(screen.getByRole("radio", { name: "En todos los clubes" }));
   const confirmar = () => within(screen.getByRole("dialog")).getByRole("button", { name: "Fusionar" });
@@ -192,9 +193,27 @@ describe("fusionar", () => {
     expect(pedidos.filter((p) => p.url.endsWith("/duplicados"))).toHaveLength(2);
   });
 
-  it("si jugaron el mismo partido dice cual y no deja; al elegir el otro pide su vista previa", async () => {
-    const partidos_en_comun = ["2026-05-10: Atenas vs Pesca"];
+  it("arranca en el que mas partidos tiene, y se puede elegir el otro", async () => {
     const pedidos = await mostrar({
+      ...CON_DUPLICADOS,
+      "GET /api/jugadores/1/fusion": { cuerpo: { ...PREVIA, partidos: 30 } }, // los de JUAN PEREZ
+      "GET /api/jugadores/4/fusion": { cuerpo: { ...PREVIA, partidos: 1, club_que_deja: "Atenas" } },
+      "POST /api/jugadores/1/fusion": { cuerpo: JUAN },
+    });
+    await verTodos();
+    await userEvent.click(await boton("Fusionar los dos Juan Pérez"));
+    expect(await screen.findByRole("radio", { name: /JUAN PEREZ.*Pesca · 30 partidos$/ })).toBeChecked();
+    expect(screen.getByText(/pasan 1 partido, .* listas/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: /Juan Pérez.*Atenas · 1 partido$/ }));
+    expect(screen.getByText(/pasan 30 partidos/)).toBeInTheDocument();
+    await userEvent.click(confirmar());
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await enviado(pedidos, "POST")).toEqual({ idAbsorbido: 4 });
+  });
+
+  it("si jugaron el mismo partido dice cual y no deja, quede el que quede", async () => {
+    const partidos_en_comun = ["2026-05-10: Atenas vs Pesca"];
+    await mostrar({
       ...CON_DUPLICADOS,
       "GET /api/jugadores/1/fusion": { cuerpo: { ...PREVIA, partidos_en_comun } },
       "GET /api/jugadores/4/fusion": { cuerpo: { ...PREVIA, partidos_en_comun } },
@@ -204,11 +223,12 @@ describe("fusionar", () => {
     expect(await screen.findByText("2026-05-10: Atenas vs Pesca")).toBeInTheDocument();
     expect(confirmar()).toBeDisabled();
     await userEvent.click(screen.getByRole("radio", { name: /JUAN PEREZ/ }));
-    await waitFor(() => expect(pedidos.some((p) => p.url.endsWith("/4/fusion?idAbsorbido=1"))).toBe(true));
+    expect(confirmar()).toBeDisabled();
   });
 
   it("uno mal escrito se busca a mano", async () => {
-    await mostrar({ "GET /api/jugadores/3/fusion": { cuerpo: { ...PREVIA, club_que_deja: null } } });
+    const previa = { cuerpo: { ...PREVIA, club_que_deja: null } };
+    await mostrar({ "GET /api/jugadores/3/fusion": previa, "GET /api/jugadores/2/fusion": previa });
     await verTodos();
     await userEvent.click(await boton("Fusionar a Leo Ruiz con otro"));
     const dialogo = within(screen.getByRole("dialog"));
@@ -218,6 +238,6 @@ describe("fusionar", () => {
     await userEvent.type(dialogo.getByLabelText("Buscar al otro jugador"), "sosa");
     await userEvent.click(dialogo.getByRole("button", { name: /Eva Sosa/ }));
     expect(await screen.findByText(/pasan 3 partidos/)).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: /Leo Ruiz/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /Leo Ruiz/ })).toBeChecked(); // con los mismos partidos queda el de la fila
   });
 });

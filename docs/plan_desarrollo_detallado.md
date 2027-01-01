@@ -2471,6 +2471,8 @@ tomar en paralelo con la H2-E1. La US-203 tampoco depende de nada y abre la lect
     `normalizar_texto`, para encontrarlos sin buscarlos a mano.
 - **Cómo quedó (2026-12-31):**
   - El que queda conserva su nombre. Si no tenía año de nacimiento, toma el del absorbido.
+  - **La pantalla propone al que más partidos tiene** (2027-01-01). Es el que crearon las planillas, y al importar se
+    busca ese nombre exacto: si queda el otro, la próxima importación vuelve a crear el duplicado.
   - **Vínculos:** manda el club actual del que queda. Si el absorbido figura en el mismo club, queda
     un solo vínculo desde la fecha más vieja; si figura en otro, ese vínculo se cierra y la vista
     previa lo avisa.
