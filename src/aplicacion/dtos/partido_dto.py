@@ -196,3 +196,4 @@ class LiderClubDTO:
     rebotesOf: int
     rebotesDef: int
     asistencias: int
+    ultimoPartido: str

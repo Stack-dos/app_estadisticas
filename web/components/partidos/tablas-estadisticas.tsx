@@ -1,3 +1,4 @@
+import { NombreJugador } from "@/components/jugadores/nombre-jugador";
 import { NombreClub } from "@/components/partidos/nombre-club";
 import { type Columna, TablaDatos } from "@/components/tabla-datos";
 import type { FilaBoxscore, FilaTotales } from "@/lib/api/partidos";
@@ -48,7 +49,7 @@ export function TablaBoxscore({ equipo, filas }: { equipo: string; filas: readon
       titulo: "Jugador",
       celda: (f) => (
         <>
-          <span className="font-bold">{f.nombreJugador}</span>
+          <NombreJugador id={f.idJugador} nombre={f.nombreJugador} />
           {f.titular && <span className="text-sm text-muted-foreground"> · titular</span>}
         </>
       ),

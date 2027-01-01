@@ -4,7 +4,7 @@ import Link from "next/link";
 
 import { AvisoError } from "@/components/aviso-error";
 import { Pagina } from "@/components/pagina";
-import { GraficosClub } from "@/components/partidos/graficos-club";
+import { GraficosTiro } from "@/components/partidos/graficos-tiro";
 import { TablaPromedios, TablasTotales } from "@/components/partidos/lideres";
 import { Marcador } from "@/components/partidos/marcador";
 import { Button } from "@/components/ui/button";
@@ -105,7 +105,7 @@ function Lideres({ club }: { club: Club }) {
           </section>
           <section className="space-y-3">
             <h2 className="text-xl font-extrabold">El club en general</h2>
-            <GraficosClub lideres={lideres} />
+            <GraficosTiro filas={lideres} />
           </section>
         </>
       )}

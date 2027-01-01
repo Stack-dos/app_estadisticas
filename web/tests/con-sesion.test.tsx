@@ -47,6 +47,7 @@ it.each([
 it.each([
   ["/jugadores/", true],
   ["/partidos/ver/", true],
+  ["/jugadores/ver/", true],
   ["/categorias/", true],
   ["/inicio/", false],
   ["/clubes/", false],

@@ -79,7 +79,19 @@ ver los partidos, los jugadores y las listas de buena fe.
 
 ---
 
-## 5. Preguntas frecuentes
+## 5. La ficha de un jugador
+
+Tocá el nombre de un jugador en **Jugadores**, en **Inicio** o en el boxscore de un partido y se abre su ficha:
+
+- **Temporada:** arriba elegís un año o todas. Cambia todo lo que está abajo.
+- **Puntos por partido:** una barra por partido, del más viejo al más nuevo. La línea punteada es su promedio. Tocá una
+  barra para abrir ese partido.
+- **Promedios y totales**, cómo tira y de dónde salen sus puntos.
+- **Partidos:** todo lo que hizo en cada uno, con el rival y el resultado.
+
+---
+
+## 6. Preguntas frecuentes
 
 **Me equivoqué al escribir el nombre de un rival.**
 En **Mis clubes**, abrí **Clubes rivales** (arranca cerrado) y ahí podés renombrarlo. Si todavía no tiene partidos, también podés borrarlo.

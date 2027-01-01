@@ -13,6 +13,7 @@ from aplicacion.dtos.jugador_dto import (
     ParDuplicadoDTO,
     VistaPreviaFusionDTO,
 )
+from aplicacion.dtos.partido_dto import BoxscoreFilaDTO
 from infraestructura.api.contexto import Deps
 from infraestructura.api.resultados import eliminado, guardado
 
@@ -69,6 +70,12 @@ def editar_jugador(id_jugador: int, datos: CrearJugadorDTO, deps: Deps) -> Jugad
 def eliminar_jugador(id_jugador: int, deps: Deps) -> None:
     """Solo si no tiene partidos ni figura en una lista de buena fe (409)."""
     eliminado(deps.eliminar_jugador_uc.ejecutar(id_jugador), "ese jugador")
+
+
+@router.get("/{id_jugador}/boxscore")
+def ver_boxscore_de_jugador(id_jugador: int, deps: Deps) -> list[BoxscoreFilaDTO]:
+    """Lo que hizo en cada partido, del mas antiguo al mas reciente. Vacia si todavia no jugo."""
+    return deps.obtener_boxscore_jugador_uc.ejecutar(id_jugador)
 
 
 @router.post("/{id_jugador}/vinculo", status_code=201)

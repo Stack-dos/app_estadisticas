@@ -673,21 +673,30 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
         Returns:
             list[BoxscoreFila]: Filas de estadisticas por jugador y club (lista vacia si no hay datos).
         """
-        cursor = self.conexion.cursor()
+        query = "SELECT * FROM v_boxscore_completo WHERE id_partido = ? ORDER BY id_club, puntos DESC, nombre_jugador;"
+        return self._filas_boxscore(self.conexion.execute(query, (id_partido,)))
 
-        query = """
-        SELECT
-            id_partido, id_jugador, id_club, nombre_jugador, nombre_club,
-            minutos_jugados, puntos, t2c, t2l, t3c, t3l, t1c, t1l,
-            rebotes_def, rebotes_of, rebotes_totales, asistencias, recuperos, perdidas,
-            tapones_recibidos, tapones_realizados, faltas_recibidas, faltas_cometidas,
-            dorsal, titular, valoracion, mas_menos
-        FROM v_boxscore_completo
-        WHERE id_partido = ?
-        ORDER BY id_club, puntos DESC, nombre_jugador;
+    def boxscore_por_jugador(self, id_jugador: int) -> list[BoxscoreFila]:
         """
-        cursor.execute(query, (id_partido,))
+        Devuelve las filas de un jugador en todos sus partidos, leyendo la vista `v_boxscore_completo` (US-408).
 
+        Args:
+            id_jugador (int): ID del jugador.
+
+        Returns:
+            list[BoxscoreFila]: Una fila por partido, del mas antiguo al mas reciente (lista vacia si no jugo).
+        """
+        query = """
+        SELECT b.*
+        FROM v_boxscore_completo AS b
+            INNER JOIN partido AS p ON p.idPartido = b.id_partido
+        WHERE b.id_jugador = ? AND p.deleted_at IS NULL
+        ORDER BY p.fecha, b.id_partido;
+        """
+        return self._filas_boxscore(self.conexion.execute(query, (id_jugador,)))
+
+    def _filas_boxscore(self, cursor: sqlite3.Cursor) -> list[BoxscoreFila]:
+        """Convierte cada fila de `v_boxscore_completo` en su entidad."""
         return [
             BoxscoreFila(
                 idPartido=row["id_partido"],
@@ -785,7 +794,7 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
         cursor.execute(
             """
             SELECT id_jugador, nombre_jugador, partidos_jugados, puntos, t2c, t2l, t3c, t3l, t1c, t1l,
-                   rebotes_of, rebotes_def, asistencias
+                   rebotes_of, rebotes_def, asistencias, ultimo_partido
             FROM v_lideres_club
             WHERE id_club = ?
             ORDER BY CAST(puntos AS REAL) / partidos_jugados DESC, nombre_jugador;
@@ -807,6 +816,7 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
                 rebotesOf=row["rebotes_of"],
                 rebotesDef=row["rebotes_def"],
                 asistencias=row["asistencias"],
+                ultimoPartido=row["ultimo_partido"],
             )
             for row in cursor.fetchall()
         ]

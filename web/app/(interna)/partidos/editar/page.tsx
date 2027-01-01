@@ -1,7 +1,7 @@
 "use client";
 
 import { CargaPartido } from "@/components/partidos/asistente-carga";
-import { ConIdDePartido } from "@/components/partidos/con-id";
+import { ConId } from "@/components/con-id";
 import { Pagina } from "@/components/pagina";
 import { useSesion } from "@/lib/api/sesion";
 
@@ -10,7 +10,7 @@ export default function EditarPartido() {
   const club = useSesion().data?.club_activo;
   if (!club) return null; // el marco ya lleva a elegir uno
   return (
-    <ConIdDePartido>
+    <ConId>
       {(id) =>
         id === null ? (
           <Pagina titulo="Editar partido">
@@ -20,6 +20,6 @@ export default function EditarPartido() {
           <CargaPartido key={`${club.idClub}-${id}`} club={club} idPartido={id} />
         )
       }
-    </ConIdDePartido>
+    </ConId>
   );
 }

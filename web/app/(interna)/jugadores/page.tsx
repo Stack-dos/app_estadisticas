@@ -7,6 +7,7 @@ import { AvisoError } from "@/components/aviso-error";
 import { DarDeBaja, EditarJugador, EliminarJugador } from "@/components/jugadores/acciones-jugador";
 import { AltaJugador } from "@/components/jugadores/alta-jugador";
 import { FusionarJugador, PosiblesDuplicados } from "@/components/jugadores/fusionar-jugador";
+import { NombreJugador } from "@/components/jugadores/nombre-jugador";
 import { Opciones } from "@/components/opciones";
 import { Pagina } from "@/components/pagina";
 import { type Columna, TablaDatos } from "@/components/tabla-datos";
@@ -15,8 +16,9 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { type Club, usePlantel } from "@/lib/api/clubes";
 import { type Jugador, type JugadorConClub, useTodosLosJugadores } from "@/lib/api/jugadores";
+import { useLideres } from "@/lib/api/partidos";
 import { useSesion } from "@/lib/api/sesion";
-import { coincide } from "@/lib/texto";
+import { coincide, textoFecha } from "@/lib/texto";
 
 const ALCANCES = [
   { valor: "club", texto: "Del club" },
@@ -59,13 +61,15 @@ interface ListaProps {
 const SIN_COINCIDENCIAS = "No se encontraron jugadores con ese nombre.";
 const JUGADOR = {
   titulo: "Jugador",
-  celda: (jugador: { nombre_completo: string }) => <span className="font-bold">{jugador.nombre_completo}</span>,
+  celda: (jugador: { id: number; nombre_completo: string }) => (
+    <NombreJugador id={jugador.id} nombre={jugador.nombre_completo} />
+  ),
 };
 /** Del club propio: con el mouse encima, el nombre toma su color. */
 const JUGADOR_PROPIO = {
   ...JUGADOR,
   celda: (jugador: Jugador) => (
-    <span className="font-bold transition-colors group-hover/fila:text-marca-texto">{jugador.nombre_completo}</span>
+    <span className="transition-colors group-hover/fila:text-marca-texto">{JUGADOR.celda(jugador)}</span>
   ),
 };
 const ANIO = {
@@ -75,12 +79,26 @@ const ANIO = {
 };
 
 function Plantel({ club, busqueda }: ListaProps) {
-  const { data: plantel, error, mutate } = usePlantel(club.idClub);
-  if (error) return <FalloLista error={error} alReintentar={() => void mutate()} />;
-  if (!plantel) return <Skeleton className="h-64" />;
+  const pedido = usePlantel(club.idClub);
+  const lideres = useLideres(club.idClub); // de aca sale el ultimo partido de cada uno
+  const error = pedido.error ?? lideres.error;
+  if (error) {
+    return <FalloLista error={error} alReintentar={() => void Promise.all([pedido.mutate(), lideres.mutate()])} />;
+  }
+  if (!pedido.data || !lideres.data) return <Skeleton className="h-64" />;
+  const plantel = pedido.data;
+  const ultimos = new Map(lideres.data.map((lider) => [lider.idJugador, lider.ultimoPartido]));
   const columnas: Columna<Jugador>[] = [
     JUGADOR_PROPIO,
     ANIO,
+    {
+      titulo: "Último partido",
+      celda: ({ id }) => {
+        const fecha = ultimos.get(id);
+        return fecha ? textoFecha(fecha, { day: "numeric", month: "short", year: "numeric" }) : "—";
+      },
+      numerica: true,
+    },
     {
       titulo: "Acciones",
       celda: (jugador) => (

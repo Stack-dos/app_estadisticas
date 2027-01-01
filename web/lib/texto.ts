@@ -20,3 +20,12 @@ export function hoy(): string {
   const dos = (numero: number) => String(numero).padStart(2, "0");
   return `${ahora.getFullYear()}-${dos(ahora.getMonth() + 1)}-${dos(ahora.getDate())}`;
 }
+
+/** Una fecha de la API escrita para leer: "2026-05-01" es "1 may 2026", segun el formato. */
+export const textoFecha = (fecha: string, formato: Intl.DateTimeFormatOptions) =>
+  // Con la hora, la fecha es la de esta PC. "2026-05-01" solo es medianoche en Londres: aca daria el dia anterior
+  new Date(`${fecha}T00:00`).toLocaleDateString("es-AR", formato);
+
+/** Un promedio, siempre con un decimal: "9,0". */
+export const decimal = (numero: number) =>
+  numero.toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });

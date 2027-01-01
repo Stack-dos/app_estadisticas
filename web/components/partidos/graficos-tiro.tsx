@@ -36,9 +36,12 @@ function Barras({ titulo, barras }: { titulo: string; barras: readonly Barra[] }
   );
 }
 
-/** Como tira el club y con que hace los puntos, sumando a todos sus jugadores. */
-export function GraficosClub({ lideres }: { lideres: readonly Lider[] }) {
-  const suma = (valor: (lider: Lider) => number) => lideres.reduce((total, lider) => total + valor(lider), 0);
+/** Lo que hace falta saber de cada fila: sirven las de un club (una por jugador) y las de un jugador (una por partido). */
+type Tiros = Pick<Lider, "puntos" | "t2c" | "t2l" | "t3c" | "t3l" | "t1c" | "t1l">;
+
+/** Como se tira y con que se hacen los puntos, sumando todas las filas. */
+export function GraficosTiro({ filas }: { filas: readonly Tiros[] }) {
+  const suma = (valor: (fila: Tiros) => number) => filas.reduce((total, fila) => total + valor(fila), 0);
   const tiros = [
     { nombre: "Dobles", vale: 2, convertidos: suma((l) => l.t2c), lanzados: suma((l) => l.t2l) },
     { nombre: "Triples", vale: 3, convertidos: suma((l) => l.t3c), lanzados: suma((l) => l.t3l) },

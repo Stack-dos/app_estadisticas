@@ -269,6 +269,7 @@ Todas las rutas empiezan con `/api`. Las de "Sesión" y "Versión" responden sin
 | Jugadores | `/jugadores` | `GET`, `POST` |
 | Jugadores | `/jugadores/busqueda?texto=` | `GET` |
 | Jugadores | `/jugadores/{id}` | `PUT`, `DELETE` |
+| Jugadores | `/jugadores/{id}/boxscore` | `GET` (lo que hizo en cada partido) |
 | Jugadores | `/jugadores/{id}/vinculo`, `/jugadores/{id}/vinculo/cierre` | `POST` (alta y baja en un club) |
 | Torneos | `/competencias` | `GET`, `POST` |
 | Torneos | `/competencias/{id}` | `DELETE` |

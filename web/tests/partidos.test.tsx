@@ -38,7 +38,7 @@ const AJENO = partido(3, { clubLocal: "Unión", clubVisitante: "Sur" });
 
 const lider = (idJugador: number, nombreJugador: string, datos: Partial<Lider> = {}): Lider => ({
   idJugador, nombreJugador, partidosJugados: 2, puntos: 0, t2c: 0, t2l: 0, t3c: 0, t3l: 0, t1c: 0, t1l: 0,
-  rebotesOf: 0, rebotesDef: 0, asistencias: 0, ...datos,
+  rebotesOf: 0, rebotesDef: 0, asistencias: 0, ultimoPartido: "2026-05-01", ...datos,
 });
 
 const BASE = {
@@ -96,6 +96,9 @@ it("Inicio muestra el ultimo partido y los promedios de los lideres", async () =
   expect(
     await screen.findByRole("row", { name: "Ana Gómez 5 7,0 2,6 4,0 0,2 0,2 1,2 1,6 0,6 1,0 1,6 0,6" }),
   ).toBeInTheDocument();
+  for (const enlace of screen.getAllByRole("link", { name: "Ana Gómez" })) {
+    expect(enlace).toHaveAttribute("href", "/jugadores/ver?id=1");
+  }
   expect(screen.getByText("61")).toHaveClass("sr-only"); // el tablero gira, pero se lee el numero entero
   expect(screen.getByRole("link", { name: "Ver el detalle" })).toHaveAttribute("href", "/partidos/ver?id=2");
 });

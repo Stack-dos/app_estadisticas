@@ -17,6 +17,7 @@ it("marca solo la seccion actual", () => {
 it.each([
   ["/partidos", "Partidos"],
   ["/partidos/ver/", "Partidos"],
+  ["/jugadores/ver/", "Jugadores"],
   ["/partidos/importar", "Importar planilla"],
   ["/categorias", "Torneos"],
   ["/guia", undefined],

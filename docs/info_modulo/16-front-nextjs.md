@@ -56,7 +56,7 @@ Cambiar de modo es cambiar el valor de los roles, y ninguna pantalla se entera.
   - **`cascada`** hace entrar de a uno los bloques de una pantalla. La pone `<Pagina>` en el contenedor, y cada bloque se
     anima cuando aparece. Así se ve el contenido que llega de la API y no la espera.
   - **`<NumeroTablero>`** hace girar los dígitos del marcador. Cada uno es una tira del 0 al 9 que se desliza.
-  - **`animate-barra`** hace crecer las barras de los gráficos de Inicio.
+  - **`animate-barra`** hace crecer las barras acostadas de los gráficos, y **`animate-columna`**, las paradas.
   - **`<Pagina quieta>`** no anima nada. La usan la carga de un partido y la importación: al escribir, molesta.
 - `web/tests/tema.test.ts` lee el CSS y verifica el contraste AA de cada par de fondo y texto en los dos modos.
 
@@ -201,7 +201,7 @@ guardar: si cambia una regla en `dominio/entidades/partido.py`, hay que cambiarl
 a los elementos que la contienen. Enter y las flechas buscan la celda de al lado y le pasan el **foco**.
 
 **Una pantalla por partido:** `/partidos/ver?id=5` y no `/partidos/ver/5`. El front se compila a archivos, y haría falta uno
-por partido. `ConIdDePartido` lee el id de la dirección, dentro de `Suspense`: al compilar todavía no se conoce.
+por partido. `ConId` lee el id de la dirección, dentro de `Suspense`: al compilar todavía no se conoce.
 
 **Subir un archivo:** no entra en un JSON, así que viaja como `FormData` (`useImportacionLista`). La API devuelve lo que
 leyó, y el front lo manda otra vez para la vista previa y para confirmar: la API no guarda nada entre un paso y otro.

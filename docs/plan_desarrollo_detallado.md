@@ -2351,7 +2351,6 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
     totales de puntos, rebotes, T2, T3 y T1. La barra de los líderes se sacó: no decía nada que no dijera el número.
     Abajo van dos gráficos del club: % de tiro y de dónde salen los puntos. PPP y plays esperan a la US-202.
     `v_lideres_club` devuelve totales de todo el plantel y el front arma los seis rankings con una sola respuesta.
-- **Queda para otras historias:** el nombre de cada jugador como link a su ficha es de la US-408.
 - **Archivos:** `web/app/`, `web/components/`, `web/e2e/`, `src/aplicacion/casos_uso/crear_jugador_en_club.py`,
   `.github/workflows/MainAction.yml`.
 
@@ -3224,6 +3223,10 @@ la US-413). ADR-002 (Flet) está aprobado.
   común: con todo en «Todos» muestra la carrera completa. **AC2:** trayectoria (US-407) y un
   gráfico de evolución (US-305).
 - **Testing Mínimo:** _manual guiado_: Tablero → carga de partido → perfil del jugador.
+- **Adelanto (2027-01-01):** la interfaz nueva ya tiene la ficha en `/jugadores/ver?id=`: promedios, totales, puntos por
+  partido, tiros e historial, con filtro por temporada. Usa `GET /jugadores/{id}/boxscore` y suma en el front.
+  **Falta:** los filtros por competencia y categoría, la trayectoria (US-407), las métricas avanzadas (US-202) y elegir
+  qué métrica se grafica (US-305).
 - **Archivos:** `src/infraestructura/ui/flet/screens/player_profile_screen.py`, menú lateral y
   composition root.
 

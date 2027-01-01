@@ -353,11 +353,29 @@ def test_lideres_por_club_suma_cada_columna_y_ordena_por_promedio(db_conexion):
     assert promedios == sorted(promedios, reverse=True)
     sumas = db_conexion.execute(
         "SELECT idJugador, COUNT(*), SUM(puntos), SUM(T2C), SUM(T2L), SUM(T3C), SUM(T3L), SUM(T1C), SUM(T1L), "
-        "SUM(rebotesOf), SUM(rebotesDef), SUM(asistencias) "
-        "FROM jugadorPartido WHERE idClub = 1 AND deleted_at IS NULL GROUP BY idJugador"
+        "SUM(rebotesOf), SUM(rebotesDef), SUM(asistencias), MAX(fecha) "
+        "FROM jugadorPartido JOIN partido USING (idPartido) "
+        "WHERE idClub = 1 AND jugadorPartido.deleted_at IS NULL GROUP BY idJugador"
     ).fetchall()
     assert lideres
     assert {(lider.idJugador, *astuple(lider)[2:]) for lider in lideres} == {tuple(suma) for suma in sumas}
+
+
+def test_boxscore_por_jugador_trae_sus_partidos_en_orden_de_fecha(db_conexion):
+    repo = SqlitePartidoRepositorio(db_conexion)
+    viejo = _uc_cargar(db_conexion).ejecutar(
+        PartidoDTO(fecha="2001-01-01", idCompetencia=1, idCategoria=1, idClubLocal=1, idClubVisitante=2),
+        _propio(),
+        TotalesEquipoDTO(idClub=2, puntos=40),
+    )  # el ultimo en cargarse es el mas antiguo
+
+    filas = repo.boxscore_por_jugador(1)
+
+    assert (filas[0].idPartido, filas[0].puntos) == (viejo.idPartido, 12)
+    assert {fila.idJugador for fila in filas} == {1}
+    assert len(filas) == _contar(db_conexion, "SELECT COUNT(*) FROM jugadorPartido WHERE idJugador = 1")
+    assert len(filas) > 1
+    assert repo.boxscore_por_jugador(9999) == []
 
 
 # ----------------------------------------------------------------------------- US-114: rival nuevo, editar y eliminar

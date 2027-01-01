@@ -547,7 +547,8 @@ def test_obtener_totales_partido_traduce_filas(repo_partido):
 def test_listar_lideres_club_traduce_los_totales(repo_partido):
     repo_partido.lideres_por_club.return_value = [
         LiderClub(idJugador=1, nombreJugador="Tomas Valdez", partidosJugados=16, puntos=221, t2c=80, t2l=160,
-                  t3c=12, t3l=40, t1c=25, t1l=50, rebotesOf=40, rebotesDef=86, asistencias=37)
+                  t3c=12, t3l=40, t1c=25, t1l=50, rebotesOf=40, rebotesDef=86, asistencias=37,
+                  ultimoPartido="2026-11-01")
     ]  # fmt: skip
 
     (lider,) = ListarLideresClubUseCase(repo_partido).ejecutar(7)

@@ -6,6 +6,7 @@ import { api, pedir } from "@/lib/api/cliente";
 import { clavePlantel } from "@/lib/api/clubes";
 import type { ErrorApi } from "@/lib/api/errores";
 import type { components } from "@/lib/api/esquema";
+import type { FilaBoxscore } from "@/lib/api/partidos";
 
 export type Jugador = components["schemas"]["JugadorDTO"];
 export type JugadorConClub = components["schemas"]["JugadorConClubDTO"];
@@ -37,6 +38,13 @@ export function useVistaPreviaFusion(idQueda: number, idAbsorbido: number) {
         params: { path: { id_jugador: idQueda }, query: { idAbsorbido } },
       }),
     ),
+  );
+}
+
+/** Lo que hizo un jugador en cada partido, del mas viejo al mas nuevo. Con `null` no pide nada. */
+export function useBoxscoreJugador(id: number | null) {
+  return useSWR<FilaBoxscore[], ErrorApi>(id === null ? null : `${CLAVE_TODOS}/${id}/boxscore`, () =>
+    pedir(api.GET("/api/jugadores/{id_jugador}/boxscore", de(id!))),
   );
 }
 

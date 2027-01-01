@@ -203,11 +203,14 @@ SELECT
     SUM(jp.T1L) AS t1l,
     SUM(jp.rebotesOf) AS rebotes_of,
     SUM(jp.rebotesDef) AS rebotes_def,
-    SUM(jp.asistencias) AS asistencias
+    SUM(jp.asistencias) AS asistencias,
+    MAX(p.fecha) AS ultimo_partido
 FROM jugadorPartido AS jp
     INNER JOIN jugador AS j ON jp.idJugador = j.idJugador
+    INNER JOIN partido AS p ON jp.idPartido = p.idPartido
 WHERE jp.deleted_at IS NULL
   AND j.deleted_at IS NULL
+  AND p.deleted_at IS NULL
 GROUP BY jp.idClub, jp.idJugador;
 
 COMMIT;

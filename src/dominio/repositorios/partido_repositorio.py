@@ -63,6 +63,11 @@ class PartidoRepositorio(ABC):
         pass
 
     @abstractmethod
+    def boxscore_por_jugador(self, id_jugador: int) -> list[BoxscoreFila]:
+        "Devuelve las filas de un jugador en todos sus partidos, del mas antiguo al mas reciente (US-408)"
+        pass
+
+    @abstractmethod
     def totales_por_partido(self, id_partido: int) -> list[TotalesEquipoFila]:
         "Devuelve los totales de cada equipo del partido desde la vista `v_totales_equipo_partido` (US-113)"
         pass
