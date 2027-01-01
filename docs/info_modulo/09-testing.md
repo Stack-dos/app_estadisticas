@@ -17,7 +17,7 @@
 6. [`@pytest.mark.parametrize`: muchos casos, un solo test](#6-pytestmarkparametrize-muchos-casos-un-solo-test)
 7. [El patrón `**overrides`: fábricas de datos de prueba](#7-el-patrón-overrides-fábricas-de-datos-de-prueba)
 8. [Fixtures y `conftest.py`](#8-fixtures-y-conftestpy)
-9. [Testeando la GUI (sin abrir la ventana)](#9-testeando-la-gui-sin-abrir-la-ventana)
+9. [Testeando la interfaz](#9-testeando-la-interfaz)
 10. [Cobertura](#10-cobertura-coverage)
 11. [Buenas prácticas](#11-buenas-prácticas)
 12. [Checklist: agregar un caso de uso o una pantalla nueva](#12-checklist-agregar-un-caso-de-uso-o-una-pantalla-nueva)
@@ -39,15 +39,15 @@ uv run pytest -v --cov=src --cov-report=html   # con reporte de cobertura (tambi
 
 | Carpeta / archivo | Qué contiene |
 | --- | --- |
-| `tests/unit/` | Tests que **no tocan SQLite**: entidades, excepciones, casos de uso (con repositorios falsos), `SessionManager`, pantallas y router de la GUI (sin ventana), helpers. `ayudantes_flet.py` no es un test: son funciones para buscar controles dentro de una pantalla |
-| `tests/integration/` | Tests con **SQLite real** en memoria (repositorios, esquema y vistas SQL), el flujo registro → login → sesión, la sesión recordada y el club activo al reabrir la app (`test_sesion_club_activo_flujo.py`, con el archivo de sesión en `tmp_path`), el archivo JSON de la sesión y el recorrido completo de los casos de uso contra una base temporal |
+| `tests/unit/` | Tests que **no tocan SQLite**: entidades, excepciones, casos de uso (con repositorios falsos), `SessionManager`, el arranque de la app (`escritorio.py`, sin abrir la ventana), helpers |
+| `tests/integration/` | La API local con el `TestClient` (`test_api_*.py`, sin abrir ningún puerto). Tests con **SQLite real** en memoria (repositorios, migraciones y vistas SQL), el flujo registro → login → sesión, la sesión recordada y el club activo al reabrir la app (`test_sesion_club_activo_flujo.py`, con el archivo de sesión en `tmp_path`), el archivo JSON de la sesión y el recorrido completo de los casos de uso contra una base temporal |
 | `tests/conftest.py` | Fixtures compartidas: `prohibir_abrir_la_ventana` (automática, ver 9.4), bases de datos en memoria (`db_conexion`, `db_conexion_sin_seed`) y **fábricas de datos** (`crear_jugador`, `crear_partido`, `crear_boxscore`) |
 | `pyproject.toml` → `[tool.pytest.ini_options]` | `pythonpath = src` (los tests importan `dominio`, `aplicacion`… directo) y `testpaths = tests` |
 | `pyproject.toml` → `[tool.coverage.*]` | Qué medir (con cobertura de ramas, `branch = true`) y el mínimo de cobertura (`fail_under`) |
 
 **Sobre los nombres de archivo y `__init__.py`:** en el proyecto **no hay `__init__.py`** (ni en `src/` ni en `tests/`): desde Python 3.3 las carpetas funcionan como
 paquetes "namespace" sin ese archivo. La única consecuencia práctica para los tests es que **dos archivos de test no pueden llamarse igual**, aunque estén en carpetas
-distintas (pytest los confundiría). Por eso los archivos tienen nombres únicos (`test_uc_jugadores.py`, `test_login_screen.py`…).
+distintas (pytest los confundiría). Por eso los archivos tienen nombres únicos (`test_uc_jugadores.py`, `test_api_clubes.py`…).
 
 ---
 
@@ -70,12 +70,12 @@ dónde poner cada prueba. Se suelen ordenar en una **pirámide**: muchos tests b
 
 | Tipo | Qué prueba | Cuándo conviene | En este proyecto |
 | --- | --- | --- | --- |
-| **Unitario** | Una unidad de lógica **aislada** (una clase, una función). Lo externo (base de datos, archivos, red) se reemplaza por un doble de prueba | Reglas de negocio, validaciones, ramas de error. Es la base de la pirámide | `tests/unit/`: entidades, casos de uso con `MagicMock`, pantallas con `page` falsa |
+| **Unitario** | Una unidad de lógica **aislada** (una clase, una función). Lo externo (base de datos, archivos, red) se reemplaza por un doble de prueba | Reglas de negocio, validaciones, ramas de error. Es la base de la pirámide | `tests/unit/`: entidades y casos de uso con `MagicMock` |
 | **De integración** | Que dos o más piezas **reales** funcionen bien juntas | Todo lo que habla con algo externo: SQL, archivos, esquema de la base | `tests/integration/test_repositorios_*.py` (repositorio + SQLite en memoria), `test_database.py` (esquema y vistas) |
-| **End-to-end (E2E)** | Un flujo completo, "como lo usaría el usuario", de la entrada a la salida | Pocos, para los recorridos críticos | `tests/integration/test_flujo_casos_de_uso.py`: todos los casos de uso armados contra un archivo SQLite temporal (crear club → jugador → vínculo → competencia → inscripción). La GUI con ventana real **no** se prueba automáticamente: se prueba a mano |
+| **End-to-end (E2E)** | Un flujo completo, "como lo usaría el usuario", de la entrada a la salida | Pocos, para los recorridos críticos | `tests/integration/test_flujo_casos_de_uso.py`: todos los casos de uso armados contra un archivo SQLite temporal (crear club → jugador → vínculo → competencia → inscripción). Con la interfaz incluida: `web/e2e/` (sección 9.2). La ventana de escritorio **no** se prueba automáticamente: se prueba a mano con `make app` |
 | **De humo (smoke)** | Solo que "**prende**": lo mínimo indispensable funciona | Verificación rápida tras un cambio o un deploy | `test_schema_sql_ejecuta_sin_errores`, `test_seed_sql_ejecuta_sin_errores` (¿los scripts SQL se aplican sin explotar?) y, en el CI, `python -c "import main"` (¿la app importa sin errores?) |
 | **De regresión** | Que un bug **ya corregido** no vuelva a aparecer | Cada vez que se arregla un bug: se agrega el test que lo habría detectado | `test_los_datos_persisten_entre_arranques` (el `schema.sql` borraba las tablas en cada arranque) y `test_buscar_por_club_excluye_vinculos_cerrados` |
-| **De aceptación** | Que se cumple un **criterio de aceptación** de la historia de usuario, en el lenguaje del negocio | Cerrar una US: "¿hace lo que el PRD pidió?" | Los AC de la US-105 (ej. AC4 "errores sin traceback") están cubiertos por `test_errores.py` y los tests de cada pantalla |
+| **De aceptación** | Que se cumple un **criterio de aceptación** de la historia de usuario, en el lenguaje del negocio | Cerrar una US: "¿hace lo que el PRD pidió?" | Los AC de la US-105 (ej. AC4 "errores sin traceback") están cubiertos por `test_errores.py` y los tests de la API (`test_api_base.py`) |
 | **De contrato** | Que una implementación **cumple el contrato** de su interfaz | Cuando hay varias implementaciones de lo mismo (ej. SQLite hoy, otra base mañana) | *Todavía no aplica*: hay una sola implementación por repositorio. `MagicMock(spec=...)` ya protege parte de esto |
 | **Basado en propiedades** | Una regla que debe cumplirse para **miles de entradas generadas al azar** (con la librería `hypothesis`) | Lógica matemática (ej. "los puntos siempre = T2C·2 + T3C·3 + T1C") | *Todavía no aplica*. Buen candidato para el motor de estadísticas del Hito 2 |
 | **De snapshot / golden** | Que una salida compleja (un reporte, un PDF, una tabla) **no cambie** respecto de una versión guardada | Reportes y exportaciones | *Todavía no aplica* (Hito 3: reportes) |
@@ -210,13 +210,13 @@ Ambos sirven para **reemplazar algo temporalmente** durante un test (y lo restau
 - **`monkeypatch` (fixture de pytest):** reemplaza atributos, variables de entorno o `sys.argv`; sin `with`, se restaura al terminar el test.
 
 ```python
-# tests/conftest.py: ningún test puede abrir la ventana real, así que se reemplaza flet.run por algo que falla
-monkeypatch.setattr("flet.run", _falla)
+# tests/conftest.py: ningún test puede abrir la ventana real, así que se reemplaza webview.start por algo que falla
+monkeypatch.setattr("webview.start", _falla)
 ```
 
 Con Inyección de Dependencias bien aplicada, **casi nunca hace falta `patch`**: al caso de uso o a la pantalla se le pasa el repositorio falso por parámetro. Si se encuentran necesitando
 `patch` seguido, suele ser señal de que esa clase debería recibir la dependencia por constructor. En el proyecto se usa `monkeypatch` solo para lo que es global por naturaleza:
-`flet.run` (que abriría una ventana) y la ruta de la base (`rutas.DB_FILE`).
+`webview.start` (que abriría una ventana) y la carpeta de las copias de la base (`rutas.BACKUPS_DIR`).
 
 ---
 
@@ -316,14 +316,14 @@ Si necesitás inspeccionar la excepción (no solo su mensaje): `with pytest.rais
 | Qué | Cómo | Ejemplo real |
 | --- | --- | --- |
 | Cada regla de negocio lanza **su** excepción | Un caso por regla, con el mock configurado para romperla | `test_uc_competencias.py`: club/competencia/categoría inexistente y duplicado, `parametrize` con 4 casos |
-| La excepción **sube**, no se traga | El caso de uso no la atrapa (la atrapa la pantalla, con `ejecutar_mostrando_errores`) | Los tests de casos de uso verifican las excepciones de negocio |
+| La excepción **sube**, no se traga | El caso de uso no la atrapa (la atrapa la API, que la traduce a su código HTTP) | Los tests de casos de uso verifican las excepciones de negocio |
 | Ante el error, **no se guarda nada** | `assert_not_called()` sobre el método de escritura | Todos los `test_*_lanza_excepcion_y_no_guarda` |
 | El repositorio **falló** (devuelve `None`) | No es excepción de dominio: el caso de uso devuelve `None` | `test_crear_club_devuelve_none_si_el_repositorio_no_pudo_guardar` |
 
 ### 5.3 Testear la jerarquía de excepciones
 
 `tests/unit/test_exceptions.py` verifica la **estructura**: que toda excepción de `dominio/exceptions.py` herede de `ErrorDeDominio` y que se pueda capturar con la clase base
-conservando su mensaje. Es lo que permite que la GUI use **un único** `except ErrorDeDominio` (en `ui/flet/errores.py`). El test descubre las clases con `inspect.getmembers`, así que
+conservando su mensaje. Es lo que permite que la API tenga **un solo** manejador para `ErrorDeDominio` (en `infraestructura/api/errores.py`). El test descubre las clases con `inspect.getmembers`, así que
 **si mañana alguien agrega una excepción nueva que olvide heredar de `ErrorDeDominio`, el test falla solo**, sin tener que actualizarlo.
 
 ### 5.4 Cuándo NO usar `pytest.raises`
@@ -479,94 +479,64 @@ Fixtures **nativas** de pytest que se usan mucho: `tmp_path` (carpeta temporal),
 
 ---
 
-## 9. Testeando la GUI (sin abrir la ventana)
+## 9. Testeando la interfaz
 
-Una pantalla de Flet es una función que **arma controles** (`TextField`, `Button`…) y les engancha *handlers* (funciones que corren cuando el usuario hace algo).
-Para testearla **no hace falta abrir la ventana**: se arma la pantalla, se completan los campos a mano y se llama al handler directamente, como lo haría Flet.
-Conceptos de Flet (handler, `View`, rutas): [13-gui-flet-y-eventos.md](13-gui-flet-y-eventos.md).
+La interfaz se prueba sin abrir ninguna ventana, en tres niveles: el front con **Vitest** (un runner como `pytest`, que dibuja los componentes en `jsdom`, un navegador de mentira), la API con el **`TestClient`** de FastAPI, que llama a la app sin abrir un puerto, y un **E2E** con **Playwright** que maneja un navegador de verdad contra la API real. Cada herramienta está explicada en [16-front-nextjs.md](16-front-nextjs.md) (sección 8) y [15-api-local-fastapi.md](15-api-local-fastapi.md) (sección 10).
 
-### 9.1 Una pantalla: `page` falsa + caso de uso falso
+### 9.1 El front con Vitest y Testing Library
 
-```python
-@pytest.fixture
-def page():
-    return MagicMock(spec=ft.Page)          # la "ventana": solo registra qué le pidieron
+Cada archivo de `web/tests/` prueba una pantalla. La respuesta de la API la arma `simularApi` (`web/tests/api-falsa.tsx`), que reemplaza a `fetch` y contesta según `"METODO /ruta"`. Ejemplo real de `web/tests/clubes.test.tsx` (el helper `mostrar` está en el mismo archivo):
 
-
-def test_login_exitoso_inicia_sesion_y_navega_al_inicio(page, login_uc, sesion):
-    vista = crear_login_view(page, login_uc, sesion)
-    campo(vista, "Email").value = "profe@test.com"         # "el usuario escribe"
-    campo(vista, "Contraseña").value = "secreta123"
-
-    boton(vista, "Ingresar").on_click()                     # "el usuario hace clic"
-
-    login_uc.ejecutar.assert_called_once_with(LoginDTO(email="profe@test.com", password="secreta123"))
-    page.navigate.assert_called_once_with("/inicio")
+```tsx
+it("usar otro club lo deja activo y va a Inicio", async () => {
+  const pedidos = mostrar({ "PUT /api/sesion/club": { cuerpo: { ...SESION, club_activo: UNION } } });
+  await userEvent.click((await fila("Unión")).getByRole("button", { name: "Usar este club" }));
+  await waitFor(() => expect(router.push).toHaveBeenCalledWith("/inicio"));
+  expect(await pedidos.find((p) => p.method === "PUT")!.json()).toEqual({ idClub: 8 });
+});
 ```
 
-- **`campo`, `boton` y `etiqueta_error`** viven en `tests/unit/ayudantes_flet.py` y buscan un control por su texto. Así el test no depende de la posición del control en la lista:
-  si se reordena el formulario, el test sigue andando. Ojo: `ft.TextButton` **no** hereda de `ft.Button`, por eso `boton` busca los dos tipos.
-- **Qué se verifica:** el DTO que recibió el caso de uso, si navegó (`page.navigate`) y qué dice la etiqueta de error. En los caminos de error, que **no** navegó
-  (`page.navigate.assert_not_called()`) y que la sesión sigue vacía.
-- **Se puede porque la pantalla recibe todo por parámetro** (`crear_login_view(page, login_uc, sesion)`): la misma idea que la inyección de dependencias en los casos de uso.
+El test hace clic como lo haría una persona (`userEvent`), espera a que la pantalla navegue y revisa qué pedido salió hacia la API. Se corre con `npm test` dentro de `web/`.
 
-### 9.2 El router: una `page` falsa que hace de Flet
+### 9.2 E2E con Playwright
 
-El router (`_main` en `app.py`) reacciona a `page.on_route_change`. En el test, Flet no está, así que el test hace de Flet: cambia `page.route` y llama al handler a mano.
+Los tests de `web/e2e/*.spec.ts` abren un navegador de verdad contra la API real y el front compilado, con una base temporal (`web/e2e/servidor.py`). `make web_e2e` compila el front y los corre. La fixture `api` de `web/e2e/app.ts` crea los datos con pedidos directos (`api.registrar()`, `api.usarClubNuevo()`), así el test llega rápido a la pantalla que quiere probar. Ejemplo real, recortado, de `web/e2e/clubes.spec.ts`:
 
-```python
-@pytest.fixture
-def page():
-    page = MagicMock(spec=ft.Page)
-    page.route = "/"
-    page.views = []           # una lista real, para poder mirar qué pantalla quedó dibujada
-    return page
-
-
-def test_sin_sesion_inicio_redirige_al_login_sin_dibujar(page, deps):
-    _main(page, deps)
-    page.navigate.reset_mock()
-    page.route = "/inicio"
-
-    page.on_route_change()        # "Flet avisa que cambió la ruta"
-
-    page.navigate.assert_called_once_with("/login")
-    assert page.views == []
+```ts
+test("sin club, Jugadores lleva a crear el primero y despues se puede usar", async ({ page, api }) => {
+  await api.registrar();
+  await page.goto("/inicio/");
+  await page.getByRole("link", { name: "Jugadores" }).click();
+  await expect(page).toHaveURL("/clubes/");
+  // ... sigue: crea el club con Enter y lo usa
 ```
 
-La decisión de **a dónde** ir (`resolver_ruta`) es una función pura, así que se testea aparte con `parametrize` y sin ningún mock (`tests/unit/test_navegacion.py`).
+Corren de a uno (`workers: 1` en `web/playwright.config.ts`), porque la API tiene una sola sesión abierta.
 
-### 9.3 Errores en la pantalla: `caplog`
+### 9.3 La API con TestClient
 
-`ejecutar_mostrando_errores` muestra el mensaje en la etiqueta y **escribe en el log**. La fixture nativa **`caplog`** captura los logs del test para verificarlos:
-
-```python
-def test_error_inesperado_deja_el_traceback_en_el_log(caplog):
-    etiqueta = crear_etiqueta_error()
-
-    ejecutar_mostrando_errores(lambda: 1 / 0, etiqueta, nombre="prueba.accion")
-
-    assert etiqueta.value == MENSAJE_ERROR_INESPERADO
-    assert "ZeroDivisionError" in caplog.text
-```
-
-`caplog` captura los registros **sin** los filtros de la app, así que no tienen `correlation_id`. Para los tests de la US-110 está la
-fixture **`registros_log`** (`tests/conftest.py`): agrega al logger raíz un handler de lista con `FiltroContexto` y `FiltroSecretos`,
-y devuelve la lista de `LogRecord`:
+`tests/integration/test_api_*.py` llaman a la app con el `TestClient`. Las fixtures están en `tests/integration/conftest.py`: `api` (recién abierta, sin sesión), `api_con_sesion` (con un entrenador logueado) y `abrir_api`, que simula cerrar y volver a abrir la app. Ejemplo real de `tests/integration/test_api_base.py`:
 
 ```python
-def test_una_accion_ok_loguea_inicio_y_fin_con_duracion(registros_log):
-    ejecutar_mostrando_errores(lambda: None, crear_etiqueta_error(), nombre="clubes.crear")
+@pytest.mark.parametrize("autorizacion", ["", "Bearer otro", TOKEN, f"Basic {TOKEN}", f"Bearer {TOKEN}x", "Bearer ñ"])
+def test_sin_el_token_correcto_devuelve_401(api, autorizacion):
+    respuesta = api.get("/api/version", headers={"Authorization": autorizacion.encode("latin-1")})
 
-    assert [r.evento for r in registros_log] == ["accion_inicio", "accion_fin"]
-    assert len({r.correlation_id for r in registros_log}) == 1
+    assert respuesta.status_code == 401
+    assert respuesta.json()["codigo"] == "token_invalido"
 ```
+
+`test_api_front.py` comprueba que los archivos del front no piden token y la API sí, y `test_api_servidor.py` es el único que levanta uvicorn de verdad.
 
 ### 9.4 La red de seguridad: ningún test abre la ventana
 
-`ft.run(...)` abre la ventana y **bloquea hasta que se cierra**. Si un test lo llamara (por ejemplo, llamando a `main.main()`), la suite quedaría colgada, y en el CI nadie la
-cerraría. Por eso `tests/conftest.py` tiene una fixture `autouse=True` (se aplica a **todos** los tests sin pedirla) que reemplaza `flet.run` por una función que falla
-con un mensaje claro. Se agregó después de que un test viejo de la CLI abriera la ventana real durante una corrida.
+`escritorio.py` abre la ventana con `webview.start()`, que bloquea hasta que se cierra. Para que ningún test la abra, `tests/conftest.py` tiene una fixture `autouse=True` (se aplica a todos los tests sin pedirla) que la reemplaza por una función que falla:
+
+```python
+monkeypatch.setattr("webview.start", _falla)
+```
+
+La ventana real se prueba a mano con `make app`, que compila el front y abre la app sobre una copia de tus datos.
 
 ### 9.5 De punta a punta (E2E) con una base temporal
 
@@ -574,7 +544,10 @@ con un mensaje claro. Se agregó después de que un test viejo de la CLI abriera
 competencia → inscripción → lista de buena fe). La fixture `abrir` simula **arranques sucesivos** de la app sobre el mismo archivo: así se detectó un bug real (cada arranque borraba los
 datos, porque el `schema.sql` tenía `DROP TABLE`), algo que ningún test unitario podía ver. También verifica, con un `parametrize`, que cada error de negocio llega como `ErrorDeDominio`.
 
-**Qué no se testea automáticamente:** la ventana real (que el botón se vea, que Enter funcione en Flet de verdad). Eso se prueba a mano antes de cerrar una US.
+**Qué no se testea automáticamente:** la ventana de escritorio (pywebview). Eso se prueba a mano con `make app` antes de cerrar una US.
+
+---
+
 
 ---
 
@@ -598,7 +571,7 @@ datos, porque el `schema.sql` tenía `DROP TABLE`), algo que ningún test unitar
 - **Independientes entre sí:** cada test arma su estado desde cero; nunca asume que otro corrió antes (por eso las fixtures recrean la base en cada test).
 - **Un bug corregido = un test de regresión:** antes de dar por cerrado un arreglo, escribir el test que lo habría detectado y comprobar que **falla sin el arreglo**.
 - **Verificar que el test puede fallar:** romper a propósito el código un momento y confirmar que el test lo detecta (mutación a mano). Un test que nunca falla no protege nada.
-- **No testear la librería:** no hace falta probar que Flet dibuja un `TextField`; sí que la pantalla del proyecto le pasa al caso de uso lo que se escribió en él.
+- **No testear la librería:** no hace falta probar que React dibuja un botón ni que FastAPI lee el JSON; sí que la pantalla o el endpoint del proyecto le pasan al caso de uso lo que recibieron.
 
 ---
 
@@ -612,12 +585,16 @@ Por cada **caso de uso** nuevo (en `tests/unit/`):
 - [ ] Si hace más de una escritura (como `InscribirClubEnCompetenciaUseCase`), un test **de integración** del método del repositorio que confirme la **atomicidad**: forzar que la segunda escritura falle y comprobar que la primera tampoco quedó.
 - [ ] Sumarlo a `_casos_de_uso` de `test_flujo_casos_de_uso.py` y al recorrido completo si es parte de un flujo importante.
 
-Por cada **pantalla** nueva (en `tests/unit/test_<nombre>_screen.py`):
+Por cada **endpoint** nuevo (en `tests/integration/test_api_<área>.py`):
 
-- [ ] Camino feliz: completar los campos con `campo(...)`, disparar `boton(...).on_click()` y verificar el DTO que recibió el caso de uso y a dónde navegó.
-- [ ] Un error de negocio (`side_effect = <ErrorDeDominio>`): el mensaje aparece en `etiqueta_error(vista)` y **no** navega.
-- [ ] Un error inesperado (`side_effect = RuntimeError`): mensaje genérico y no navega.
-- [ ] Si la ruta es nueva: sumarla a `RUTAS_PUBLICAS` o `RUTAS_INTERNAS` y a los casos de `test_navegacion.py`.
+- [ ] Camino feliz: el código esperado (`201` o `200`) y el cuerpo de la respuesta.
+- [ ] Un error de dominio: el código HTTP y el `codigo` de la respuesta. `test_api_base.py` falla si una excepción nueva no tiene su código en `ESTADO_POR_ERROR`.
+- [ ] Si la ruta pide sesión, que sin login devuelva `401` con `sesion_requerida`.
+
+Por cada **pantalla** nueva del front (en `web/tests/<nombre>.test.tsx`):
+
+- [ ] Camino feliz con `simularApi`: lo que se escribe llega a la API en el pedido esperado.
+- [ ] Un error de la API: el mensaje aparece en `AvisoError` y la pantalla no avanza.
 
 Por cada **entidad o regla de dominio** nueva:
 

@@ -11,8 +11,7 @@ export interface Fallo {
 }
 
 /**
- * Lo que pasa al apretar un boton que llama a la API: mientras espera, `enCurso`; si falla, `fallo`. Es el
- * equivalente de `ejecutar_mostrando_errores` en Flet.
+ * Lo que pasa al apretar un boton que llama a la API: mientras espera, `enCurso`; si falla, `fallo`.
  *
  *     const { fallo, enCurso, ejecutar } = useAccion();
  *     <Button disabled={enCurso} onClick={() => ejecutar("No se pudo borrar", () => borrar(id))} />

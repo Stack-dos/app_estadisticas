@@ -25,7 +25,7 @@ analisis = Analysis(
     ],
     # PyGObject los busca por nombre al correr y PyInstaller no los ve. Sin ellos la ventana de Linux queda vacia
     hiddenimports=collect_submodules("gi.overrides") if sys.platform == "linux" else [],
-    excludes=["flet", "flet_desktop", "tkinter"],
+    excludes=["tkinter"],
 )
 if sys.platform == "linux":
     # GTK y WebKit los pone el sistema (son dependencias del .deb). WebKit arranca otros programas que estan en /usr/lib

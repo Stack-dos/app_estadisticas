@@ -1,5 +1,7 @@
 # GUI con Flet — programación por eventos, pantallas y rutas
 
+> **Aviso:** Flet se retiró en la US-242: el código que explica esta guía ya no está en el repo (se puede ver en el tag `v1.1.0`). La interfaz actual se explica en [16-front-nextjs.md](16-front-nextjs.md) y [15-api-local-fastapi.md](15-api-local-fastapi.md).
+
 > Guía de referencia para trabajar en la interfaz gráfica (US-105 en adelante). Está pensada
 > para alguien que nunca hizo frontend: arranca por los conceptos y termina en el código real de
 > `src/infraestructura/ui/flet/`. Todo lo que dice de Flet se verificó contra la versión fijada en

@@ -1,6 +1,6 @@
 """Que ve el usuario y que queda en el log cuando una accion falla (US-105, F09).
 
-Lo comparten las dos interfaces, la GUI de Flet y la API local (US-236): el mismo error da el mismo mensaje.
+Lo usan la API local y la ventana de arranque: el mismo error da el mismo mensaje.
 """
 
 import config.rutas as r

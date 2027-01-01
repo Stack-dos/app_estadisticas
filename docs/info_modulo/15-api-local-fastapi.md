@@ -27,16 +27,17 @@ Una **API** (*Application Programming Interface*) es la lista de cosas que un pr
 forma exacta de cada pedido y de cada respuesta. Es como el mostrador de un club: pedís "la lista de jugadores" con un
 formulario y te la dan. No entrás al archivo ni sabés cómo está ordenado.
 
-**Problema que resuelve.** En Flet la pantalla es Python, así que llama al caso de uso directamente:
-`crear_club_uc.ejecutar(dto)`. La interfaz nueva está hecha en TypeScript y corre adentro de un navegador (ADR-014).
-Desde ahí no se puede llamar a una función de Python: hace falta un idioma en común. Ese idioma es **HTTP** con **JSON**.
+**Problema que resuelve.** En la versión de Flet, retirada en la US-242, la pantalla era Python y llamaba al caso de uso
+directamente: `crear_club_uc.ejecutar(dto)`. La interfaz actual está hecha en TypeScript y corre en la ventana de
+escritorio, que es un navegador embebido (ADR-014). Desde ahí no se puede llamar a una función de Python: hace falta un
+idioma en común. Ese idioma es **HTTP** con **JSON**.
 
 ```text
-Flet:      pantalla (Python)     ── llama a la función ──▶  caso de uso ─▶ SQLite
-Next.js:   pantalla (TypeScript) ── HTTP + JSON ──▶  API ─▶ caso de uso ─▶ SQLite
+Flet (antes): pantalla (Python)     ── llama a la función ──▶  caso de uso ─▶ SQLite
+Next.js:      pantalla (TypeScript) ── HTTP + JSON ──▶  API ─▶ caso de uso ─▶ SQLite
 ```
 
-La API es un **adaptador de entrada** más de la arquitectura hexagonal, al lado de Flet. No tiene reglas de negocio: si
+La API es un **adaptador de entrada** de la arquitectura hexagonal, como lo fueron las pantallas de Flet. No tiene reglas de negocio: si
 aparece un `if` sobre básquet en `api/`, está en el lugar equivocado.
 
 Es **local** porque corre en la misma PC que la ventana y nadie de afuera puede entrar. En el Hito 5 la misma API va a
@@ -127,7 +128,7 @@ respuesta JSON
 Un **middleware** es una capa que envuelve a todas las demás: ve cada pedido antes que nadie y cada respuesta al final.
 Sirve para lo que vale para toda la API. Si el token se pidiera en cada endpoint, un día alguien se lo olvidaría en uno.
 
-`MiddlewareAccion` cumple el rol que `ejecutar_mostrando_errores` tiene en Flet: cada pedido es una acción del usuario
+`MiddlewareAccion` cumple el rol que tenía `ejecutar_mostrando_errores` en Flet: cada pedido es una acción del usuario
 (ADR-011). El log guarda el método y la ruta, pero **no los parámetros** (`?texto=...`): ahí puede viajar el nombre de
 un jugador.
 
@@ -147,7 +148,7 @@ sesión recordada.
 
 ## 6. La conexión a SQLite: una por pedido
 
-En Flet hay una sola conexión para toda la app. En la API no se puede: FastAPI atiende varios pedidos a la vez, cada uno
+En la versión de Flet había una sola conexión para toda la app. En la API no se puede: FastAPI atiende varios pedidos a la vez, cada uno
 en un hilo. Si compartieran la conexión, compartirían la **transacción**: el `rollback` de un pedido que falló podría
 deshacer lo que otro estaba guardando.
 
@@ -178,7 +179,7 @@ Todas las respuestas de error tienen la misma forma:
 }
 ```
 
-`mensaje` es para el usuario y es **el mismo texto que muestra Flet**: los dos salen de `registrar_error`. `codigo` es
+`mensaje` es para el usuario: sale de `registrar_error` (`infraestructura/errores_usuario.py`), que además lo deja en el log. Es el mismo texto que usaba Flet antes de la US-242. `codigo` es
 para el programa: el front decide con él y no con el texto, que se puede corregir.
 
 | Estado | Cuándo | `codigo` |

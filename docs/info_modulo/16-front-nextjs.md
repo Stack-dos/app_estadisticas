@@ -14,22 +14,23 @@
 | **Tailwind** | estilos escritos como clases cortas | `p-4` es "margen interno de 16 px". No hay archivos CSS por pantalla |
 | **shadcn/ui** | componentes ya hechos (botón, menú, tabla) | No es una dependencia: copia el código a `components/ui/` y se edita como propio |
 
-**Una ruta es una carpeta.** `app/clubes/page.tsx` es la pantalla `/clubes`. Un `layout.tsx` envuelve a todas las que
+**Una ruta es una carpeta.** `app/(interna)/clubes/page.tsx` es la pantalla `/clubes`. Un `layout.tsx` envuelve a todas las que
 están en su carpeta: ahí va lo que se repite, como el menú.
 
-**Comparación con Flet:**
+**Comparación con Flet** (la interfaz anterior, retirada en la US-242):
 
 | Flet | Next.js |
 |---|---|
 | `estilo.py` | `app/globals.css` |
 | `components/` | `components/` |
-| `router.py` | las carpetas de `app/` |
+| la tabla de rutas de `app.py` | las carpetas de `app/` |
 | `page.update()` | no hace falta: React redibuja solo cuando cambia un estado |
 
 ## 2. Exportación estática
 
 `npm run build` deja en `out/` archivos HTML, CSS y JS sueltos (`output: "export"`). En la PC del usuario no hay Node: la
-ventana abre esos archivos y todos los datos salen de la API.
+ventana los pide a la API local, que los sirve desde la misma dirección (`infraestructura/api/front.py`), y todos los
+datos salen de `/api`.
 
 Por eso **no se puede usar nada que necesite un servidor de Next**: *Server Actions*, cookies, *rewrites* o rutas con un
 id que no se conoce al compilar (`/partidos/[id]`). Para el detalle de algo, el id va como parámetro: `/partidos/ver?id=5`.
@@ -43,7 +44,7 @@ id que no se conoce al compilar (`/partidos/[id]`). Para el detalle de algo, el 
 Cambiar de modo es cambiar el valor de los roles, y ninguna pantalla se entera.
 
 - El diseño es **"Estadio"** (US-238): verde muy oscuro, letra Archivo y tarjetas redondeadas. Reemplaza a la paleta
-  "Pizarra" de la US-111, que sigue en Flet hasta que se retire.
+  "Pizarra" de la US-111, la de la versión de Flet.
 - **El naranja (`marca`) es siempre el club propio y el lila (`rival`), el otro equipo.** No son para botones ni para
   estados. La acción principal de una pantalla usa `primary`.
 - **Oscuro por defecto:** el HTML ya sale con la clase `dark`. `SCRIPT_TEMA` la saca, antes de dibujar, si se eligió el
@@ -53,7 +54,7 @@ Cambiar de modo es cambiar el valor de los roles, y ninguna pantalla se entera.
   encima. Queda oscuro también en modo claro: lleva la clase `dark`, y los roles valen para lo que tiene adentro.
 - **Las animaciones** (`animate-entrada`, `animate-camara`, `animate-flash`) son de CSS. Si el sistema tiene "reducir
   movimiento", se apagan todas. Donde se cargan datos no se usan: molestan.
-- `tests/tema.test.ts` lee el CSS y verifica el contraste AA de cada par de fondo y texto en los dos modos.
+- `web/tests/tema.test.ts` lee el CSS y verifica el contraste AA de cada par de fondo y texto en los dos modos.
 
 **Límite conocido:** el modo elegido se guarda en `localStorage`, que es por dirección, y la dirección incluye el puerto.
 En el escritorio el puerto cambia en cada arranque, así que ahí se recuerda solo hasta cerrar la app. Guardarlo de forma
@@ -110,7 +111,7 @@ bloquearía los pedidos (**CORS**). Los dos atienden solo a esta PC. **Usa la ba
 
 ## 6. Los componentes compartidos
 
-| Componente | Qué hace | Equivale en Flet a |
+| Componente | Qué hace | Equivalente en Flet |
 |---|---|---|
 | `MarcoInterno` | menú, barra y contenido; sin sesión no muestra la pantalla | `crear_vista_interna` |
 | `BarraSuperior` | el menú, el club activo (un menú si hay más de uno), la guía, el modo y "Cerrar sesión" | `barra_superior.py` |
@@ -187,7 +188,7 @@ tres pasos, y por eso "Atrás" no pierde nada. Lo que se puede calcular no se gu
 que se contradicen.
 
 **La planilla es la excepción a "no valida nada".** La API rechaza un T2C mayor que el T2L, pero no dice en qué fila. Las
-reglas que se pueden señalar en una celda están también en `planilla-boxscore/modelo.ts`. Python las vuelve a revisar al
+reglas que se pueden señalar en una celda están también en `components/planilla-boxscore/modelo.ts`. Python las vuelve a revisar al
 guardar: si cambia una regla en `dominio/entidades/partido.py`, hay que cambiarla en los dos lados.
 
 **El teclado de la planilla** se escucha una sola vez, en la `<table>` (`moverConTeclado`): lo que pasa en una celda "sube"
@@ -206,7 +207,7 @@ revisar", "Rechazado", "Importado"...). La pantalla solo dibuja esa lista. Los a
 **La sesión decide la pantalla.** `MarcoInterno` lleva al login si no hay nadie, y `MarcoAcceso` lleva a Inicio si hay
 alguien. Por eso el login solo inicia la sesión y no navega: al cambiar la sesión, el marco redibuja y redirige solo.
 
-**La guía de uso** es el mismo `src/assets/guia.md` que muestra Flet. La página es un componente de servidor: lee el
+**La guía de uso** es `src/assets/guia.md`, el mismo archivo que mostraba Flet. La página es un componente de servidor: lee el
 archivo al compilar y lo deja escrito en el HTML. Para corregirla se edita ese archivo, y no hay una segunda copia.
 
 ## 8. Tests y CI

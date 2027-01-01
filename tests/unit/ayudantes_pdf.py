@@ -1,4 +1,4 @@
-"""Ayudante para armar PDFs de prueba sin otra libreria. Se importa directo, igual que `ayudantes_flet`."""
+"""Ayudante para armar PDFs de prueba sin otra libreria. Se importa directo, como `ayudantes_app`."""
 
 COLUMNAS_X = (20, 311, 400, 490)  # donde empieza cada columna, como en el PDF real del listado
 

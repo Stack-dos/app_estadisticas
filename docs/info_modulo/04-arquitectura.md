@@ -4,7 +4,7 @@
 
 Para cumplir con los requerimientos de **portabilidad**, **testabilidad** y **ejecución local-first** definidos en el PRD, el sistema adopta una **Arquitectura Limpia (Clean Architecture)** con un enfoque **Hexagonal**.
 
-Esta estructura permite que la lógica de negocio (reglas del básquet y cálculos estadísticos) sea independiente de la base de datos (SQLite), de la interfaz de usuario (GUI de escritorio con Flet) y de las librerías externas (Pandas).
+Esta estructura permite que la lógica de negocio (reglas del básquet y cálculos estadísticos) sea independiente de la base de datos (SQLite), de la interfaz de usuario (hoy, un front en Next.js dentro de una ventana de escritorio) y de las librerías externas (Pandas).
 
 > **Historia:** hasta la US-104 la interfaz era una CLI (`argparse`); en la US-105 se retiró y la reemplazó la GUI. Por qué se tomó esa decisión: `docs/context_ia/2026-10-31-retiro-cli-y-gui-en-hito-1.md`.
 
@@ -20,8 +20,8 @@ Esta estructura permite que la lógica de negocio (reglas del básquet y cálcul
 La regla de oro es que **las dependencias apuntan siempre hacia adentro**:
 
 ```text
-ui/flet ──►  aplicacion (casos de uso)  ──►  dominio (entidades, contratos, excepciones)
-                                                ▲
+API local ──►  aplicacion (casos de uso)  ──►  dominio (entidades, contratos, excepciones)
+                                                  ▲
 infraestructura/repositorios (SQLite) ──────────┘  implementan los contratos del dominio
 ```
 
@@ -47,25 +47,24 @@ Contiene la lógica de la aplicación y los orquestadores.
   Reciben los repositorios **por constructor** (Inyección de Dependencias). Detalle de cada uno en [03-casos-de-uso.md](03-casos-de-uso.md).
 - **Servicios (`servicios/`):** `SessionManager`, la sesión (quién inició sesión y con qué club trabaja). Vive en memoria y, con "Recordarme", la copia en un archivo a través del
   **puerto** `SesionAlmacen`, que está en esta capa (y no en el dominio, como `PasswordHasher`) porque su contrato usa `SessionDTO`, un DTO de la aplicación.
-- **DTOs (`dtos/`):** objetos planos que viajan entre la GUI y los casos de uso (`CrearJugadorDTO`, `JugadorDTO`, ...).
+- **DTOs (`dtos/`):** objetos planos que viajan entre la API y los casos de uso (`CrearJugadorDTO`, `JugadorDTO`, ...).
 
 ### 2.3 Capa de Infraestructura (`src/infraestructura`)
 
 Implementaciones técnicas y herramientas externas.
 
-- **Persistencia (`persistencia/`):** `SQLiteManager` (conexión, esquema, vistas, seed) y los scripts SQL en `sql/` (`schema.sql`, `views.sql`, `seed.sql`, `limpieza.sql`).
+- **Persistencia (`persistencia/`):** `SQLiteManager` (conexión, migraciones, vistas, seed), `migraciones.py` (las aplica con `yoyo-migrations`) y los scripts SQL en `sql/` (`migrations/`, `views.sql`, `seed.sql`, `limpieza.sql`).
 - **Repositorios (`repositorios/`):** implementaciones `Sqlite*Repositorio` de los contratos del dominio.
-- **UI (`ui/flet/`):** adaptador de entrada: la GUI de escritorio con **Flet**. `app.py` es el *Composition Root* (arma las dependencias, la tabla de rutas y la ruta protegida),
-  `errores.py` muestra los errores junto al formulario y `screens/` tiene una pantalla por archivo. Detalle en [13-gui-flet-y-eventos.md](13-gui-flet-y-eventos.md).
-- **API local (`api/`):** el otro adaptador de entrada (US-236): los mismos casos de uso por HTTP, con **FastAPI**. Detalle en [15-api-local-fastapi.md](15-api-local-fastapi.md).
-- **Armado (`composicion.py`):** `armar_dependencias` crea repositorios y casos de uso sobre una conexión. Lo comparten la GUI y la API.
+- **API local (`api/`):** el adaptador de entrada (US-236): los casos de uso por HTTP, con **FastAPI**. `errores.py` traduce los errores (con `registrar_error` de `errores_usuario.py`) y `obtener_deps` (en `contexto.py`) arma las dependencias en cada pedido. Detalle en [15-api-local-fastapi.md](15-api-local-fastapi.md).
+- **Escritorio (`escritorio.py`):** abre la ventana de pywebview con el front y levanta la API en un `ServidorLocal` (`api/servidor.py`). El front es Next.js y vive en `web/`, fuera de `src/`. Detalle en [16-front-nextjs.md](16-front-nextjs.md).
+- **Armado (`composicion.py`):** `armar_dependencias` crea repositorios y casos de uso sobre una conexión, y `restaurar_sesion` restaura la sesión recordada. Lo usa la API.
 - **Seguridad (`security/`):** `Pbkdf2PasswordHasher`, la implementación del puerto `PasswordHasher` del dominio.
 - **Logger (`logger.py`):** configuración central del logging (ver [01-logger.md](01-logger.md)).
 - **Análisis (`analytics/`):** *(todavía no existe)* motor estadístico con **Pandas** para el Hito 2.
 
 ### 2.4 Piezas transversales (`src/` raíz)
 
-- **`main.py`:** punto de entrada. Solo llama a `ejecutar()` de `ui/flet/app.py`; el armado vive ahí.
+- **`main.py`:** punto de entrada. Solo llama a `ejecutar()` de `infraestructura/escritorio.py`; el armado vive ahí.
 - **`utils.py`:** helpers **puros** que usan todas las capas (`id_persistido`). No importa nada de `infraestructura`: una capa interna nunca puede depender de una externa.
 - **`config/rutas.py`:** rutas del proyecto (base de datos, scripts SQL, logs).
 
@@ -75,10 +74,10 @@ Implementaciones técnicas y herramientas externas.
 
 ```text
 src/
-├── main.py                       # Punto de entrada: abre la GUI
+├── main.py                       # Punto de entrada: llama a ejecutar() de escritorio.py
 ├── utils.py                      # Helpers puros compartidos
 ├── config/
-│   └── rutas.py                  # Rutas de la base de datos, scripts SQL y logs
+│   └── rutas.py                  # Rutas de la base de datos, scripts SQL, el front y los logs
 ├── dominio/
 │   ├── entidades/                # Entidades de básquet (club, jugador, competencia, partido, usuario)
 │   ├── repositorios/             # Contratos ABC de los repositorios (puertos)
@@ -86,26 +85,27 @@ src/
 ├── aplicacion/
 │   ├── casos_uso/                # Lógica de aplicación (un archivo por acción)
 │   ├── servicios/                # SessionManager y el puerto SesionAlmacen (sesión recordada)
-│   └── dtos/                     # Data Transfer Objects para comunicación con la UI
+│   └── dtos/                     # Data Transfer Objects para comunicación con la API
 └── infraestructura/
+    ├── escritorio.py             # Abre la ventana (pywebview) y levanta la API
+    ├── composicion.py            # armar_dependencias y restaurar_sesion, sobre una conexión
+    ├── errores_usuario.py        # registrar_error: el mensaje que ve el usuario, y el log
     ├── logger.py
+    ├── api/                      # API local con FastAPI: app, servidor, errores, middlewares, rutas/
     ├── persistencia/
     │   ├── database_manager.py   # SQLiteManager
+    │   ├── migraciones.py        # Aplica las migraciones pendientes con yoyo-migrations
     │   ├── json_sesion_almacen.py # JsonSesionAlmacen: la sesión recordada en ~/.statspro/session.json
-    │   └── sql/                  # Scripts .sql (schema, views, seed, limpieza)
+    │   └── sql/                  # migrations/ (numeradas), views.sql, seed.sql, limpieza.sql
     ├── repositorios/             # Implementaciones SQLite de los repositorios
-    ├── security/                 # Pbkdf2PasswordHasher
-    └── ui/
-        └── flet/
-            ├── app.py            # Composition root, tabla de rutas y ruta protegida
-            ├── errores.py        # Manejador común de errores de la GUI
-            ├── barra_superior.py # Barra de las pantallas internas (club activo, navegación)
-            └── screens/          # Una pantalla por archivo (login, registro, inicio, clubes)
+    └── security/                 # Pbkdf2PasswordHasher
+
+web/                              # Front en Next.js: `npm run build` lo deja en web/out/
 
 tests/
 ├── conftest.py                   # Fixtures compartidas (bases en memoria, fábricas de datos)
-├── unit/                         # Tests sin base de datos (entidades, casos de uso, pantallas sin ventana)
-└── integration/                  # Tests con SQLite real (repositorios, esquema, casos de uso de punta a punta)
+├── unit/                         # Tests sin base de datos (entidades, casos de uso, escritorio sin ventana)
+└── integration/                  # Tests con SQLite real (repositorios, migraciones, API con TestClient)
 ```
 
 ---
@@ -127,8 +127,8 @@ Para asegurar un código profesional y mantenible, se utilizan los siguientes pa
 
 Es el mecanismo por el cual un objeto recibe sus dependencias de una fuente externa en lugar de crearlas él mismo.
 
-- **¿Cómo se aplica?** El composition root de la GUI (`construir_dependencias` en `ui/flet/app.py`) arma una sola vez los repositorios reales y se los pasa al constructor de cada caso
-  de uso (`LoginLocalUseCase(repo_usuario, hasher)`). Las pantallas reciben los casos de uso ya armados, así que en los tests se les pasa un mock.
+- **¿Cómo se aplica?** El composition root (`armar_dependencias` en `infraestructura/composicion.py`) arma los repositorios reales y se los pasa al constructor de cada caso
+  de uso (`LoginLocalUseCase(repo_usuario, hasher)`). La API lo llama en cada pedido (`obtener_deps`), y los endpoints reciben las dependencias por parámetro. En los tests de los casos de uso se les pasa un mock.
 - **Beneficio:** Permite que el Caso de Uso trabaje con una _interfaz_ (`JugadorRepositorio`) y no con una implementación concreta. Si queremos testear, le pasamos un `MagicMock(spec=JugadorRepositorio)` y el código funciona igual.
 
 ### 5.2 Repository Pattern
@@ -140,11 +140,11 @@ Ver [el detalle del patrón](../arquitectura/01-repository-pattern.md).
 
 *(Todavía no se usa.)* La US-104 resolvió el hasheo sin fábrica: `RegistrarEntrenadorUseCase` recibe un `PasswordHasher` por constructor y hashea antes de crear el `Usuario`.
 
-### 5.4 Una pantalla por archivo y tabla de rutas (antes, Command Pattern)
+### 5.4 Un router por área y una carpeta por ruta (antes, Command Pattern)
 
-Cada pantalla vive en su propio archivo dentro de `ui/flet/screens/` y se registra en la tabla de rutas de `app.py` (`{"/login": lambda: crear_login_view(...)}`).
-Agregar una pantalla no obliga a tocar las demás ni a escribir un `if/elif` gigante. Cumple el rol que tenía el Command Pattern en la CLI retirada
-([06-patron-command.md](06-patron-command.md)); el detalle de la GUI está en [13-gui-flet-y-eventos.md](13-gui-flet-y-eventos.md).
+Cada área de la API vive en su propio archivo dentro de `api/rutas/`, con su `router`, y `app.py` los registra. En el front, cada pantalla es una carpeta de `web/app/`: `app/(interna)/clubes/page.tsx` es la ruta `/clubes`.
+Agregar una pantalla o un endpoint no obliga a tocar los demás ni a escribir un `if/elif` gigante. Cumple el rol que tenía el Command Pattern en la CLI retirada
+([06-patron-command.md](06-patron-command.md)). En la versión de Flet, cada pantalla vivía en `ui/flet/screens/` y se registraba en la tabla de rutas de `app.py`; el detalle está en [13-gui-flet-y-eventos.md](13-gui-flet-y-eventos.md).
 
 ---
 
@@ -180,8 +180,8 @@ El estado detallado (qué recibe y devuelve cada uno, paso a paso) está en [03-
 ### 7.1 Gestión de Identidad (Auth) y sesión — *US-104 a US-106, implementada*
 
 - `RegistrarEntrenador`: Crea un perfil local con password hasheado.
-- `LoginLocal`: Valida credenciales; la GUI guarda al usuario en el `SessionManager` (y, con "Recordarme", en el archivo de sesión).
-- `SeleccionarClubActivo` *(`CambiarClubActivoUseCase`, que valida)*: Establece el club con el que se trabaja; la pantalla de clubes lo guarda en la sesión (US-106).
+- `LoginLocal`: Valida credenciales; la API guarda al usuario en el `SessionManager` (y, con "Recordarme", en el archivo de sesión).
+- `SeleccionarClubActivo` *(`CambiarClubActivoUseCase`, que valida)*: Establece el club con el que se trabaja; el endpoint `PUT /api/sesion/club` lo guarda en la sesión (US-106).
 - `RestaurarSesionUseCase`: Al abrir la app, restaura la sesión recordada revalidando usuario y club contra la base (US-106).
 
 ### 7.2 Gestión Administrativa — *US-103, implementada*
@@ -204,16 +204,16 @@ El estado detallado (qué recibe y devuelve cada uno, paso a paso) está en [03-
 
 ## 8. Funcionalidades de la Interfaz Gráfica
 
-La GUI (Flet) sigue estas premisas (detalle en [13-gui-flet-y-eventos.md](13-gui-flet-y-eventos.md)):
+El front sigue estas premisas (detalle en [16-front-nextjs.md](16-front-nextjs.md)):
 
-1. **Navegación por rutas:** cada pantalla tiene una ruta (`/login`, `/registro`, `/inicio`, `/clubes`) y un único router decide qué se dibuja. La **ruta protegida**
-   (`resolver_ruta`) impide llegar a una pantalla interna sin sesión.
-2. **Errores junto al formulario:** los errores de negocio se muestran debajo del formulario que los causó, sin traceback y sin cerrar la app; un bug muestra un
-   mensaje genérico y deja el traceback en `~/.statspro/logs/app.log` (`ejecutar_mostrando_errores`).
-3. **Pantallas finas:** las pantallas no validan ni calculan: leen los campos, arman el DTO y llaman al caso de uso.
-4. **Manejo de Sesión:** vive en memoria (`SessionManager`, US-105). Con "Recordarme" se guarda también en `~/.statspro/session.json` y se restaura al abrir la app,
+1. **Navegación por rutas:** cada pantalla tiene una ruta (`/login`, `/registro`, `/inicio`, `/clubes`) y la da la carpeta de `web/app/`. La **ruta protegida** la
+   resuelven `MarcoInterno` (lleva al login si no hay sesión) y `MarcoAcceso` (lleva a Inicio si la hay), y la API la exige de nuevo con `exigir_sesion`.
+2. **Errores junto al formulario:** los errores de la API se muestran debajo del formulario que los causó (`AvisoError`), sin traceback y sin cerrar la app. Un bug muestra
+   un mensaje genérico y deja el traceback en `~/.statspro/logs/app.log`.
+3. **Pantallas finas:** las pantallas no validan ni calculan: leen los campos, arman el pedido y lo mandan a la API, que llama al caso de uso.
+4. **Manejo de Sesión:** vive en memoria, en un solo `SessionManager` mientras la API está prendida (US-105). Con "Recordarme" se guarda también en `~/.statspro/session.json` y se restaura al abrir la app,
    junto con el club activo (US-106).
-5. **Club activo a la vista:** todas las pantallas internas usan la misma barra superior (`crear_barra_superior`), que muestra el club activo.
+5. **Club activo a la vista:** todas las pantallas internas usan la misma barra superior (`BarraSuperior`), que muestra el club activo.
 
 ---
 
@@ -225,18 +225,18 @@ Para gestionar SQLite de forma profesional, se separa la **gestión de la conexi
 
 Esta clase (`infraestructura/persistencia/database_manager.py`) es la responsable del ciclo de vida del archivo de base de datos.
 
-- **Responsabilidad:** Crear el archivo `.db`, activar `Foreign Keys` (importante en SQLite), ejecutar `schema.sql` y `views.sql`, y proveer el objeto de conexión.
+- **Responsabilidad:** Crear el archivo `.db`, activar `Foreign Keys` (importante en SQLite), aplicar las migraciones (`sql/migrations/`) y `views.sql`, y proveer el objeto de conexión.
 - **API:** `connect()`, `inicializar_schema()`, `cargar_seed()`, `limpieza()`, `close_connection()`.
 
 ```python
-manager = SQLiteManager(r.DB_FILE, r.SCHEMA_SQL, r.VISTA_SQL)
+manager = SQLiteManager(r.DB_FILE, r.MIGRATIONS_DIR, r.VISTA_SQL)
 conexion = manager.connect()      # activa PRAGMA foreign_keys = ON y row_factory = sqlite3.Row
-manager.inicializar_schema()      # ejecuta schema.sql y luego views.sql
+manager.inicializar_schema()      # aplica las migraciones pendientes y luego views.sql
 ```
 
-!!! warning "El schema se ejecuta en cada arranque"
-    `ejecutar()` de `ui/flet/app.py` llama a `inicializar_schema()` **cada vez que se abre la app**. Por eso `schema.sql` solo usa `CREATE TABLE IF NOT EXISTS` y **nunca** `DROP TABLE`:
-    una versión anterior borraba las tablas al arrancar y destruía todos los datos. Las vistas sí se recrean en cada arranque (`DROP VIEW` + `CREATE VIEW`),
+!!! warning "La base se migra en cada arranque"
+    La API llama a `inicializar_schema()` **cada vez que se abre la app**, antes del primer pedido. Eso aplica las migraciones pendientes, cada una una sola vez,
+    y las reglas de la guía [12-como-agregar-una-migracion.md](12-como-agregar-una-migracion.md) impiden que borren datos. Las vistas sí se recrean en cada arranque (`DROP VIEW` + `CREATE VIEW`),
     lo cual es seguro porque una vista no guarda datos y así siempre queda con su definición más reciente.
 
 ### 9.2 Repositorios Especializados (S.R.P.)
@@ -258,43 +258,22 @@ En lugar de una sola clase con todos los CRUD, hay un repositorio por cada **Agr
 
 ## 10. Ciclo de Vida de la Aplicación (Orquestación)
 
-`main.py` solo llama a `ejecutar()` de `ui/flet/app.py`, que es el *Composition Root*: el único lugar que conoce las clases concretas.
-La app es **un solo proceso que vive mientras la ventana está abierta**, así que todo se arma una sola vez al arrancar:
+`main.py` solo llama a `ejecutar()` de `infraestructura/escritorio.py`. Esa función arma la app en este orden:
+
+1. Comprueba que haya WebView2 (en Windows) y que exista el front compilado (`web/out/`, la constante `FRONT_DIR` de `config/rutas.py`).
+2. Crea el token del arranque y la API, con la base y la sesión de `~/.statspro/` (`contexto_de_escritorio()`).
+3. Levanta la API en otro hilo (`ServidorLocal`), con el front montado en la misma dirección (`agregar_front`).
+4. Abre la ventana con la dirección `http://127.0.0.1:<puerto>/#t=<token>` y bloquea hasta que se cierra.
 
 ```python
-def ejecutar() -> None:
-    db = SQLiteManager(r.DB_FILE, r.SCHEMA_SQL, r.VISTA_SQL)
-    conexion = db.connect()                                  # 1. Una sola conexión para toda la app
-    try:
-        db.inicializar_schema()                              # 2. Crea el esquema y las vistas si no existen (idempotente)
-        almacen = JsonSesionAlmacen(Path(r.SESSION_FILE))    # ~/.statspro/session.json
-        deps = construir_dependencias(conexion, Pbkdf2PasswordHasher(), almacen)  # 3. Repositorios, sesión (restaurada) y casos de uso
-        ft.run(lambda page: _main(page, deps))               # 4. Abre la ventana y espera eventos hasta que se cierra
-    finally:
-        db.close_connection()                                # 5. Se cierra aunque algo falle
+token = generar_token()
+api = crear_api(contexto_de_escritorio(), token)
+with ServidorLocal(agregar_front(api, Path(r.FRONT_DIR))) as servidor:
+    abrir_ventana(url_de_entrada(servidor.url, token))   # bloquea hasta que se cierra la ventana
 ```
 
-Y la inyección de dependencias queda en un solo lugar:
+Al entrar al `with`, `ServidorLocal` espera a que uvicorn atienda. Antes de eso corre el *lifespan* de `api/app.py`: migra la base (`inicializar_schema()`), recrea las vistas y restaura la sesión recordada (`restaurar_sesion`, de `composicion.py`). Si eso falla, la app no abre y el usuario ve el motivo. Al salir del `with` el servidor se cierra, aunque la ventana haya fallado.
 
-```python
-def construir_dependencias(conexion, hasher, almacen) -> Dependencias:
-    repo_usuario = SqliteUsuarioRepositorio(conexion)
-    repo_club = SqliteClubRepositorio(conexion)
-    sesion = SessionManager(almacen)
-    cambiar_club_uc = CambiarClubActivoUseCase(repo_club)
-    # La app "tal como arranca": si había una sesión recordada válida, ya viene abierta.
-    RestaurarSesionUseCase(almacen, repo_usuario, cambiar_club_uc, sesion).ejecutar()
-    return Dependencias(
-        sesion=sesion,
-        registrar_uc=RegistrarEntrenadorUseCase(repo_usuario, hasher),
-        login_uc=LoginLocalUseCase(repo_usuario, hasher),
-        crear_club_uc=CrearClubUseCase(repo_club),
-        listar_clubes_uc=ListarClubesUsuarioUseCase(repo_club),
-        cambiar_club_uc=cambiar_club_uc,
-    )
-```
+Las dependencias no se arman una sola vez al arrancar: `obtener_deps` (en `api/contexto.py`) abre una conexión por pedido y llama a `armar_dependencias` (`composicion.py`), que arma repositorios y casos de uso sobre esa conexión. Así cada pedido tiene su propia transacción (ver la guía 15, sección 6).
 
-`Dependencias` guarda solo lo que usan las pantallas: `RestaurarSesionUseCase` se ejecuta una vez y no queda ahí.
-
-`_main(page, deps)` arma la tabla de rutas y el router; cada pantalla recibe solo los casos de uso que usa. Una sola conexión alcanza porque en Flet 1.x
-los handlers síncronos corren en el mismo hilo que la abrió (ver la sección 8 de [13-gui-flet-y-eventos.md](13-gui-flet-y-eventos.md)).
+Para desarrollar, `make api` levanta solo la API, con la documentación en `/docs`, y `make web` la levanta junto con `next dev` (ver la guía 16).
