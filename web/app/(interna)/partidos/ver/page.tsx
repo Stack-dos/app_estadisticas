@@ -6,11 +6,11 @@ import { useState } from "react";
 
 import { AvisoError } from "@/components/aviso-error";
 import { Confirmacion } from "@/components/dialogo";
-import { Pagina } from "@/components/pagina";
+import { Pagina, PaginaConPortada } from "@/components/pagina";
 import { ConId } from "@/components/con-id";
-import { Marcador } from "@/components/partidos/marcador";
+import { Marcador, textoResultado } from "@/components/partidos/marcador";
+import { MejoresDelPartido } from "@/components/partidos/mejores";
 import { NombreClub } from "@/components/partidos/nombre-club";
-import { TablaCuartos } from "@/components/partidos/puntos-por-cuarto";
 import { TablaBoxscore, TablaTotales } from "@/components/partidos/tablas-estadisticas";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,7 +18,7 @@ import type { Club } from "@/lib/api/clubes";
 import { useAccionesPartidos, usePartido, usePartidos } from "@/lib/api/partidos";
 import { useSesion } from "@/lib/api/sesion";
 
-/** El detalle de un partido, de cualquier club (US-114): resultado, cuartos, totales y boxscore. */
+/** El detalle de un partido, de cualquier club (US-114): resultado, cuartos, los mejores, totales y boxscore. */
 export default function VerPartido() {
   const club = useSesion().data?.club_activo;
   if (!club) return null; // el marco ya lleva a elegir uno
@@ -67,48 +67,59 @@ function Detalle({ id, club }: { id: number | null; club: Club }) {
     [partido.idClubVisitante, resumen.clubVisitante],
   ];
   const esDelClub = equipos.some(([idClub]) => idClub === club.idClub);
-  const datos = [resumen.fecha, `${resumen.competencia} ${resumen.anioCompetencia}`, resumen.categoria, resumen.estadio];
+  const resultado = textoResultado(resumen, club.nombre);
+  const nombres = `${resumen.clubLocal} vs ${resumen.clubVisitante}`;
 
   return (
-    <Pagina
-      titulo={`${resumen.clubLocal} vs ${resumen.clubVisitante}`}
-      subtitulo={datos.filter(Boolean).join(" · ")}
-      acciones={
-        <>
-          {VOLVER}
-          {/* La carga es siempre desde el club activo: un partido ajeno no se puede editar */}
-          {esDelClub && (
-            <Button asChild variant="outline">
-              <Link href={`/partidos/editar?id=${partido.idPartido}`}>Editar partido</Link>
-            </Button>
-          )}
-          <Confirmacion
-            titulo="Eliminar partido"
-            descripcion={`Se borra ${resumen.clubLocal} ${resumen.puntosLocal ?? "—"} - ${resumen.puntosVisitante ?? "—"} ${resumen.clubVisitante} (${resumen.fecha}) con su boxscore y sus cuartos. No se puede deshacer.`}
-            boton="Eliminar"
-            siFalla="No se pudo eliminar el partido"
-            alConfirmar={() =>
-              eliminar(resumen.idPartido, () => {
-                setBorrado(true);
-                router.replace("/partidos");
-              })
-            }
-            disparador={
-              <Button variant="ghost" className="text-destructive">
-                Eliminar partido
-              </Button>
-            }
-          />
-        </>
+    <PaginaConPortada
+      portada={
+        <Marcador
+          partido={resumen}
+          club={club.nombre}
+          completo={partido}
+          grande
+          titulo={
+            resultado ? (
+              <>
+                <span className="sr-only">{nombres}:</span>{" "}
+                {resultado}
+              </>
+            ) : (
+              nombres
+            )
+          }
+          acciones={
+            <>
+              {VOLVER}
+              {/* La carga es siempre desde el club activo: un partido ajeno no se puede editar */}
+              {esDelClub && (
+                <Button asChild variant="outline">
+                  <Link href={`/partidos/editar?id=${partido.idPartido}`}>Editar partido</Link>
+                </Button>
+              )}
+              <Confirmacion
+                titulo="Eliminar partido"
+                descripcion={`Se borra ${resumen.clubLocal} ${resumen.puntosLocal ?? "—"} - ${resumen.puntosVisitante ?? "—"} ${resumen.clubVisitante} (${resumen.fecha}) con su boxscore y sus cuartos. No se puede deshacer.`}
+                boton="Eliminar"
+                siFalla="No se pudo eliminar el partido"
+                alConfirmar={() =>
+                  eliminar(resumen.idPartido, () => {
+                    setBorrado(true);
+                    router.replace("/partidos");
+                  })
+                }
+                disparador={
+                  <Button variant="outline" className="border-destructive text-destructive">
+                    Eliminar partido
+                  </Button>
+                }
+              />
+            </>
+          }
+        />
       }
     >
-      <Marcador partido={resumen} club={club.nombre} />
-      {(partido.cuartos?.length ?? 0) > 0 && (
-        <section className="space-y-3">
-          <h2 className="text-xl font-extrabold">Puntos por cuarto</h2>
-          <TablaCuartos cuartos={partido.cuartos!} equipos={equipos} idPropio={club.idClub} />
-        </section>
-      )}
+      <MejoresDelPartido filas={boxscore} propio={club.idClub} />
       <section className="space-y-3">
         <h2 className="text-xl font-extrabold">Totales por equipo</h2>
         <TablaTotales filas={totales} idPropio={club.idClub} />
@@ -127,6 +138,6 @@ function Detalle({ id, club }: { id: number | null; club: Club }) {
           )
         );
       })}
-    </Pagina>
+    </PaginaConPortada>
   );
 }

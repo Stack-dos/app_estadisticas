@@ -2,6 +2,7 @@
 
 import { ChevronDown, CircleQuestionMark, LogOut, Plus } from "lucide-react";
 import Link from "next/link";
+import { useSyncExternalStore } from "react";
 
 import { AvisoError } from "@/components/aviso-error";
 import { BotonTema } from "@/components/boton-tema";
@@ -22,14 +23,26 @@ import { useAccion } from "@/lib/api/accion";
 import { useClubesPropios } from "@/lib/api/clubes";
 import { type Sesion, useAccionesSesion } from "@/lib/api/sesion";
 
+function alDesplazar(avisar: () => void) {
+  window.addEventListener("scroll", avisar, { passive: true });
+  return () => window.removeEventListener("scroll", avisar);
+}
+/** Si la pagina esta arriba de todo. */
+const useArriba = () => useSyncExternalStore(alDesplazar, () => window.scrollY < 8, () => true);
+
 /** El menu, el club activo, la guia, el modo y "Cerrar sesión". Es el unico lugar que dice cual es el club: las pantallas no lo repiten. Queda fija arriba. */
 export function BarraSuperior({ sesion }: { sesion: Sesion }) {
   const { elegirClub, cerrarSesion } = useAccionesSesion();
   const { fallo, ejecutar } = useAccion();
+  const arriba = useArriba();
 
   return (
     // El fondo va de lado a lado: lo que se desplaza pasa por detras. Por debajo de los dialogos, que son z-50
-    <header className="sticky top-0 z-40 bg-background">
+    // Arriba de todo y con un estadio detras, `globals.css` la deja transparente
+    <header
+      data-arriba={arriba || undefined}
+      className="sticky top-0 z-40 bg-background text-foreground transition-[background-color]"
+    >
       <div className="mx-auto max-w-[90rem] space-y-3 px-4 py-4 sm:px-8">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           <Link href="/inicio" className="rounded-full">

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 
@@ -20,6 +20,17 @@ it("con un solo club el menu ya esta, y deja agregar otro", async () => {
   expect(screen.getByText("contenido")).toBeInTheDocument();
   expect(await screen.findByRole("menuitemradio", { name: "Atenas" })).toBeChecked();
   expect(screen.getByRole("menuitem", { name: "Agregar club" })).toHaveAttribute("href", "/clubes");
+});
+
+it("solo arriba de todo puede dejar ver el estadio de atras", async () => {
+  simularApi({ "GET /api/sesion": { cuerpo: SESION }, "GET /api/clubes/propios": { cuerpo: [ATENAS] } });
+  mostrar();
+  const barra = await screen.findByRole("banner");
+  expect(barra).toHaveAttribute("data-arriba");
+  vi.stubGlobal("scrollY", 300);
+  fireEvent.scroll(window);
+  expect(barra).not.toHaveAttribute("data-arriba");
+  vi.unstubAllGlobals();
 });
 
 it("con mas de un club permite cambiarlo", async () => {

@@ -7,7 +7,8 @@ import { type Columna, TablaDatos } from "@/components/tabla-datos";
 import { Button } from "@/components/ui/button";
 import type { Cuarto } from "@/lib/api/partidos";
 
-const CUARTOS = 4;
+/** Los de un partido sin prorroga. */
+export const CUARTOS = 4;
 
 /** 1 es "Q1" y 5, la primera prorroga, "PR1". */
 export const etiquetaPeriodo = (numero: number) => (numero <= CUARTOS ? `Q${numero}` : `PR${numero - CUARTOS}`);

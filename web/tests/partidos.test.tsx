@@ -80,6 +80,14 @@ const BASE = {
     ],
   },
   "GET /api/partidos": { cuerpo: [GANADO, PERDIDO] },
+  "GET /api/partidos/2": {
+    cuerpo: {
+      idPartido: 2, fecha: "2026-05-02", idCompetencia: 2, idCategoria: 2, idClubLocal: 8, idClubVisitante: 7,
+      estadio: null, cuartos: [{ idClub: 8, nroCuarto: 1, puntos: 61 }, { idClub: 7, nroCuarto: 1, puntos: 48 }],
+    }, // prettier-ignore
+  },
+  "GET /api/partidos/2/boxscore": { cuerpo: [] },
+  "GET /api/partidos/2/totales": { cuerpo: [] },
 };
 type Respuestas = Parameters<typeof simularApi>[0];
 const mostrar = (pantalla: React.ReactElement, extra: Respuestas = {}) => {
@@ -91,16 +99,18 @@ const renglones = () => screen.getAllByRole("link", { name: / - / });
 
 it("Inicio muestra el ultimo partido y los promedios de los lideres", async () => {
   mostrar(<Inicio />);
-  expect(await screen.findByRole("heading", { name: "Hola, Ana" })).toBeInTheDocument();
-  expect(await screen.findByText("Derrota")).toBeInTheDocument(); // el ultimo es el perdido
+  // El ultimo es el perdido
+  expect(await screen.findByRole("heading", { name: "Último partido: derrota por 13" })).toBeInTheDocument();
+  expect(screen.getByText("02/05/2026 · Liga 2026 · U15")).toBeInTheDocument();
+  expect(screen.getByRole("list", { name: "Puntos por cuarto" })).toHaveTextContent("Cuarto 1 61 - 48");
   expect(
     await screen.findByRole("row", { name: "Ana Gómez 5 7,0 2,6 4,0 0,2 0,2 1,2 1,6 0,6 1,0 1,6 0,6" }),
   ).toBeInTheDocument();
   for (const enlace of screen.getAllByRole("link", { name: "Ana Gómez" })) {
     expect(enlace).toHaveAttribute("href", "/jugadores/ver?id=1");
   }
-  expect(screen.getByText("61")).toHaveClass("sr-only"); // el tablero gira, pero se lee el numero entero
-  expect(screen.getByRole("link", { name: "Ver el detalle" })).toHaveAttribute("href", "/partidos/ver?id=2");
+  expect(screen.getByText("61", { selector: ".sr-only" })).toBeInTheDocument(); // el tablero gira, pero se lee el numero entero
+  expect(screen.getByRole("link", { name: "Ver el partido" })).toHaveAttribute("href", "/partidos/ver?id=2");
 });
 
 it("los totales se ordenan por convertidos, desempatan por menos intentos y dejan afuera al que no sumo", async () => {
@@ -141,6 +151,20 @@ it("los graficos suman a todo el club, y sin lanzamientos dan 0 %", async () => 
   await screen.findByRole("list", { name: "Porcentaje de tiro" });
   expect(barras("Porcentaje de tiro")).toEqual(["Dobles 9 de 20 45%", "Triples 2 de 10 20%", "Libres 0 de 0 0%"]);
   expect(barras("De dónde salen los puntos")).toEqual(["Dobles 18 de 24 75%", "Triples 6 de 24 25%", "Libres 0 de 24 0%"]);
+});
+
+it("si fallan los cuartos, Inicio muestra igual el resultado", async () => {
+  const falla = { estado: 503, cuerpo: { codigo: "error_persistencia", mensaje: "No se pudo leer." } };
+  mostrar(<Inicio />, { "GET /api/partidos/2": falla });
+  expect(await screen.findByRole("heading", { name: "Último partido: derrota por 13" })).toBeInTheDocument();
+  expect(screen.queryByRole("list", { name: "Puntos por cuarto" })).not.toBeInTheDocument();
+});
+
+it("sin partidos, Inicio saluda e invita a cargar el primero", async () => {
+  mostrar(<Inicio />, { "GET /api/partidos": { cuerpo: [] } });
+  expect(await screen.findByRole("heading", { name: "Hola, Ana" })).toBeInTheDocument();
+  expect(screen.getByText("Todavía no cargaste partidos de este club.")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Cargar partido" })).toHaveAttribute("href", "/partidos/cargar");
 });
 
 it("Inicio sin club invita a elegir uno, y no pide partidos", async () => {
@@ -213,13 +237,30 @@ const DETALLE = {
 
 it("el detalle muestra cuartos, totales y el boxscore de quien lo tiene", async () => {
   mostrar(<VerPartido />, DETALLE);
-  expect(await screen.findByRole("heading", { name: "Atenas vs Unión" })).toBeInTheDocument();
-  expect(screen.getByRole("row", { name: "Atenas 61 61" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Atenas vs Unión: Victoria por 13" })).toBeInTheDocument();
+  expect(screen.getByRole("list", { name: "Puntos por cuarto" })).toHaveTextContent("Cuarto 1 61 - 48");
   expect(screen.getByRole("row", { name: /^Unión Totales cargados 48/ })).toBeInTheDocument();
   expect(screen.getByRole("row", { name: /^00 Ana Gómez\s*· titular 13:29 12 6\/9/ })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Boxscore Atenas" })).toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Boxscore Unión" })).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Editar partido" })).toHaveAttribute("href", "/partidos/editar?id=1");
+});
+
+it("los mejores salen de los dos equipos, cuentan los empates y saltean el rubro sin datos", async () => {
+  const filas = [
+    boxscore({ asistencias: 0 }),
+    boxscore({ idJugador: 2, nombreJugador: "Eva Paz", puntos: 7, asistencias: 0 }),
+    boxscore({ idJugador: 3, nombreJugador: "Luz Rey", idClub: 8, nombreClub: "Unión", puntos: 15, rebotesTotales: 1, asistencias: 0, valoracion: -2 }),
+  ];
+  mostrar(<VerPartido />, { ...DETALLE, "GET /api/partidos/1/boxscore": { cuerpo: filas } });
+  const tarjetas = within(await screen.findByRole("list", { name: "Los mejores del partido" })).getAllByRole("listitem");
+  expect(tarjetas.map((tarjeta) => tarjeta.textContent)).toEqual([
+    "UNMás puntos, de UniónLuz Rey15",
+    "ATMás rebotes, de AtenasAna Gómez y 1 más5",
+    "UNMejor valoración, de UniónLuz Rey-2",
+  ]);
+  // (adelante van las letras del escudo). La columna VAL esta solo en el boxscore que la trae
+  expect(screen.getAllByRole("columnheader", { name: "VAL" })).toHaveLength(1);
 });
 
 it("un partido de otros clubes no se puede editar", async () => {

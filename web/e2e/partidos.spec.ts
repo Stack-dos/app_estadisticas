@@ -92,7 +92,12 @@ test("cargar un partido entero, editarlo y eliminarlo", async ({ page, api }) =>
   await expect(fila).toContainText("Victoria");
   await foto("4-partidos");
   await fila.click();
-  await expect(page.getByRole("heading", { name: `${club} vs ${rival}` })).toBeVisible();
+  await expect(page.getByRole("heading", { name: `${club} vs ${rival}: Victoria por 9` })).toBeVisible();
+  // La barra deja ver el estadio, y al bajar se vuelve solida para tapar lo que pasa por detras
+  const barra = page.getByRole("banner");
+  await expect(barra).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await page.mouse.wheel(0, 300);
+  await expect(barra).toHaveCSS("background-color", "rgb(12, 22, 20)");
   const boxscore = page.getByRole("table", { name: `Boxscore de ${club}` });
   await expect(boxscore.getByRole("row", { name: jugadores[0] })).toContainText("32:15");
   await foto("5-detalle");
@@ -122,7 +127,7 @@ test("cargar un partido entero, editarlo y eliminarlo", async ({ page, api }) =>
   await expect(page.getByRole("table", { name: "Historial de partidos" }).getByRole("row", { name: rival })).toBeVisible();
   await foto("8-ficha");
   await page.getByRole("link", { name: "Inicio" }).click();
-  await page.getByRole("link", { name: "Ver el detalle" }).click();
+  await page.getByRole("link", { name: "Ver el partido" }).click();
   await page.getByRole("button", { name: "Eliminar partido" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Eliminar" }).click();
   await expect(page.getByText("Todavía no cargaste partidos de este club.")).toBeVisible();
