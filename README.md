@@ -25,7 +25,7 @@ uv run python src/main.py        # abre la aplicación (crea la base de datos so
 uv run pytest                    # corre los tests
 ```
 
-Para probar sin tocar tus datos, `make app` abre la aplicación sobre una copia. En Linux, la ventana necesita paquetes del sistema (RUNBOOK, sección 2). Cómo operar el proyecto (base de datos, logs, tests, Docker, dependencias) está en el **[RUNBOOK](RUNBOOK.md)**.
+`make app` compila la interfaz y abre la aplicación con tus datos reales; para probar sin tocarlos, `make app_copia` la abre sobre una copia. En Linux, la ventana necesita paquetes del sistema (RUNBOOK, sección 2). Cómo operar el proyecto (base de datos, logs, tests, Docker, dependencias) está en el **[RUNBOOK](RUNBOOK.md)**.
 
 ## Tecnologías
 

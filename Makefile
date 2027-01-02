@@ -49,8 +49,13 @@ web_check:
 web_e2e:
 	cd web && npm run build && npm run e2e
 
-# La aplicacion completa en su ventana, como la instalada, sobre una copia de tus datos (US-242)
+# La aplicacion completa en su ventana, como la instalada (US-242). Usa la base real de ~/.statspro/.
 app:
+	cd web && npm run build
+	uv run python src/main.py
+
+# Lo mismo, pero sobre una copia de tus datos: lo que cargues se pierde en la siguiente corrida
+app_copia:
 	cd web && npm run build
 	uv run python empaquetado/probar.py
 
