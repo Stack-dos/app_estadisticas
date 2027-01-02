@@ -1,87 +1,88 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import Link from "next/link";
 
 import { AvisoError } from "@/components/aviso-error";
-import { Pagina } from "@/components/pagina";
+import { Pagina, PaginaConPortada } from "@/components/pagina";
 import { GraficosTiro } from "@/components/partidos/graficos-tiro";
 import { TablaPromedios, TablasTotales } from "@/components/partidos/lideres";
-import { Marcador } from "@/components/partidos/marcador";
+import { Marcador, textoResultado } from "@/components/partidos/marcador";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Club } from "@/lib/api/clubes";
-import { useLideres, usePartidos } from "@/lib/api/partidos";
+import { useLideres, usePartido, usePartidos } from "@/lib/api/partidos";
 import { useSesion } from "@/lib/api/sesion";
 
-/** La primera pantalla: el ultimo resultado, los lideres del club y los accesos a lo que mas se usa. */
+/** La primera pantalla: el ultimo resultado, en el estadio, y los lideres del club. */
 export default function Inicio() {
   const sesion = useSesion().data;
   if (!sesion?.usuario) return null; // el marco ya lleva al login
-  const club = sesion.club_activo;
+  const saludo = `Hola, ${sesion.usuario.nombre}`;
+  if (sesion.club_activo) return <InicioDelClub club={sesion.club_activo} saludo={saludo} />;
   return (
-    <Pagina titulo={`Hola, ${sesion.usuario.nombre}`} acciones={club && <Accesos />}>
-      {club ? (
-        <>
-          <UltimoPartido club={club} />
-          <Lideres club={club} />
-        </>
-      ) : (
-        <div className="flex flex-col items-start gap-4 rounded-xl bg-card p-6">
-          <p>Elegí un club para empezar.</p>
-          <Button asChild>
-            <Link href="/clubes">Elegir club</Link>
-          </Button>
-        </div>
-      )}
+    <Pagina titulo={saludo}>
+      <div className="flex flex-col items-start gap-4 rounded-xl bg-card p-6">
+        <p>Elegí un club para empezar.</p>
+        <Button asChild>
+          <Link href="/clubes">Elegir club</Link>
+        </Button>
+      </div>
     </Pagina>
   );
 }
 
-function Accesos() {
-  return (
-    <>
-      <Button asChild>
-        <Link href="/partidos/cargar">Cargar partido</Link>
-      </Button>
-      <Button asChild variant="outline">
-        <Link href="/partidos">Ver partidos</Link>
-      </Button>
-      <Button asChild variant="outline">
-        <Link href="/jugadores">Jugadores</Link>
-      </Button>
-      <Button asChild variant="outline">
-        <Link href="/listas">Listas de buena fe</Link>
-      </Button>
-    </>
-  );
-}
+const CARGAR = (
+  <Button asChild>
+    <Link href="/partidos/cargar">
+      <Plus aria-hidden />
+      Cargar partido
+    </Link>
+  </Button>
+);
 
-function UltimoPartido({ club }: { club: Club }) {
+function InicioDelClub({ club, saludo }: { club: Club; saludo: string }) {
   const { data: partidos, error, mutate } = usePartidos(club.idClub);
+  const ultimo = partidos?.at(-1); // vienen del mas viejo al mas nuevo
+  const completo = usePartido(ultimo?.idPartido ?? null);
   if (error) {
-    return <AvisoError titulo="No se pudo cargar el último partido" error={error} alReintentar={() => void mutate()} />;
+    return (
+      <Pagina titulo={saludo} acciones={CARGAR}>
+        <AvisoError titulo="No se pudieron cargar los partidos" error={error} alReintentar={() => void mutate()} />
+      </Pagina>
+    );
   }
-  if (!partidos) return <Skeleton className="h-56" />;
-  const ultimo = partidos.at(-1); // vienen del mas viejo al mas nuevo
-  return (
-    <section className="space-y-3">
-      <h2 className="text-xl font-extrabold">Último partido</h2>
-      {ultimo ? (
-        <>
-          <Marcador partido={ultimo} club={club.nombre} />
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-muted-foreground">
-              {ultimo.fecha} · {ultimo.competencia} ({ultimo.anioCompetencia})
-            </p>
-            <Button asChild variant="ghost">
-              <Link href={`/partidos/ver?id=${ultimo.idPartido}`}>Ver el detalle</Link>
-            </Button>
-          </div>
-        </>
-      ) : (
+  // Se esperan los cuartos para que el estadio no cambie de alto. Si fallan se muestra sin ellos
+  if (!partidos || (ultimo && !completo.data && !completo.error)) return <Skeleton className="m-8 h-80" />;
+  if (!ultimo) {
+    return (
+      <Pagina titulo={saludo} acciones={CARGAR}>
         <p className="rounded-xl bg-card p-6 text-muted-foreground">Todavía no cargaste partidos de este club.</p>
-      )}
-    </section>
+      </Pagina>
+    );
+  }
+  const resultado = textoResultado(ultimo, club.nombre);
+  return (
+    <PaginaConPortada
+      portada={
+        <Marcador
+          partido={ultimo}
+          club={club.nombre}
+          completo={completo.data?.partido}
+          titulo={resultado ? `Último partido: ${resultado.toLowerCase()}` : "Último partido"}
+          acciones={
+            <>
+              <Button asChild variant="outline">
+                <Link href={`/partidos/ver?id=${ultimo.idPartido}`}>Ver el partido</Link>
+              </Button>
+              {CARGAR}
+            </>
+          }
+        />
+      }
+    >
+      <Lideres club={club} />
+    </PaginaConPortada>
   );
 }
 

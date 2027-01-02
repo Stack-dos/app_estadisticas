@@ -42,7 +42,7 @@ export function TablaTotales({ filas, idPropio }: { filas: readonly FilaTotales[
   );
 }
 
-/** El boxscore de un equipo. El dorsal y los titulares se ven solo si estan cargados: son opcionales. */
+/** El boxscore de un equipo. El dorsal, los titulares y la valoracion se ven solo si estan cargados: son opcionales. */
 export function TablaBoxscore({ equipo, filas }: { equipo: string; filas: readonly FilaBoxscore[] }) {
   const columnas: Columna<FilaBoxscore>[] = [
     {
@@ -57,6 +57,9 @@ export function TablaBoxscore({ equipo, filas }: { equipo: string; filas: readon
     { titulo: "Min", celda: (f) => textoMinutos(f.minutosJugados), numerica: true },
     ...ESTADISTICAS,
   ];
+  if (filas.some((f) => f.valoracion != null)) {
+    columnas.push({ titulo: "VAL", celda: (f) => f.valoracion ?? "—", numerica: true });
+  }
   if (filas.some((f) => f.dorsal != null)) {
     columnas.unshift({ titulo: "N.º", celda: (f) => f.dorsal ?? "—", numerica: true });
   }

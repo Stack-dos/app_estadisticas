@@ -50,7 +50,9 @@
   --aviso-foreground: #5e4100;
 }
 
-/* Sirve tambien en una parte de la pagina: `<Estadio>` lo usa para quedar oscuro en los dos modos. */
+/* Sirve tambien en una parte de la pagina: `<Estadio>` lo usa para quedar oscuro en los dos modos. La barra toma estos
+   colores mientras tiene un estadio detras. */
+html:has([data-tras-la-barra]) header[data-arriba],
 .dark {
   color-scheme: dark;
 
@@ -83,6 +85,11 @@
   --exito-foreground: #9bebc0;
   --aviso: #463a14;
   --aviso-foreground: #ffdd8f;
+}
+
+html:has([data-tras-la-barra]) header[data-arriba] {
+  --card: #14221ed9; /* el de `.dark`, translucido: el estadio se ve detras del menu */
+  background-color: transparent;
 }
 
 @theme inline {

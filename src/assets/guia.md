@@ -59,8 +59,9 @@ pasar al paso siguiente. La app no deja guardar un empate (en básquet no hay) n
 En **Partidos** están todos tus partidos con el resultado, la categoría y si fue
 **Victoria** o **Derrota**, del más nuevo al más viejo. Podés filtrarlos por torneo y categoría.
 
-- **Tocá un partido**: abre el partido con el marcador, los puntos por cuarto, los totales de cada equipo y el
-  boxscore de cada equipo.
+- **Tocá un partido**: abre el partido con el marcador y los puntos por cuarto. Abajo están los mejores del partido
+  (más puntos, rebotes y asistencias), los totales y el boxscore de cada equipo.
+- **Mejor valoración** y la columna **VAL** aparecen solo si importaste la planilla: la valoración la calcula la federación.
 - **Editar partido**: abre la carga con todo lo que guardaste. Corregí y tocá *Guardar cambios*.
 - **Eliminar partido**: lo borra con su boxscore. Te pide confirmación porque no se puede deshacer.
 
@@ -68,8 +69,8 @@ En **Partidos** están todos tus partidos con el resultado, la categoría y si f
 
 ## 4. El inicio
 
-En **Inicio** ves el último partido con su resultado, los líderes del equipo y accesos directos para cargar un partido,
-ver los partidos, los jugadores y las listas de buena fe.
+En **Inicio** ves el último partido, con su resultado y sus cuartos, y los líderes del equipo. Desde ahí abrís ese partido
+o cargás uno nuevo.
 
 - **Líderes del club:** los 10 jugadores con más puntos por partido, con sus promedios de tiros, rebotes y asistencias.
   Hacen falta 3 partidos para entrar; si nadie llegó a 3 todavía, entran los que más jugaron.
