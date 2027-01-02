@@ -505,7 +505,8 @@ Centraliza las reglas obligatorias del dominio para que desarrollo y testing sea
 - **No hay empates (US-114):** si los dos equipos suman los mismos puntos, el partido no se guarda
   (si hubo prórroga, va sumada en el total).
 - **Partido repetido (US-114):** mismo día, mismo torneo y mismo rival se avisa y se puede guardar
-  igual (dos partidos el mismo día son raros, pero posibles en un torneo corto).
+  igual (dos partidos el mismo día son raros, pero posibles en un torneo corto). Al importar una planilla,
+  además tiene que coincidir el resultado: ahí es el mismo partido y se rechaza.
 - **El rival nuevo se crea con el partido (US-114):** el club que se escribe y no existe se inserta en
   la misma transacción que el partido; si el partido falla, el club no queda.
 - **Editar y eliminar (US-114):** editar un partido lo reemplaza entero conservando su id (mismos
@@ -2114,7 +2115,7 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
     habilitaciones, inscripciones, partido y boxscore. Si algo falla no queda nada guardado, así que
     reimportar no encuentra restos ni duplica.
   - **AC4 — Sin duplicados:** importar de nuevo un partido ya cargado (misma competencia, categoría,
-    fecha, local y visitante) se rechaza con un aviso.
+    fecha, clubes y puntos de cada uno, sin importar quién fue local) se rechaza con un aviso.
   - **AC5 — Reporte y log:** `IngestReportDTO` con registros procesados, jugadores
     creados/existentes/ambiguos y errores; el mismo detalle queda en el log (US-110).
 - **Decisión tomada (2026-12-20, F08; confirmada el 2026-12-24):** `confirmar()` corre dentro de
@@ -2217,8 +2218,11 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   - **Importar seleccionados:** los archivos "Listo para revisar" se pueden tildar (o todos juntos) e
     importar sin revisarlos, con la fecha y el destino de la tanda. Cada uno va en su transacción; el
     que falla queda con su causa. Los que tienen nombres por resolver se siguen revisando de a uno.
-    Si no se sabe la fecha, se pone una genérica de esa temporada; con la misma fecha, un segundo
-    partido entre los mismos clubes y con el mismo local queda como "ya cargado".
+    Si no se sabe la fecha, se pone una genérica de esa temporada.
+  - **El resultado distingue los partidos (2027-01-02):** con una fecha genérica, el segundo cruce entre
+    dos clubes quedaba como "ya cargado" y se perdía: pasó con 45 de las 100 planillas de 2024. Ahora
+    también se comparan los puntos de cada club. La migración `0005` borra el índice único de la `0003`,
+    que no puede ver los puntos porque están en otras tablas.
   - **TOTALES recalculados:** un archivo rechazado por `TOTALES` ofrece "Recalcular totales". Un
     diálogo (peligroso, F15) lista las diferencias y, si cambian los puntos, el resultado nuevo. Si se
     acepta, `con_totales_recalculados` pone la suma de los jugadores en las columnas que no coinciden

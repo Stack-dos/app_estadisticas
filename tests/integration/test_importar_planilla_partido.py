@@ -25,8 +25,10 @@ from aplicacion.casos_uso.vincular_jugador_club import VincularJugadorAClubUseCa
 from aplicacion.dtos.categoria_dto import CrearCategoriaDTO
 from aplicacion.dtos.club_dto import CrearClubDTO, VincularJugadorClubDTO
 from aplicacion.dtos.competencia_dto import CrearCompetenciaDTO
+from aplicacion.dtos.ingest_dto import PlanillaPartidoDTO
 from aplicacion.dtos.jugador_dto import CrearJugadorDTO
 from aplicacion.servicios.identificador_jugadores import separar_nombre
+from aplicacion.servicios.validar_totales import con_totales_recalculados
 from dominio.exceptions import CuartosInconsistentesError, DatoInvalidoError, PartidoYaCargadoError
 from infraestructura.ingest.lectores import leer_planilla
 from infraestructura.persistencia.unidad_de_trabajo import SqliteUnidadDeTrabajo
@@ -53,6 +55,13 @@ TABLAS = (
     "jugadorPartido",
     "partidoCuarto",
 )
+
+
+def _con_otro_resultado(planilla: PlanillaPartidoDTO) -> PlanillaPartidoDTO:
+    """La misma planilla con un libre convertido mas para el primer jugador del local."""
+    primero, *resto = planilla.local.jugadores
+    primero = replace(primero, puntos=primero.puntos + 1, t1c=primero.t1c + 1, t1l=primero.t1l + 1)
+    return con_totales_recalculados(replace(planilla, local=replace(planilla.local, jugadores=(primero, *resto))))
 
 
 def _conteos(conexion: sqlite3.Connection) -> dict[str, int]:
@@ -150,6 +159,21 @@ def test_reimportar_el_mismo_partido_se_rechaza_sin_cambiar_nada(env, segundo_ar
         env.uc.confirmar(segunda, env.comp, env.cat, FECHA, invertir=invertir)
 
     assert _conteos(env.conn) == antes
+
+
+@pytest.mark.parametrize("invertir", [False, True], ids=["mismo-local", "ida-y-vuelta"])
+def test_el_mismo_cruce_el_mismo_dia_con_otro_resultado_es_otro_partido(env, invertir):
+    """Sin la fecha real se pone la misma a todo un torneo: el resultado distingue un partido de otro."""
+    primera = leer_planilla(FIXTURE_EXCEL)
+    env.uc.confirmar(primera, env.comp, env.cat, FECHA)
+    segunda = _con_otro_resultado(primera)
+
+    assert env.uc.preview(segunda, env.comp, env.cat, fecha=FECHA, invertir=invertir).ya_cargado is False
+    env.uc.confirmar(segunda, env.comp, env.cat, FECHA, invertir=invertir)
+
+    assert _conteos(env.conn)["partido"] == 2
+    with pytest.raises(PartidoYaCargadoError):
+        env.uc.confirmar(segunda, env.comp, env.cat, FECHA)
 
 
 def test_el_mismo_cruce_otro_dia_si_se_importa_y_reconoce_a_los_jugadores(env):

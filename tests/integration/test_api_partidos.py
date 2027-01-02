@@ -107,6 +107,17 @@ def test_editar_reemplaza_el_partido_de_la_ruta(api, pedido, partido):
     ]
 
 
+def test_cargar_a_mano_dos_partidos_contra_el_mismo_rival_el_mismo_dia(api, pedido, partido):
+    """US-114: la pantalla avisa, pero se puede guardar igual."""
+    pedido["partido"]["idClubVisitante"] = pedido["rival_totales"]["idClub"] = partido["idClubVisitante"]
+    pedido["nombre_rival_nuevo"] = None
+
+    respuesta = api.post("/api/partidos", json=pedido)
+
+    assert respuesta.status_code == 201, respuesta.text
+    assert len(api.get("/api/partidos").json()) == 2
+
+
 def test_cargar_ignora_el_id_del_cuerpo_y_no_pisa_otro_partido(api, pedido, partido):
     otro = copy.deepcopy(pedido)
     rival = partido["idClubVisitante"]

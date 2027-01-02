@@ -119,6 +119,14 @@ def _partido_cargado(id_local: int, id_visitante: int, fecha: str = FECHA) -> Pa
     )
 
 
+def _totales(planilla: PlanillaPartidoDTO) -> list[MagicMock]:
+    """Los puntos de cada club en el partido ya cargado: los mismos que trae la planilla."""
+    return [
+        MagicMock(idClub=10, puntos=planilla.local.totales.puntos),
+        MagicMock(idClub=20, puntos=planilla.visitante.totales.puntos),
+    ]
+
+
 def _boxscores(env) -> tuple[PartidoDTO, BoxscoreDTO, BoxscoreDTO]:
     partido, local, visitante = env.cargar.ejecutar.call_args.args
     return partido, local, visitante
@@ -159,8 +167,21 @@ def test_preview_avisa_las_diferencias_contra_totales(env, planilla):
 def test_preview_avisa_el_partido_ya_cargado_aunque_este_invertido(env, planilla):
     """AC4 en la vista previa: el mismo partido cargado con local y visitante al reves tambien cuenta."""
     env.repo_partido.buscar_por_club.return_value = [_partido_cargado(id_local=20, id_visitante=10)]
+    env.repo_partido.totales_por_partido.return_value = _totales(planilla)
 
     assert env.uc.preview(planilla, COMP, CAT, fecha=FECHA).ya_cargado is True
+
+
+def test_preview_con_los_puntos_cruzados_no_es_el_mismo_partido(env, planilla):
+    """Se comparan los puntos de cada club, no el par: 58-35 no es 35-58."""
+    env.repo_partido.buscar_por_club.return_value = [_partido_cargado(10, 20)]
+    local, visitante = _totales(planilla)
+    env.repo_partido.totales_por_partido.return_value = [
+        MagicMock(idClub=local.idClub, puntos=visitante.puntos),
+        MagicMock(idClub=visitante.idClub, puntos=local.puntos),
+    ]
+
+    assert env.uc.preview(planilla, COMP, CAT, fecha=FECHA).ya_cargado is False
 
 
 def test_preview_otro_dia_no_es_el_mismo_partido(env, planilla):
@@ -287,6 +308,7 @@ def test_confirmar_pasa_los_cuartos_con_el_id_de_cada_club(env, planilla):
 def test_confirmar_rechaza_el_partido_ya_cargado_y_deshace_todo(env, planilla, registros_log):
     """AC4: el aviso llega antes de cargar el partido, y la transaccion deshace las listas."""
     env.repo_partido.buscar_por_club.return_value = [_partido_cargado(10, 20)]
+    env.repo_partido.totales_por_partido.return_value = _totales(planilla)
 
     with pytest.raises(PartidoYaCargadoError, match="ya está cargado"):
         env.uc.confirmar(planilla, COMP, CAT, FECHA)
