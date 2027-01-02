@@ -604,7 +604,7 @@ wheels = [
 
 [[package]]
 name = "diff-cover"
-version = "12.0.0"
+version = "12.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "chardet" },
@@ -612,9 +612,9 @@ dependencies = [
     { name = "pluggy" },
     { name = "pygments" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/bb/7c/2eacf48c132ca9a11e3186aaedc9d70b62b8abab4b9e911f7d57d74e5000/diff_cover-12.0.0.tar.gz", hash = "sha256:2781d647f53f05745fda6e429de4de8d4c21acac423daa9914c94b564f5d4b83", size = 113122, upload-time = "2026-12-04T01:20:35.868Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ef/55/b4db15108a731265014c083d32244e5b7d88d5785f86e89a0dcea6c2f373/diff_cover-12.1.0.tar.gz", hash = "sha256:66dc744196ee2ee1128a6094da27b57d5cdb5ed0780642345195f171063a6085", size = 115061, upload-time = "2026-12-29T04:51:45.485Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ac/f0/4dafb213a9a28715084a5d9f6feed0e8946e42d6347e68a78e7dfefc2f0c/diff_cover-12.0.0-py3-none-any.whl", hash = "sha256:c42473c76db8d8e78477e8562988aab1dcfa4da9637dda7e09df746e2383ad55", size = 64928, upload-time = "2026-12-04T01:20:34.646Z" },
+    { url = "https://files.pythonhosted.org/packages/96/37/e1b464bf3634d6afb05f428e96e59f877292c23fe06b14e750912c9d4c49/diff_cover-12.1.0-py3-none-any.whl", hash = "sha256:38489ab2596970f96bd37fa8a7e9b6832d74e23983c631cfe5f278f35f1875c1", size = 65314, upload-time = "2026-12-29T04:51:44.586Z" },
 ]
 
 [[package]]
@@ -637,7 +637,7 @@ wheels = [
 
 [[package]]
 name = "fastapi"
-version = "0.170.1"
+version = "0.170.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "annotated-doc" },
@@ -648,9 +648,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "typing-inspection" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/35/89/33e23bac180967ee06c8e160149ca753f8850057a3b1a3b49f5bd7962ffc/fastapi-0.170.1.tar.gz", hash = "sha256:b193cbcdd04fb9ceaab462039042ac651277c4bd9d03f9ad60b909f9c56607c9", size = 582134, upload-time = "2026-12-28T18:23:03.978Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/94/91/a3fd65972b31254ee279dc4c1c42d58444ea38deee46c0a23fc7caf108ef/fastapi-0.170.3.tar.gz", hash = "sha256:cf1487c3dd14e500d41cf15b3ffe0f926f31a167954941ebd3f4406f2a5c22c0", size = 582865, upload-time = "2026-12-29T15:49:28.579Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c0/ae/d3f3187ab0729655d8a0bff579a3f7fd390689c8e1107b5d685f8e030b15/fastapi-0.170.1-py3-none-any.whl", hash = "sha256:25253ed7e676f31d5d5b3992e106407feae8b679667a54630b7fee7c476b80d0", size = 170460, upload-time = "2026-12-28T18:23:02.631Z" },
+    { url = "https://files.pythonhosted.org/packages/31/7d/52223defcf5d50a218e447a5b37088757c78f2d1baf417762e4efa39e365/fastapi-0.170.3-py3-none-any.whl", hash = "sha256:1bc7bfcd9fdc0eea8817a9e97b1eb4dddbe0fa0fd1518e6635eb38e2412655f9", size = 170545, upload-time = "2026-12-29T15:49:27.02Z" },
 ]
 
 [[package]]
@@ -1859,7 +1859,7 @@ empaquetado = [
 
 [package.metadata]
 requires-dist = [
-    { name = "fastapi", specifier = "==0.170.1" },
+    { name = "fastapi", specifier = "==0.170.3" },
     { name = "openpyxl", specifier = "==3.1.5" },
     { name = "pdfplumber", specifier = "==0.11.11" },
     { name = "python-multipart", specifier = "==0.0.37" },
@@ -1871,7 +1871,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "actionlint-py", specifier = "==1.7.12.25" },
-    { name = "diff-cover", specifier = "==12.0.0" },
+    { name = "diff-cover", specifier = "==12.1.0" },
     { name = "httpx2", specifier = "==2.18.4" },
     { name = "mypy", specifier = "==2.5.0" },
     { name = "pre-commit", specifier = ">=4.6.2" },
