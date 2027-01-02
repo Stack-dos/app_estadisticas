@@ -28,19 +28,9 @@ def _insertar_partido(conexion: sqlite3.Connection, fecha: str, comp: int, cat: 
     )
 
 
-@pytest.mark.parametrize("invertido", [False, True], ids=["mismo-orden", "local-y-visitante-invertidos"])
-def test_partido_repetido_se_rechaza(db_conexion, invertido: bool):
+def test_la_0005_permite_dos_partidos_del_mismo_cruce_el_mismo_dia(db_conexion):
+    """La 0003 lo impedia. Si es el mismo partido lo decide el caso de uso, que mira el resultado."""
     _, fecha, comp, cat, local, visit = _un_partido(db_conexion)
-    if invertido:
-        local, visit = visit, local
-
-    with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
-        _insertar_partido(db_conexion, fecha, comp, cat, local, visit)
-
-
-def test_partido_borrado_no_impide_volver_a_cargarlo(db_conexion):
-    id_partido, fecha, comp, cat, local, visit = _un_partido(db_conexion)
-    db_conexion.execute("UPDATE partido SET deleted_at = '2026-12-20T00:00:00Z' WHERE idPartido = ?", (id_partido,))
 
     _insertar_partido(db_conexion, fecha, comp, cat, local, visit)
 
