@@ -204,6 +204,7 @@ SELECT
     SUM(jp.rebotesOf) AS rebotes_of,
     SUM(jp.rebotesDef) AS rebotes_def,
     SUM(jp.asistencias) AS asistencias,
+    SUM(jp.faltasCometidas) AS faltas_cometidas,
     MAX(p.fecha) AS ultimo_partido
 FROM jugadorPartido AS jp
     INNER JOIN jugador AS j ON jp.idJugador = j.idJugador

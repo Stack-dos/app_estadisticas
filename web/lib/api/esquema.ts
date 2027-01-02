@@ -1635,6 +1635,8 @@ export interface components {
             rebotesDef: number;
             /** Asistencias */
             asistencias: number;
+            /** Faltascometidas */
+            faltasCometidas: number;
             /** Ultimopartido */
             ultimoPartido: string;
         };

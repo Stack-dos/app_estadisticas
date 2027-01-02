@@ -38,7 +38,7 @@ const AJENO = partido(3, { clubLocal: "Unión", clubVisitante: "Sur" });
 
 const lider = (idJugador: number, nombreJugador: string, datos: Partial<Lider> = {}): Lider => ({
   idJugador, nombreJugador, partidosJugados: 2, puntos: 0, t2c: 0, t2l: 0, t3c: 0, t3l: 0, t1c: 0, t1l: 0,
-  rebotesOf: 0, rebotesDef: 0, asistencias: 0, ultimoPartido: "2026-05-01", ...datos,
+  rebotesOf: 0, rebotesDef: 0, asistencias: 0, faltasCometidas: 0, ultimoPartido: "2026-05-01", ...datos,
 });
 
 const BASE = {
@@ -74,7 +74,7 @@ const BASE = {
   "GET /api/clubes/8/inscripciones": { cuerpo: [] },
   "GET /api/clubes/7/lideres": {
     cuerpo: [
-      lider(1, "Ana Gómez", { partidosJugados: 5, puntos: 35, t2c: 13, t2l: 20, t3c: 1, t3l: 1, t1c: 6, t1l: 8, rebotesOf: 3, rebotesDef: 5, asistencias: 3 }),
+      lider(1, "Ana Gómez", { partidosJugados: 5, puntos: 35, t2c: 13, t2l: 20, t3c: 1, t3l: 1, t1c: 6, t1l: 8, rebotesOf: 3, rebotesDef: 5, asistencias: 3, faltasCometidas: 12 }),
       lider(2, "Eva Paz", { partidosJugados: 10, puntos: 60, t3c: 20, t3l: 50 }),
       lider(3, "Luz Rey", { partidosJugados: 10, puntos: 3, t3c: 1, t3l: 9 }),
     ],
@@ -104,7 +104,7 @@ it("Inicio muestra el ultimo partido y los promedios de los lideres", async () =
   expect(screen.getByText("02/05/2026 · Liga 2026 · U15")).toBeInTheDocument();
   expect(screen.getByRole("list", { name: "Puntos por cuarto" })).toHaveTextContent("Cuarto 1 61 - 48");
   expect(
-    await screen.findByRole("row", { name: "Ana Gómez 5 7,0 2,6 4,0 0,2 0,2 1,2 1,6 0,6 1,0 1,6 0,6" }),
+    await screen.findByRole("row", { name: "Ana Gómez 5 7,0 1,6 0,6 2,4" }),
   ).toBeInTheDocument();
   for (const enlace of screen.getAllByRole("link", { name: "Ana Gómez" })) {
     expect(enlace).toHaveAttribute("href", "/jugadores/ver?id=1");
@@ -132,7 +132,7 @@ it.each([
       cuerpo: [lider(2, "Eva Paz", { puntos: 40 }), lider(3, "Luz Rey", { partidosJugados: partidosDeLuz, puntos: 3 })],
     },
   });
-  const tabla = await screen.findByRole("table", { name: "Líderes del club" });
+  const tabla = await screen.findByRole("table", { name: "Promedios por partido" });
   const nombres = within(tabla).getAllByRole("row").slice(1).map((fila) => within(fila).getAllByRole("cell")[0].textContent);
   expect(nombres).toEqual(esperados);
 });
@@ -151,6 +151,27 @@ it("los graficos suman a todo el club, y sin lanzamientos dan 0 %", async () => 
   await screen.findByRole("list", { name: "Porcentaje de tiro" });
   expect(barras("Porcentaje de tiro")).toEqual(["Dobles 9 de 20 45%", "Triples 2 de 10 20%", "Libres 0 de 0 0%"]);
   expect(barras("De dónde salen los puntos")).toEqual(["Dobles 18 de 24 75%", "Triples 6 de 24 25%", "Libres 0 de 24 0%"]);
+});
+
+it("Inicio resume como viene el club y lista los anteriores al ultimo, con el puntaje propio primero", async () => {
+  const jugados = [
+    partido(1), // 61-48 de local
+    partido(2, { clubLocal: "Unión", clubVisitante: "Atenas", puntosLocal: 50, puntosVisitante: 57 }),
+    partido(3, { puntosLocal: null, puntosVisitante: null }), // sin resultado: no cuenta ni corta la racha
+    partido(4, { clubLocal: "Sur", clubVisitante: "Atenas", puntosLocal: 60, puntosVisitante: 50 }),
+    partido(5, { puntosLocal: 40, puntosVisitante: 44 }),
+  ];
+  mostrar(<Inicio />, { "GET /api/partidos": { cuerpo: jugados }, "GET /api/partidos/5": { estado: 404 } });
+  expect(await screen.findByLabelText("Resumen del club")).toHaveTextContent(
+    "Racha2 perdidosGanados y perdidos2 - 2A favor por partido52,0En contra por partido50,5",
+  );
+  const anteriores = within(screen.getByRole("list", { name: "Partidos anteriores" })).getAllByRole("listitem");
+  expect(anteriores.map((uno) => uno.textContent)).toEqual([
+    "SUSur04/05/2026, visitante50 - 60Derrota −10",
+    "UNUnión03/05/2026, local— - —",
+    "UNUnión02/05/2026, visitante57 - 50Victoria +7",
+    "UNUnión01/05/2026, local61 - 48Victoria +13",
+  ]);
 });
 
 it("si fallan los cuartos, Inicio muestra igual el resultado", async () => {

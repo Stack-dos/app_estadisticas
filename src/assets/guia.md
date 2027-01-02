@@ -72,8 +72,12 @@ En **Partidos** están todos tus partidos con el resultado, la categoría y si f
 En **Inicio** ves el último partido, con su resultado y sus cuartos, y los líderes del equipo. Desde ahí abrís ese partido
 o cargás uno nuevo.
 
-- **Líderes del club:** los 10 jugadores con más puntos por partido, con sus promedios de tiros, rebotes y asistencias.
+- **Resumen del club:** la racha, los partidos ganados y perdidos, y los puntos a favor y en contra por partido. Cuenta
+  todos los partidos cargados del club, de todos los torneos y categorías.
+- **Promedios por partido:** los 5 jugadores con más puntos por partido, con sus rebotes (REB), asistencias (AST) y
+  faltas (FC). *Todo el plantel* lleva a **Jugadores**.
   Hacen falta 3 partidos para entrar; si nadie llegó a 3 todavía, entran los que más jugaron.
+- **Partidos anteriores:** los 5 anteriores al último, con el resultado y por cuántos puntos. Tu club va siempre primero.
 - **Totales acumulados:** los 5 primeros en puntos, rebotes, dobles, triples y libres, sumando todos los partidos.
   En los tiros, la **C** es de convertidos y la **L** de lanzados, y el orden es por convertidos.
 - **El club en general:** el porcentaje de acierto en dobles, triples y libres, y qué parte de los puntos sale de cada uno.

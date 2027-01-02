@@ -7465,6 +7465,10 @@
             "type": "integer",
             "title": "Asistencias"
           },
+          "faltasCometidas": {
+            "type": "integer",
+            "title": "Faltascometidas"
+          },
           "ultimoPartido": {
             "type": "string",
             "title": "Ultimopartido"
@@ -7485,6 +7489,7 @@
           "rebotesOf",
           "rebotesDef",
           "asistencias",
+          "faltasCometidas",
           "ultimoPartido"
         ],
         "title": "LiderClubDTO",

@@ -794,7 +794,7 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
         cursor.execute(
             """
             SELECT id_jugador, nombre_jugador, partidos_jugados, puntos, t2c, t2l, t3c, t3l, t1c, t1l,
-                   rebotes_of, rebotes_def, asistencias, ultimo_partido
+                   rebotes_of, rebotes_def, asistencias, faltas_cometidas, ultimo_partido
             FROM v_lideres_club
             WHERE id_club = ?
             ORDER BY CAST(puntos AS REAL) / partidos_jugados DESC, nombre_jugador;
@@ -816,6 +816,7 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
                 rebotesOf=row["rebotes_of"],
                 rebotesDef=row["rebotes_def"],
                 asistencias=row["asistencias"],
+                faltasCometidas=row["faltas_cometidas"],
                 ultimoPartido=row["ultimo_partido"],
             )
             for row in cursor.fetchall()

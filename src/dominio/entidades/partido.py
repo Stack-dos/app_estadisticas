@@ -407,4 +407,5 @@ class LiderClub:
     rebotesOf: int
     rebotesDef: int
     asistencias: int
+    faltasCometidas: int
     ultimoPartido: str

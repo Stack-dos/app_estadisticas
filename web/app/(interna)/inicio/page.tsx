@@ -2,19 +2,21 @@
 
 import { Plus } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { AvisoError } from "@/components/aviso-error";
 import { Pagina, PaginaConPortada } from "@/components/pagina";
 import { GraficosTiro } from "@/components/partidos/graficos-tiro";
 import { TablaPromedios, TablasTotales } from "@/components/partidos/lideres";
 import { Marcador, textoResultado } from "@/components/partidos/marcador";
+import { PartidosAnteriores, ResumenClub } from "@/components/partidos/resumen-club";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Club } from "@/lib/api/clubes";
 import { useLideres, usePartido, usePartidos } from "@/lib/api/partidos";
 import { useSesion } from "@/lib/api/sesion";
 
-/** La primera pantalla: el ultimo resultado, en el estadio, y los lideres del club. */
+/** La primera pantalla: el ultimo resultado, en el estadio, como viene el club y sus lideres. */
 export default function Inicio() {
   const sesion = useSesion().data;
   if (!sesion?.usuario) return null; // el marco ya lleva al login
@@ -81,24 +83,53 @@ function InicioDelClub({ club, saludo }: { club: Club; saludo: string }) {
         />
       }
     >
-      <Lideres club={club} />
+      <ResumenClub partidos={partidos} club={club.nombre} />
+      <Lideres
+        club={club}
+        alLado={
+          <section className="min-w-0 space-y-3">
+            <TituloConEnlace titulo="Partidos anteriores" enlace="Ver todos" ruta="/partidos" />
+            <PartidosAnteriores partidos={partidos} club={club.nombre} />
+          </section>
+        }
+      />
     </PaginaConPortada>
   );
 }
 
-function Lideres({ club }: { club: Club }) {
+function TituloConEnlace({ titulo, enlace, ruta }: { titulo: string; enlace: string; ruta: string }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+      <h2 className="text-xl font-extrabold">{titulo}</h2>
+      <Link
+        href={ruta}
+        className="rounded-sm font-semibold underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring"
+      >
+        {enlace}
+      </Link>
+    </div>
+  );
+}
+
+/** Promedios, totales y graficos. `alLado` va a la derecha de los promedios, y se ve aunque los lideres fallen. */
+function Lideres({ club, alLado }: { club: Club; alLado: ReactNode }) {
   const { data: lideres, error, mutate } = useLideres(club.idClub);
-  if (error) {
-    return <AvisoError titulo="No se pudieron cargar los líderes" error={error} alReintentar={() => void mutate()} />;
-  }
-  if (!lideres) return <Skeleton className="h-56" />;
   return (
     <>
-      <section className="space-y-3">
-        <h2 className="text-xl font-extrabold">Líderes del club (promedio por partido)</h2>
-        <TablaPromedios lideres={lideres} />
-      </section>
-      {lideres.length > 0 && (
+      <div className="grid items-start gap-5 xl:grid-cols-[1.15fr_1fr]">
+        <section className="min-w-0 space-y-3">
+          <TituloConEnlace titulo="Promedios por partido" enlace="Todo el plantel" ruta="/jugadores" />
+          {error ? (
+            <AvisoError titulo="No se pudieron cargar los promedios" error={error} alReintentar={() => void mutate()} />
+          ) : lideres ? (
+            <TablaPromedios lideres={lideres} />
+          ) : (
+            <Skeleton className="h-80" />
+          )}
+        </section>
+        {alLado}
+      </div>
+      {lideres && lideres.length > 0 && (
         <>
           <section className="space-y-3">
             <h2 className="text-xl font-extrabold">Totales acumulados</h2>
