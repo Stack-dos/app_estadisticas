@@ -1,55 +1,139 @@
-# StatsPro Basketball — estadísticas de básquet
+<div align="center">
 
-Aplicación **local (offline-first)** para que entrenadores de básquet carguen las estadísticas de sus partidos y obtengan estadísticas avanzadas de jugadores y equipos.
-Está pensada para el básquet de Córdoba: clubes, competencias, categorías, listas de buena fe y boxscores.
+<img src="web/public/logo/statspro-isotipo.svg" alt="Logo de StatsPro" width="110">
 
-## Estado actual
+# StatsPro Basketball
 
-La aplicación es de **escritorio**: se abre en su propia ventana. Permite manejar clubes, jugadores, competencias, categorías y listas de buena fe, cargar partidos a mano e importar planillas en Excel o PDF. Las estadísticas avanzadas son lo próximo. El plan completo está en el [PRD](docs/plan_desarrollo_detallado.md).
+**Las estadísticas de tu equipo de básquet, en tu computadora y sin internet.**
+
+Cargá un partido o importá la planilla, y mirá cómo viene el equipo y cada jugador.
+
+[![Descargas](https://img.shields.io/github/downloads/Stack-dos/app_estadisticas/total?style=for-the-badge&label=descargas&color=F26A2E)](https://github.com/Stack-dos/app_estadisticas/releases)
+[![Última versión](https://img.shields.io/github/v/release/Stack-dos/app_estadisticas?style=for-the-badge&label=versi%C3%B3n&color=14213D)](https://github.com/Stack-dos/app_estadisticas/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/Stack-dos/app_estadisticas/MainAction.yml?branch=develop&style=for-the-badge&label=CI)](https://github.com/Stack-dos/app_estadisticas/actions/workflows/MainAction.yml)
+
+[**Descargar**](#descargar) · [Qué podés hacer](#qué-podés-hacer) · [Levantar el proyecto](#levantar-el-proyecto) · [Tecnologías](#tecnologías) · [Documentación](#documentación)
+
+<img src="docs/img/demo.gif" alt="Recorrido por StatsPro: el inicio con el último partido y los promedios, el boxscore de un partido y la ficha de un jugador" width="100%">
+
+<sub>Los clubes y jugadores de la demo son ficticios.</sub>
+
+</div>
+
+## Qué es
+
+StatsPro es una aplicación de escritorio para entrenadores de básquet, pensada para los clubes de Córdoba, Argentina. Reemplaza las planillas sueltas: guarda los partidos de cada torneo y arma sola los promedios, los líderes y la evolución de cada jugador.
+
+Funciona sin conexión y los datos quedan en tu computadora, no en un servidor.
+
+## Qué podés hacer
+
+| | |
+| --- | --- |
+| 🏀 **Ver cómo viene el equipo** | Último partido, racha, puntos a favor y en contra, líderes y gráficos de tiro. |
+| 📥 **Importar planillas** | Subís los Excel o PDF de los partidos, de a uno o varios juntos, y la app avisa si alguno ya estaba cargado. |
+| ✍️ **Cargar un partido a mano** | Un asistente de tres pasos con una planilla tipo Excel, el marcador en vivo y control de errores. |
+| 👤 **Seguir a cada jugador** | Promedios, puesto en el equipo, mejores marcas, porcentajes de tiro e historial por temporada. |
+| 🏆 **Organizar los torneos** | Competencias, categorías, inscripciones y listas de buena fe, que también se importan. |
+| 🔗 **Unir jugadores repetidos** | La app sugiere posibles duplicados y suma sus partidos en una sola ficha. |
+
+**Lo próximo:** estadísticas avanzadas, como eficiencia y posesiones, y comparativas. El plan completo está en el [PRD](docs/plan_desarrollo_detallado.md) y las novedades de cada versión, en el [CHANGELOG](CHANGELOG.md).
 
 ## Descargar
 
-Cada versión publicada está en [Releases](https://github.com/nicopinera/app_estadisticas/releases): instalador `.exe` y `.zip`
-portable para Windows, y `.deb` para Linux. No hace falta Python. Cómo instalarlos: sección 11 del [RUNBOOK](RUNBOOK.md).
+Para usar la app no hace falta instalar Python ni Node. Bajá el archivo de tu sistema desde la **[última versión](https://github.com/Stack-dos/app_estadisticas/releases/latest)**:
 
-## Inicio rápido
+| Sistema | Archivo | Cómo se abre |
+| --- | --- | --- |
+| **Windows** | `StatsPro-X.Y.Z-windows-x64-instalador.exe` | Ejecutalo y seguí los pasos. |
+| **Windows, sin instalar** | `StatsPro-X.Y.Z-windows-x64-portable.zip` | Descomprimilo y abrí `StatsPro\StatsPro.exe`. |
+| **Linux** (Ubuntu 24.04, Debian 13 o más nuevos) | `statspro_X.Y.Z_amd64.deb` | `sudo apt install ./statspro_X.Y.Z_amd64.deb` y después `statspro`. |
 
-Necesitás [uv](https://docs.astral.sh/uv/) (instala Python y las dependencias; no hace falta `pip`) y [Node](https://nodejs.org/) 24.15 o más nuevo.
+> [!NOTE]
+> El instalador de Windows todavía no está firmado. Si aparece "Windows protegió su PC", tocá _Más información → Ejecutar de todas formas_.
+
+Para actualizar, instalá la versión nueva encima: tus datos se conservan. Están en `~/.statspro/`, dentro de la carpeta de tu usuario.
+
+## Levantar el proyecto
+
+Esta parte es para quien quiera ver el código o modificarlo.
+
+**1. Instalá los requisitos:** [Git](https://git-scm.com/), [uv](https://docs.astral.sh/uv/) (se ocupa de Python y sus dependencias) y [Node](https://nodejs.org/) 24.15 o más nuevo. En Linux, la ventana necesita además [paquetes del sistema](RUNBOOK.md#2-cómo-abrir-la-aplicación).
+
+**2. Cloná el repositorio e instalá las dependencias:**
 
 ```bash
-git clone https://github.com/nicopinera/app_estadisticas.git
+git clone https://github.com/Stack-dos/app_estadisticas.git
 cd app_estadisticas
-uv sync                          # instala lo de Python
-cd web && npm ci && npm run build && cd ..   # instala y compila la interfaz
-uv run python src/main.py        # abre la aplicación (crea la base de datos sola)
-uv run pytest                    # corre los tests
+uv sync
+cd web
+npm ci
+npm run build
+cd ..
 ```
 
-`make app` compila la interfaz y abre la aplicación con tus datos reales; para probar sin tocarlos, `make app_copia` la abre sobre una copia. En Linux, la ventana necesita paquetes del sistema (RUNBOOK, sección 2). Cómo operar el proyecto (base de datos, logs, tests, Docker, dependencias) está en el **[RUNBOOK](RUNBOOK.md)**.
+**3. Abrí la aplicación:**
+
+```bash
+uv run python src/main.py
+```
+
+La base de datos se crea sola la primera vez.
+
+> [!WARNING]
+> Si ya usás StatsPro en esa computadora, este comando abre **tus datos reales**. Para probar sin tocarlos, usá `make app_copia`, que trabaja sobre una copia.
+
+### Comandos útiles
+
+Necesitan `make`. Si no lo tenés, los comandos que corre cada uno están en el [Makefile](Makefile).
+
+| Comando | Qué hace |
+| --- | --- |
+| `make app` | Compila la interfaz y abre la app con tus datos reales |
+| `make app_copia` | Lo mismo, sobre una copia de tus datos |
+| `make web` | API e interfaz en el navegador, con recarga al guardar (datos reales) |
+| `make api` | Solo la API, con su documentación interactiva en `/docs` (datos reales) |
+| `make run_test` | Tests de Python con cobertura |
+| `make web_check` | Lint, tipos, tests y compilación de la interfaz |
+| `make web_e2e` | Tests de punta a punta en un navegador, con una base temporal |
+
+La base de datos, los logs, Docker y los problemas frecuentes están en el **[RUNBOOK](RUNBOOK.md)**.
 
 ## Tecnologías
 
-- **Python ≥ 3.12**, con dependencias y entorno manejados por **uv** (`pyproject.toml` + `uv.lock`, versiones fijas).
-- **Next.js** para la interfaz (`web/`), sobre una API local en **FastAPI**. Se ven en una ventana de **pywebview**; **PyInstaller** arma el ejecutable.
-- **SQLite** para la persistencia local.
-- Calidad: **pytest** (+ cobertura), **ruff** (estilo), **mypy** (tipos), **pip-audit** (seguridad de dependencias), **Docker** y **GitHub Actions** (CI).
+| | | |
+| --- | --- | --- |
+| **Interfaz** | <img src="https://skillicons.dev/icons?i=nextjs,react,ts,tailwind" alt="Next.js, React, TypeScript, Tailwind CSS" height="40"> | Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui y SWR |
+| **API y datos** | <img src="https://skillicons.dev/icons?i=py,fastapi,sqlite" alt="Python, FastAPI, SQLite" height="40"> | Python 3.12+, FastAPI, Uvicorn, SQLite y yoyo-migrations |
+| **Calidad y CI** | <img src="https://skillicons.dev/icons?i=vitest,docker,githubactions" alt="Vitest, Docker, GitHub Actions" height="40"> | pytest, Vitest, Playwright, Ruff, mypy, ESLint, pip-audit, Docker y GitHub Actions |
 
-## Cómo está organizado el código
+Además, **pywebview** muestra la interfaz en una ventana propia, **openpyxl** y **pdfplumber** leen las planillas, **PyInstaller** arma el ejecutable y **uv** maneja Python y sus dependencias.
 
-Sigue una **Arquitectura Limpia / Hexagonal**: la lógica de negocio no depende de la base de datos ni de la interfaz.
+## Cómo funciona por dentro
+
+Todo corre en la misma computadora. La ventana muestra la interfaz, que le pide los datos a una API local; la API usa la lógica de negocio y guarda en SQLite.
+
+```mermaid
+flowchart LR
+    V["Ventana<br/>pywebview"] --> W["Interfaz<br/>Next.js"]
+    W -->|HTTP local| A["API<br/>FastAPI"]
+    A --> C["Casos de uso<br/>y dominio"]
+    C --> D[("SQLite")]
+    P["Planillas<br/>Excel y PDF"] --> W
+```
+
+El código sigue una **arquitectura hexagonal**: las reglas del negocio no dependen de la base de datos ni de la interfaz. Por eso se pudo cambiar toda la interfaz en la versión 1.2.0 sin perder los datos ya cargados.
 
 ```text
 src/
 ├── main.py             Punto de entrada: abre la ventana
-├── utils.py            Helpers puros compartidos
 ├── dominio/            Entidades, contratos de repositorios y excepciones de negocio
 ├── aplicacion/         Casos de uso, DTOs y la sesión en memoria
-└── infraestructura/    SQLite, logger, seguridad, la API local (api) y la ventana (escritorio.py)
-web/                    La interfaz: Next.js sobre la API local
-tests/
-├── unit/               Tests sin base de datos (rápidos)
-└── integration/        Tests con SQLite real y los casos de uso de punta a punta
-docs/                   Documentación técnica, plan de desarrollo (PRD) e informes de trabajo
+└── infraestructura/    SQLite, seguridad, logs, la API local y la ventana
+web/                    La interfaz en Next.js
+tests/                  Tests unitarios y de integración
+empaquetado/            Lo que arma los instaladores de Windows y Linux
+docs/                   Documentación técnica, plan de desarrollo e informes
 ```
 
 ## Documentación
@@ -71,3 +155,11 @@ docs/                   Documentación técnica, plan de desarrollo (PRD) e info
 - Los commits siguen el formato `TIPO: descripción corta` (ver [docs/info_modulo/02-reglas.md](docs/info_modulo/02-reglas.md)). El **título
   del PR** también: al mergear con _squash_ es el commit que queda, y de ahí sale el [CHANGELOG](CHANGELOG.md).
 - Antes de abrir un Pull Request: `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .` y `uv run mypy src/ --strict --explicit-package-bases` deben pasar. El CI los corre por vos en cada PR.
+
+---
+
+<div align="center">
+
+Hecho en Córdoba, Argentina, por [Stack-dos](https://github.com/Stack-dos).
+
+</div>
