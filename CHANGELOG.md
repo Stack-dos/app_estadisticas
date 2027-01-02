@@ -6,6 +6,44 @@ La numeración es propia del proyecto: el primer número sube al cerrar cada eta
 grupo de funciones nuevas y el tercero con cada corrección. **Ninguna versión borra ni rompe los datos que ya
 cargaste**: actualizar es instalar la nueva encima de la anterior.
 
+## [1.2.0] - 2027-01-02
+
+StatsPro estrena interfaz. Todas las pantallas se hicieron de nuevo, con un diseño inspirado en el tablero de un estadio, y ahora muestran mucho más que una lista de datos: cómo viene el club, quién se destacó en cada partido y cómo le va a cada jugador. Todo lo que hacías en la 1.1.0 lo seguís haciendo, sin internet y con los mismos datos: la app actualiza la base sola al abrir y antes guarda una copia.
+
+### Una interfaz nueva
+
+El menú está arriba y queda fijo al bajar, con el club activo siempre a la vista. La app abre en modo oscuro, y con un botón pasás al claro. Tu club se ve en naranja en los partidos y en los boxscores, para encontrarlo de un vistazo. Cuando sale una versión nueva, un aviso te deja descargarla, omitirla o dejarla para después.
+
+### Inicio
+
+Al entrar ves el último partido con su resultado y sus cuartos, y debajo cómo viene el club: la racha, los ganados y perdidos, y los puntos a favor y en contra por partido. También están los cinco jugadores con mejor promedio, los cinco partidos anteriores, los líderes en puntos, rebotes y tiros convertidos, y dos gráficos que muestran cómo tira el equipo y de dónde salen sus puntos.
+
+### La ficha de cada jugador
+
+Tocando el nombre de un jugador se abre su ficha, con sus promedios y el puesto que ocupa en el equipo. Está dividida en tres pestañas: **Resumen**, **Partidos** y **Tiro**. Ahí ves su evolución partido a partido, sus mejores marcas, sus porcentajes y el historial completo, y si jugó más de una temporada podés elegir cuál mirar. La lista de jugadores también muestra los promedios de cada uno y los puntos de sus últimos cinco partidos, para comparar al plantel sin abrir una ficha por vez.
+
+### Unir jugadores repetidos
+
+Si una misma persona quedó cargada dos veces, por un error de tipeo o porque la planilla trae el nombre completo, ahora podés unir las dos en una sola y sus partidos suman juntos. En **"Jugadores"**, la app te sugiere los **"Posibles duplicados"**. Antes de confirmar ves qué va a pasar, y viene elegido el que más partidos tiene. Revisalo bien, porque una fusión no se puede deshacer.
+
+### Partidos
+
+Los partidos están agrupados por mes, con el más nuevo arriba. Al abrir uno ves el marcador con los cuartos y los mejores en puntos, rebotes, asistencias y valoración. Al cargar un partido a mano, el marcador queda siempre visible, la fila en la que escribís se resalta y los tiros están separados para no confundir un doble con un triple. También podés anotar el número de camiseta y quiénes fueron titulares.
+
+Al importar una planilla, la app guarda además el número de camiseta, los titulares, la valoración y el +/- cuando el archivo los trae. Los partidos que importaste con una versión anterior no tienen esos datos.
+
+### Antes de actualizar
+
+En Windows, instalá la 1.2.0 encima de la que tenés. La app usa WebView2, un componente de Microsoft que Windows 11 ya trae; si te falta, el instalador lo agrega solo, y para eso necesita internet. En Linux ahora hace falta Ubuntu 24.04 o Debian 13, o una versión más nueva. Una vez que abras tus datos con la 1.2.0, la 1.1.0 ya no los va a poder abrir; la copia anterior queda en `~/.statspro/backups`.
+
+### Lo que todavía no hace
+
+Las estadísticas avanzadas, como la eficiencia y las posesiones, y las comparativas llegan en las próximas versiones. El +/- se guarda, pero todavía no se muestra. A mano solo se cargan partidos de tus clubes; los partidos entre otros clubes entran importando la planilla. La sesión recordada todavía no vence, así que cualquiera que use tu usuario de la computadora entra sin contraseña, y un club propio todavía no se puede renombrar ni borrar. El instalador de Windows sigue sin firmar: la primera vez Windows muestra "Windows protegió su PC", y se abre con _Más información → Ejecutar de todas formas_.
+
+### Quiénes la hicieron
+
+- Nicolas Piñera ([nicopinera](https://github.com/nicopinera))
+
 ## [1.1.0] - 2026-12-24
 
 Esta versión hace que dejes de tipear lo que la federación ya tiene. Los listados de jugadores y las planillas de partido que bajás de Gesdeportiva, en Excel o en PDF, se importan directamente: la app los lee, te muestra qué va a cargar y te deja revisar antes de guardar. Una fecha entera del torneo se carga en unos minutos, en vez de una tarde copiando boxscores. Tus datos de la 1.0.0 siguen intactos: la app actualiza la base sola al abrir y antes guarda una copia.
