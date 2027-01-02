@@ -164,7 +164,10 @@ class ImportarPlanillaPartidoUseCase:
             and vista_local.id_club is not None
             and vista_visitante.id_club is not None
             and self._ya_cargado(
-                id_competencia, id_categoria, _validar_fecha(fecha), vista_local.id_club, vista_visitante.id_club
+                id_competencia,
+                id_categoria,
+                _validar_fecha(fecha),
+                {vista_local.id_club: local.totales.puntos, vista_visitante.id_club: visitante.totales.puntos},
             )
         )
         return PreviewImportacionPartidoDTO(
@@ -229,14 +232,15 @@ class ImportarPlanillaPartidoUseCase:
             )
             # Se mira con los ids reales, despues de importar las listas: si esta repetido, la transaccion
             # deshace tambien lo que se acaba de escribir.
-            if self._ya_cargado(id_competencia, id_categoria, fecha_valida, res_local.id_club, res_visitante.id_club):
+            puntos = {res_local.id_club: local.totales.puntos, res_visitante.id_club: visitante.totales.puntos}
+            if self._ya_cargado(id_competencia, id_categoria, fecha_valida, puntos):
                 logger.warning(
                     "Planilla de partido rechazada",
                     extra={"evento": "planilla_partido_rechazada", "causa": "ya_cargado"},
                 )
                 raise PartidoYaCargadoError(
-                    f"El partido {res_local.nombre_club} vs {res_visitante.nombre_club} del {fecha_valida} ya está "
-                    "cargado en esa competencia y categoría."
+                    f"El partido {res_local.nombre_club} {local.totales.puntos} - {visitante.totales.puntos} "
+                    f"{res_visitante.nombre_club} del {fecha_valida} ya está cargado en esa competencia y categoría."
                 )
             partido = self._cargar_partido.ejecutar(
                 PartidoDTO(
@@ -293,16 +297,21 @@ class ImportarPlanillaPartidoUseCase:
             repetidos_son_otros=[r.indice for r in vista.repetidos],
         )
 
-    def _ya_cargado(self, id_competencia: int, id_categoria: int, fecha: str, id_club_a: int, id_club_b: int) -> bool:
-        """Si ya hay un partido de esos dos clubes ese dia, en esa competencia y categoria (AC4).
+    def _ya_cargado(self, id_competencia: int, id_categoria: int, fecha: str, puntos: Mapping[int, int]) -> bool:
+        """Si ya hay un partido de esos dos clubes ese dia, en ese torneo y con ese resultado (AC4).
 
+        `puntos` lleva los de cada club por su id. El resultado cuenta porque la planilla no trae la fecha: a los
+        partidos de un torneo viejo se les pone la misma, y dos clubes se cruzan mas de una vez.
         No importa quien fue local: la misma planilla importada una vez invertida es el mismo partido.
         """
-        clubes = {id_club_a, id_club_b}
         return any(
             p.idCompetencia == id_competencia
             and p.idCategoria == id_categoria
             and p.fecha == fecha
-            and {p.idClubLocal, p.idClubVisitante} == clubes
-            for p in self.repo_partido.buscar_por_club(id_club_a) or []
+            and {p.idClubLocal, p.idClubVisitante} == puntos.keys()
+            and {
+                t.idClub: t.puntos for t in self.repo_partido.totales_por_partido(id_persistido(p.idPartido, "Partido"))
+            }
+            == puntos
+            for p in self.repo_partido.buscar_por_club(next(iter(puntos))) or []
         )

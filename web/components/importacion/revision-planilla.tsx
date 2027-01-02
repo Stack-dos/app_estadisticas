@@ -143,7 +143,7 @@ export function RevisionPlanilla({ archivo, destino, competencias, categorias, .
 
       {datos?.ya_cargado && (
         <p role="alert" className="rounded-xl bg-destructive/20 px-5 py-4 font-medium text-destructive">
-          Este partido ya está cargado: mismos clubes, fecha, competencia y categoría.
+          Este partido ya está cargado: mismos clubes, fecha, resultado, competencia y categoría.
         </p>
       )}
       {avisos.length > 0 && (

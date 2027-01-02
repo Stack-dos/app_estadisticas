@@ -30,7 +30,7 @@ Si una misma persona quedó cargada dos veces, por un error de tipeo o porque la
 
 Los partidos están agrupados por mes, con el más nuevo arriba. Al abrir uno ves el marcador con los cuartos y los mejores en puntos, rebotes, asistencias y valoración. Al cargar un partido a mano, el marcador queda siempre visible, la fila en la que escribís se resalta y los tiros están separados para no confundir un doble con un triple. También podés anotar el número de camiseta y quiénes fueron titulares.
 
-Al importar una planilla, la app guarda además el número de camiseta, los titulares, la valoración y el +/- cuando el archivo los trae. Los partidos que importaste con una versión anterior no tienen esos datos.
+Al importar una planilla, la app guarda además el número de camiseta, los titulares, la valoración y el +/- cuando el archivo los trae. Los partidos que importaste con una versión anterior no tienen esos datos. Si no te acordás de las fechas de un torneo viejo, podés ponerles la misma a todas las planillas: dos partidos entre los mismos clubes se cargan los dos si el resultado es distinto, y solo se rechaza el que ya estaba cargado.
 
 ### Antes de actualizar
 
