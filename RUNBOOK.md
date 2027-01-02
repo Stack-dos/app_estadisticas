@@ -43,7 +43,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 **Instalar el proyecto:**
 
 ```bash
-git clone https://github.com/nicopinera/app_estadisticas.git
+git clone https://github.com/Stack-dos/app_estadisticas.git
 cd app_estadisticas
 uv sync
 cd web && npm ci && npm run build
