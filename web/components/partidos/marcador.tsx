@@ -16,8 +16,10 @@ export function gano(partido: PartidoResumen, club: string): boolean | null {
   return puntosLocal > puntosVisitante === (club === clubLocal);
 }
 
+const diferencia = ({ puntosLocal, puntosVisitante }: PartidoResumen) => Math.abs(puntosLocal! - puntosVisitante!);
+
 /** "Victoria" o "Derrota". Va escrito: el color solo no alcanza para distinguirlos. */
-export function Resultado({ partido, club }: { partido: PartidoResumen; club: string }) {
+export function Resultado({ partido, club, conDiferencia }: { partido: PartidoResumen; club: string; conDiferencia?: boolean }) {
   const resultado = gano(partido, club);
   if (resultado === null) return null;
   return (
@@ -28,6 +30,7 @@ export function Resultado({ partido, club }: { partido: PartidoResumen; club: st
       )}
     >
       {resultado ? "Victoria" : "Derrota"}
+      {conDiferencia && ` ${resultado ? "+" : "−"}${diferencia(partido)}`}
     </span>
   );
 }
@@ -36,7 +39,7 @@ export function Resultado({ partido, club }: { partido: PartidoResumen; club: st
 export function textoResultado(partido: PartidoResumen, club: string): string | null {
   const resultado = gano(partido, club);
   if (resultado === null) return null;
-  return `${resultado ? "Victoria" : "Derrota"} por ${Math.abs(partido.puntosLocal! - partido.puntosVisitante!)}`;
+  return `${resultado ? "Victoria" : "Derrota"} por ${diferencia(partido)}`;
 }
 
 interface MarcadorProps {

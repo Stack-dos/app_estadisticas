@@ -3,8 +3,8 @@ import { type Columna, TablaDatos } from "@/components/tabla-datos";
 import type { Lider } from "@/lib/api/partidos";
 import { decimal } from "@/lib/texto";
 
-const EN_PROMEDIOS = 10;
-const EN_TOTALES = 5;
+/** Cuantos entran en cada tabla. */
+const FILAS = 5;
 /** Con menos partidos, el promedio es de un buen dia y no del jugador. */
 const MIN_PARTIDOS = 3;
 
@@ -36,29 +36,22 @@ const jugador = (filas: readonly Lider[]): Columna<Lider> => ({
 export function TablaPromedios({ lideres }: { lideres: readonly Lider[] }) {
   // Si todavia nadie llega al minimo, alcanza con lo que jugo el que mas: la tabla no arranca vacia
   const minimo = Math.min(MIN_PARTIDOS, Math.max(...lideres.map((lider) => lider.partidosJugados)));
-  const filas = lideres.filter((lider) => lider.partidosJugados >= minimo).slice(0, EN_PROMEDIOS);
+  const filas = lideres.filter((lider) => lider.partidosJugados >= minimo).slice(0, FILAS);
   const puntos = promedio("PTS", (l) => l.puntos);
   return (
     <TablaDatos
-      nombre="Líderes del club"
+      nombre="Promedios por partido"
       columnas={[
         jugador(filas),
         PARTIDOS,
         { ...puntos, celda: (lider) => <b>{puntos.celda(lider)}</b> },
-        promedio("T2C", (l) => l.t2c),
-        promedio("T2L", (l) => l.t2l),
-        promedio("T3C", (l) => l.t3c),
-        promedio("T3L", (l) => l.t3l),
-        promedio("T1C", (l) => l.t1c),
-        promedio("T1L", (l) => l.t1l),
-        promedio("REB OF", (l) => l.rebotesOf),
-        promedio("REB DEF", (l) => l.rebotesDef),
         promedio("REB", rebotes),
         promedio("AST", (l) => l.asistencias),
+        promedio("FC", (l) => l.faltasCometidas),
       ]}
       filas={filas}
       clave={(lider) => lider.idJugador}
-      vacio={{ mensaje: "Los líderes aparecen cuando cargues el primer partido." }}
+      vacio={{ mensaje: "Los promedios aparecen cuando un partido tenga el boxscore de tu equipo." }}
     />
   );
 }
@@ -114,7 +107,7 @@ export function TablasTotales({ lideres }: { lideres: readonly Lider[] }) {
         const filas = lideres
           .filter((lider) => valor(lider) > 0)
           .sort((a, b) => valor(b) - valor(a) || desempate(a) - desempate(b))
-          .slice(0, EN_TOTALES);
+          .slice(0, FILAS);
         return (
           <section key={titulo} className={i < 2 ? "min-w-0 space-y-2 xl:col-span-3" : "min-w-0 space-y-2 xl:col-span-2"}>
             <h3 className="font-bold">{titulo}</h3>

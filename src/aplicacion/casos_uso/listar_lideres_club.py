@@ -37,6 +37,7 @@ class ListarLideresClubUseCase:
                 rebotesOf=lider.rebotesOf,
                 rebotesDef=lider.rebotesDef,
                 asistencias=lider.asistencias,
+                faltasCometidas=lider.faltasCometidas,
                 ultimoPartido=lider.ultimoPartido,
             )
             for lider in self.repo.lideres_por_club(id_club)

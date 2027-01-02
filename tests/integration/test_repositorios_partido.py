@@ -353,7 +353,7 @@ def test_lideres_por_club_suma_cada_columna_y_ordena_por_promedio(db_conexion):
     assert promedios == sorted(promedios, reverse=True)
     sumas = db_conexion.execute(
         "SELECT idJugador, COUNT(*), SUM(puntos), SUM(T2C), SUM(T2L), SUM(T3C), SUM(T3L), SUM(T1C), SUM(T1L), "
-        "SUM(rebotesOf), SUM(rebotesDef), SUM(asistencias), MAX(fecha) "
+        "SUM(rebotesOf), SUM(rebotesDef), SUM(asistencias), SUM(faltasCometidas), MAX(fecha) "
         "FROM jugadorPartido JOIN partido USING (idPartido) "
         "WHERE idClub = 1 AND jugadorPartido.deleted_at IS NULL GROUP BY idJugador"
     ).fetchall()

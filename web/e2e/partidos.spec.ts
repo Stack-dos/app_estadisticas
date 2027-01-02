@@ -120,7 +120,7 @@ test("cargar un partido entero, editarlo y eliminarlo", async ({ page, api }) =>
   await expect(fila).toHaveCount(1);
 
   await page.getByRole("link", { name: "Inicio" }).click();
-  await expect(page.getByRole("table", { name: "Líderes del club" }).getByRole("row", { name: jugadores[0] })).toContainText("5,0");
+  await expect(page.getByRole("table", { name: "Promedios por partido" }).getByRole("row", { name: jugadores[0] })).toContainText("5,0");
   await foto("7-inicio");
   await page.getByRole("link", { name: jugadores[0] }).first().click();
   await expect(page.getByRole("heading", { name: jugadores[0] })).toBeVisible();
