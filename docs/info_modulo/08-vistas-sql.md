@@ -12,8 +12,8 @@ Una **vista** es una consulta `SELECT` con nombre, almacenada en la base de dato
 
 Las vistas cumplen una función de **contrato estable entre la base de datos y la capa de análisis**. Actúan como una interfaz pública del modelo relacional hacia:
 
-- **Motor analítico de Pandas:** los DataFrames se construyen directamente desde las vistas. Pandas recibe datos ya estructurados, renombrados y con columnas calculadas listas para graficar.
-- **Futura interfaz de usuario:** los listados de partidos, boxscores y habilitados se renderizan desde estas vistas sin lógica adicional de transformación en Python.
+- **Los repositorios:** los listados de partidos, los boxscores, los totales y los líderes se leen de las vistas, con los nombres ya resueltos.
+- **Las estadísticas avanzadas (H2-E2, todavía no existen):** van a leer los totales de `v_totales_equipo_partido`.
 
 ```text
 tablas base (jugadorPartido, partido, jugador, …)
@@ -24,7 +24,7 @@ tablas base (jugadorPartido, partido, jugador, …)
   └───────────────────┘
           │
           ▼
-pandas.read_sql(…)  /  cursor.execute("SELECT * FROM v_…")
+repositorios: cursor.execute("SELECT … FROM v_…")
 ```
 
 **Beneficios clave:**
@@ -33,19 +33,21 @@ pandas.read_sql(…)  /  cursor.execute("SELECT * FROM v_…")
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **DRY en cálculos** | Los porcentajes y acumulados se calculan una vez en SQL, no en cada función de Python.                                                               |
 | **Desacoplamiento** | Cambiar el nombre de una columna interna solo requiere actualizar la vista; Python sigue leyendo el mismo alias snake_case.                          |
-| **Eficiencia**      | Pandas recibe el resultado pre-agregado y pre-filtrado; no itera filas crudas en memoria.                                                            |
+| **Eficiencia**      | Python recibe el resultado ya sumado y filtrado: no recorre las filas una por una. |
 | **Legibilidad**     | Las columnas expuestas tienen nombres descriptivos (`total_puntos`, `porcentaje_t2`) en lugar de los nombres técnicos de la tabla (`puntos`, `T2C`). |
 
 ---
 
 ## 2. Catálogo de Vistas Operativas
 
-El sistema dispone de **4 vistas operativas**, creadas en el orden indicado al final de `views.sql`:
+Hay **6 vistas**, todas en `views.sql`:
 
 | Vista                         | Propósito principal                                               |
 | ----------------------------- | ----------------------------------------------------------------- |
+| `v_totales_equipo_partido`    | Totales de cada equipo en cada partido, vengan del boxscore o cargados a mano |
+| `v_lideres_club`              | Totales de cada jugador en su club, para Inicio, Jugadores y la ficha |
 | `v_partidos_resumen`          | Listado de partidos con nombres legibles (sin IDs)                |
-| `v_boxscore_completo`         | Estadísticas individuales por partido (fuente primaria de Pandas) |
+| `v_boxscore_completo`         | Estadísticas individuales por partido (boxscore y ficha del jugador) |
 | `v_jugador_totales_temporada` | Acumulados y porcentajes por jugador y año de competencia         |
 | `v_listas_detalle`            | Jugadores habilitados por inscripción (listas de buena fe)        |
 
@@ -92,7 +94,7 @@ partido  →  club (alias cv)  (INNER JOIN por idClubVisitante)
 
 #### Descripción funcional
 
-Es la **fuente primaria de datos para el análisis con Pandas**. Une la tabla `jugadorPartido` con `jugador` y `club` para exponer toda la estadística individual de un jugador en un partido, reemplazando los IDs por nombres legibles y normalizando los nombres de columna a snake_case. Cada fila representa **la actuación de un jugador en un partido específico**.
+Es la fuente del boxscore de un partido y de la ficha de un jugador. Une la tabla `jugadorPartido` con `jugador` y `club` para exponer toda la estadística individual de un jugador en un partido, reemplazando los IDs por nombres legibles y normalizando los nombres de columna a snake_case. Cada fila representa **la actuación de un jugador en un partido específico**.
 
 #### Tablas involucradas
 
@@ -136,7 +138,7 @@ jugadorPartido  →  club     (INNER JOIN por idClub)
 > Las cuatro últimas (US-233) son `NULL` si no se sabe el dato: el archivo no lo traía o el partido se
 > cargó a mano. `NULL` no es cero.
 
-> **Importante:** Esta vista no incluye porcentajes de tiro. Los porcentajes individuales por partido se calculan en Pandas o se consumen desde `v_jugador_totales_temporada` para acumulados.
+> **Importante:** Esta vista no incluye porcentajes de tiro. Los porcentajes individuales por partido los calcula la pantalla, o se leen desde `v_jugador_totales_temporada` para acumulados.
 
 ---
 
@@ -215,16 +217,38 @@ inscripcion
 
 ---
 
+### 3.5 `v_totales_equipo_partido`
+
+Una fila por equipo y partido, con todas las estadísticas sumadas. Junta dos orígenes y lo dice en la columna `origen`:
+
+- **`boxscore`:** la suma de `jugadorPartido`.
+- **`totales`:** lo cargado a mano en `estadisticaEquipoPartido`, cuando no hay boxscore de ese equipo.
+
+`v_partidos_resumen` saca de acá los puntos de cada equipo. Por eso un partido no guarda su resultado: así no puede
+contradecir al boxscore.
+
+### 3.6 `v_lideres_club`
+
+Una fila por jugador y club: partidos jugados, minutos, puntos, tiros, rebotes, asistencias y faltas cometidas. Van **sin
+promediar**: con el total y los partidos salen las dos cosas, y nadie promedia un número ya redondeado.
+
+Ejemplo: 35 puntos en 5 partidos. La vista devuelve 35 y 5, y la pantalla muestra 7,0.
+
+Los puntos de los últimos 5 partidos no están en la vista. Los trae otra consulta de `lideres_por_club`, con
+`ROW_NUMBER()`, que numera los partidos de cada jugador del más nuevo al más viejo.
+
+---
+
 ## 4. Ciclo de vida de las vistas y limitaciones conocidas
 
 ### Las vistas se recrean en cada arranque
 
-`views.sql` empieza con `DROP VIEW IF EXISTS` para las cuatro vistas y luego las crea de nuevo. Como el esquema y las vistas se ejecutan **cada vez que arranca la aplicación**,
-las vistas siempre quedan con su definición más reciente sin necesidad de migraciones. Esto es seguro porque una vista **no guarda datos** (solo una consulta).
-Con las **tablas** es al revés: `schema.sql` **no** borra nada (solo `CREATE TABLE IF NOT EXISTS`), porque borrar una tabla borraría los datos del usuario.
+`views.sql` empieza con `DROP VIEW IF EXISTS` para las seis vistas y luego las crea de nuevo. Como se ejecuta **cada vez que arranca la aplicación**,
+siempre quedan con su definición más reciente sin necesidad de migraciones. Esto es seguro porque una vista **no guarda datos** (solo una consulta).
+Con las **tablas** es al revés: cambian solo con migraciones, que nunca borran datos (ver [12-como-agregar-una-migracion.md](12-como-agregar-una-migracion.md)).
 
 ### Limitaciones a tener en cuenta
 
 - **`v_jugador_totales_temporada` agrupa por año, no por competencia** (`GROUP BY jugador, competencia.anio`). Si un club juega dos competencias distintas en el mismo año
-  (ej. "Liga Provincial" y "Copa de Verano"), la vista **mezcla ambas en una sola fila**. Hay que corregirla (o reemplazarla por una agregación en Pandas) antes de construir filtros por competencia.
-- **No existe ningún agregado a nivel club/equipo**: solo hay acumulados por jugador.
+  (ej. "Liga Provincial" y "Copa de Verano"), la vista **mezcla ambas en una sola fila**. Hay que corregirla antes de construir filtros por competencia.
+- **No hay acumulados de un equipo por torneo**: `v_totales_equipo_partido` llega hasta el partido. Los suma la US-221.

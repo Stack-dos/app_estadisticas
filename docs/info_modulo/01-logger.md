@@ -85,7 +85,7 @@ solo. **Ejemplo real:** es el `X-Request-ID` que agregan Nginx o Heroku a cada p
    `mensaje`, `correlation_id`, `accion`, los campos de `extra=` y `exc` (el traceback).
 
 ```python
-with nueva_accion("clubes.crear"):                      # lo hace ejecutar_mostrando_errores
+with nueva_accion("clubes.crear"):                      # lo hace el middleware de la API, en cada pedido
     logger.info("Club creado", extra={"evento": "club_creado", "id_club": 7})
 # -> {"ts": "...", "nivel": "INFO", ..., "correlation_id": "b92b...", "accion": "clubes.crear", "evento": "club_creado", "id_club": 7}
 ```
