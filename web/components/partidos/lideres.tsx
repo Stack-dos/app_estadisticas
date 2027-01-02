@@ -13,7 +13,7 @@ const promedio = (titulo: string, total: (lider: Lider) => number): Columna<Lide
   celda: (lider) => decimal(total(lider) / lider.partidosJugados),
   numerica: true,
 });
-const rebotes = (lider: Lider) => lider.rebotesOf + lider.rebotesDef;
+export const rebotes = (lider: Lider) => lider.rebotesOf + lider.rebotesDef;
 const PARTIDOS: Columna<Lider> = { titulo: "PJ", celda: (lider) => lider.partidosJugados, numerica: true };
 
 /** El nombre con su puesto adelante. Si es largo baja de renglon: cortado o de corrido taparia los numeros. */
@@ -32,11 +32,25 @@ const jugador = (filas: readonly Lider[]): Columna<Lider> => ({
   ),
 });
 
-/** Los que mas puntos promedian. `lideres` ya viene en ese orden. */
-export function TablaPromedios({ lideres }: { lideres: readonly Lider[] }) {
+/** Los que jugaron lo suficiente como para comparar sus promedios. */
+function conMinimo(lideres: readonly Lider[]) {
   // Si todavia nadie llega al minimo, alcanza con lo que jugo el que mas: la tabla no arranca vacia
   const minimo = Math.min(MIN_PARTIDOS, Math.max(...lideres.map((lider) => lider.partidosJugados)));
-  const filas = lideres.filter((lider) => lider.partidosJugados >= minimo).slice(0, FILAS);
+  return lideres.filter((lider) => lider.partidosJugados >= minimo);
+}
+
+/** En que puesto del equipo esta un jugador segun su promedio. Sin el minimo de partidos no tiene. */
+export function puestoDe(idJugador: number, lideres: readonly Lider[], total: (lider: Lider) => number): number | null {
+  const comparables = conMinimo(lideres);
+  const suyo = comparables.find((lider) => lider.idJugador === idJugador);
+  if (!suyo) return null;
+  const porPartido = (lider: Lider) => total(lider) / lider.partidosJugados;
+  return 1 + comparables.filter((lider) => porPartido(lider) > porPartido(suyo)).length; // con empate, el mismo puesto
+}
+
+/** Los que mas puntos promedian. `lideres` ya viene en ese orden. */
+export function TablaPromedios({ lideres }: { lideres: readonly Lider[] }) {
+  const filas = conMinimo(lideres).slice(0, FILAS);
   const puntos = promedio("PTS", (l) => l.puntos);
   return (
     <TablaDatos

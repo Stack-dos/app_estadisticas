@@ -95,11 +95,13 @@ Desde ahí también sumás, corregís, das de baja y eliminás jugadores.
 
 Tocá el nombre de un jugador en **Jugadores**, en **Inicio** o en el boxscore de un partido y se abre su ficha:
 
-- **Temporada:** arriba elegís un año o todas. Cambia todo lo que está abajo.
-- **Puntos por partido:** una barra por partido, del más viejo al más nuevo. La línea punteada es su promedio. Tocá una
-  barra para abrir ese partido.
-- **Promedios y totales**, cómo tira y de dónde salen sus puntos.
+- **Arriba** están sus promedios, su puesto en el equipo y sus compañeros: tocá uno para pasar a su ficha.
+  El puesto se ve con todas las temporadas, si jugó siempre en el mismo club y tiene al menos 3 partidos.
+- **Temporada:** elegís un año o todas. Cambia las tres pestañas.
+- **Resumen:** un gráfico con sus puntos, rebotes o asistencias en cada partido, sus mejores marcas, cuándo anota más, qué
+  parte de los puntos del equipo hace, y sus promedios y totales. Tocá una barra para abrir ese partido.
 - **Partidos:** todo lo que hizo en cada uno, con el rival y el resultado.
+- **Tiro:** sus porcentajes y de dónde salen sus puntos.
 
 ---
 
