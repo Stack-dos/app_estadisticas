@@ -200,12 +200,35 @@ describe("fusionar", () => {
     await mostrar();
     await verTodos();
     await screen.findByText("Leo Ruiz");
-    expect(screen.queryByText("Posibles duplicados")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Posibles duplicados/)).not.toBeInTheDocument();
+  });
+
+  it("en «Del club» avisa de los suyos y no de los de otros clubes", async () => {
+    const ajeno = { ...OTRO_JUAN, id: 8, nombre_completo: "ANA DIAZ" };
+    const pedidos = await mostrar({
+      "GET /api/jugadores/duplicados": {
+        cuerpo: [
+          { uno: { ...JUAN, club: "Atenas" }, otro: OTRO_JUAN },
+          { uno: ajeno, otro: { ...ajeno, id: 9, club: "Banco" } },
+        ],
+      },
+      "GET /api/jugadores/1/fusion": { cuerpo: PREVIA },
+      "GET /api/jugadores/4/fusion": { cuerpo: PREVIA },
+      "POST /api/jugadores/1/fusion": { cuerpo: JUAN },
+    });
+    await userEvent.click(await screen.findByText("Posibles duplicados (1)"));
+    expect(screen.queryByText("ANA DIAZ")).not.toBeInTheDocument();
+    await userEvent.click(await boton("Fusionar los dos Juan Pérez"));
+    await screen.findByText(/pasan 3 partidos/);
+    await userEvent.click(confirmar());
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(pedidos.filter((p) => p.url.endsWith("/lideres"))).toHaveLength(2); // los numeros de la tabla cambian
   });
 
   it("desde un duplicado muestra que se mueve, y lo fusiona", async () => {
     const pedidos = await mostrar({ ...CON_DUPLICADOS, "POST /api/jugadores/1/fusion": { cuerpo: JUAN } });
     await verTodos();
+    await userEvent.click(await screen.findByText(/Posibles duplicados/));
     await userEvent.click(await boton("Fusionar los dos Juan Pérez"));
     expect(await screen.findByText(/pasan 3 partidos, 1 vínculo con clubes y 0 listas/)).toBeInTheDocument();
     expect(screen.getByText(/queda en Atenas y su paso por Pesca se cierra/)).toBeInTheDocument();
@@ -223,6 +246,7 @@ describe("fusionar", () => {
       "POST /api/jugadores/1/fusion": { cuerpo: JUAN },
     });
     await verTodos();
+    await userEvent.click(await screen.findByText(/Posibles duplicados/));
     await userEvent.click(await boton("Fusionar los dos Juan Pérez"));
     expect(await screen.findByRole("radio", { name: /JUAN PEREZ.*Pesca · 30 partidos$/ })).toBeChecked();
     expect(screen.getByText(/pasan 1 partido, .* listas/)).toBeInTheDocument();
@@ -241,6 +265,7 @@ describe("fusionar", () => {
       "GET /api/jugadores/4/fusion": { cuerpo: { ...PREVIA, partidos_en_comun } },
     });
     await verTodos();
+    await userEvent.click(await screen.findByText(/Posibles duplicados/));
     await userEvent.click(await boton("Fusionar los dos Juan Pérez"));
     expect(await screen.findByText("2026-05-10: Atenas vs Pesca")).toBeInTheDocument();
     expect(confirmar()).toBeDisabled();

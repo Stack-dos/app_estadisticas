@@ -91,6 +91,10 @@ asistencias. **Últimos 5** son los puntos de sus últimos partidos, del más vi
 
 Desde ahí también sumás, corregís, das de baja y eliminás jugadores.
 
+**Posibles duplicados** aparece arriba de la tabla si dos jugadores podrían ser la misma persona, por ejemplo
+*Rami Sauce*, cargado a mano, y *RAMIRO SAUCE*, de una planilla. Abrilo y tocá **Fusionar**: sus partidos pasan a ser
+de uno solo. Si son dos personas, como dos hermanos, dejalo así.
+
 ### La ficha de un jugador
 
 Tocá el nombre de un jugador en **Jugadores**, en **Inicio** o en el boxscore de un partido y se abre su ficha:

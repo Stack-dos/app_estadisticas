@@ -125,17 +125,20 @@ function Plantel({ club, busqueda }: ListaProps) {
     },
   ];
   return (
-    <TablaDatos
-      nombre="Jugadores del club"
-      columnas={columnas}
-      filas={plantel.filter((jugador) => coincide(jugador.nombre_completo, busqueda))}
-      clave={(jugador) => jugador.id}
-      vacio={{
-        mensaje: plantel.length
-          ? SIN_COINCIDENCIAS
-          : "Este club todavía no tiene jugadores. Cargá el primero con «Nuevo jugador».",
-      }}
-    />
+    <>
+      <PosiblesDuplicados club={club} soloDelClub />
+      <TablaDatos
+        nombre="Jugadores del club"
+        columnas={columnas}
+        filas={plantel.filter((jugador) => coincide(jugador.nombre_completo, busqueda))}
+        clave={(jugador) => jugador.id}
+        vacio={{
+          mensaje: plantel.length
+            ? SIN_COINCIDENCIAS
+            : "Este club todavía no tiene jugadores. Cargá el primero con «Nuevo jugador».",
+        }}
+      />
+    </>
   );
 }
 

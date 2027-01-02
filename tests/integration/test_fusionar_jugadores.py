@@ -163,3 +163,21 @@ def test_sugiere_los_que_se_llaman_igual_salvo_que_hayan_jugado_juntos(repo, par
     assert ids() == {frozenset(par), frozenset((par[0], tercero)), frozenset((par[1], tercero))}
     jugar(*par)
     assert ids() == {frozenset((par[0], tercero)), frozenset((par[1], tercero))}
+
+
+def test_los_parecidos_se_sugieren_solo_dentro_del_mismo_club(repo, crear_jugador, jugar):
+    def en_club(nombre: str, id_club: int | None) -> int:
+        id_jugador = repo.guardar(crear_jugador(nombre=nombre, apellido="Sauce")).idJugador
+        if id_club:
+            repo.link_to_club(JugadorClub("2026-01-01", None, id_jugador, id_club))
+        return id_jugador
+
+    corto, completo = en_club("Rami", 1), en_club("RAMIRO", 1)
+    en_club("RAMIRO IVO", 2)  # otro club
+    en_club("Ramiro Jose", None)  # dos sin club no son "del mismo club"
+    en_club("Ramiro Luis", None)
+    duplicados = ListarJugadoresDuplicadosUseCase(repo)
+
+    assert [{d.uno.id, d.otro.id} for d in duplicados.ejecutar()] == [{corto, completo}]
+    jugar(corto, completo)
+    assert duplicados.ejecutar() == []

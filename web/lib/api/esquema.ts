@@ -308,7 +308,7 @@ export interface paths {
         };
         /**
          * Listar Duplicados
-         * @description Pares de jugadores que se llaman igual y podrian ser la misma persona.
+         * @description Pares que podrian ser la misma persona: se llaman igual o, dentro de un mismo club, parecido.
          */
         get: operations["listar_duplicados"];
         put?: never;
@@ -1681,7 +1681,7 @@ export interface components {
         };
         /**
          * ParDuplicadoDTO
-         * @description Sale de ListarJugadoresDuplicadosUseCase: dos jugadores que se llaman igual (US-234).
+         * @description Sale de ListarJugadoresDuplicadosUseCase: dos jugadores que podrian ser el mismo (US-234).
          */
         ParDuplicadoDTO: {
             uno: components["schemas"]["JugadorConClubDTO"];

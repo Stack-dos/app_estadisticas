@@ -39,7 +39,7 @@ class JugadorConClubDTO:
 
 @dataclass
 class ParDuplicadoDTO:
-    """Sale de ListarJugadoresDuplicadosUseCase: dos jugadores que se llaman igual (US-234)."""
+    """Sale de ListarJugadoresDuplicadosUseCase: dos jugadores que podrian ser el mismo (US-234)."""
 
     uno: JugadorConClubDTO
     otro: JugadorConClubDTO
