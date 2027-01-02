@@ -22,7 +22,7 @@ CLEAR_SQL = os.path.join(RUTA_SRC, "infraestructura", "persistencia", "sql", "li
 FRONT_DIR = os.path.join(RUTA_SRC, "front") if hasattr(sys, "frozen") else os.path.join(RUTA_SRC, "..", "web", "out")
 
 # Datos del usuario: en Windows, C:\Users\<usuario>\.statspro\; en Linux, /home/<usuario>/.statspro/
-# STATSPRO_DATOS usa otra carpeta: con eso `make app` prueba sobre una copia
+# STATSPRO_DATOS usa otra carpeta: con eso `make app_copia` prueba sobre una copia
 DATOS_DIR = os.environ.get("STATSPRO_DATOS") or os.path.join(os.path.expanduser("~"), ".statspro")
 DB_FILE = os.path.join(DATOS_DIR, "estadisticas.db")
 LOG_DIR = os.path.join(DATOS_DIR, "logs")

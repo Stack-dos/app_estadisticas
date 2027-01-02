@@ -10,12 +10,20 @@ from typing import NamedTuple
 
 from aplicacion.dtos.ingest_dto import EquipoPlanillaDTO, FilaPlanillaDTO, PlanillaPartidoDTO
 from dominio.exceptions import FormatoArchivoInvalidoError
-from infraestructura.ingest.listado_jugadores import PARTES_TITULO, limpiar, partir_titulo
+from infraestructura.ingest.listado_jugadores import SEPARADOR_TITULO, limpiar, partir_titulo
 from utils import normalizar_texto
 
 INICIO_TITULO = "Estadísticas"
 SEPARADOR_CLUBES = " vs "
-FORMATO_TITULO = "Estadísticas - LOCAL vs VISITANTE - CATEGORÍA - CIUDAD - COMPETENCIA - TEMPORADA - ORGANIZADOR - AÑO"
+# Los datos que siguen a los clubes, en orden. Para aceptar otra variante se agrega aca y se suma su test.
+# shortcut: se distinguen por la cantidad de datos; si dos tienen la misma, hace falta otra condicion.
+FORMATOS_TITULO = (
+    ("categoria", "ciudad", "competencia", "temporada", "organizador", "anio"),
+    ("categoria", "competencia", "temporada", "organizador", "anio"),  # ligas provinciales (2026)
+)
+FORMATO_TITULO = (
+    "Estadísticas - LOCAL vs VISITANTE - CATEGORÍA - CIUDAD (opcional) - COMPETENCIA - TEMPORADA - ORGANIZADOR - AÑO"
+)
 ERROR_SIN_TITULO = f"No se encontró el título de la planilla (debe empezar con '{INICIO_TITULO}')."
 
 # Las dos filas que encabezan el bloque de cada equipo. Se exigen completas y en orden porque `A/I` se repite
@@ -90,7 +98,7 @@ def es_inicio_titulo(texto: str) -> bool:
 
 
 class TituloPlanilla(NamedTuple):
-    """Los 8 datos del titulo de la planilla, tal cual el archivo los nombra."""
+    """Los datos del titulo de la planilla, tal cual el archivo los nombra. `ciudad` es "" si no la trae."""
 
     local: str
     visitante: str
@@ -102,22 +110,48 @@ class TituloPlanilla(NamedTuple):
     anio: str
 
 
-def separar_titulo(titulo: str) -> TituloPlanilla:
+def separar_titulo(titulo: str, clubes: tuple[str, str]) -> TituloPlanilla:
     """
     Separa el titulo de la planilla en sus datos.
 
+    Los clubes se buscan por su nombre y no cortando por guiones: el nombre puede traer uno (`TIRO - Morteros`).
+
+    Args:
+        titulo (str): El titulo entero.
+        clubes (tuple[str, str]): Los nombres de los dos bloques, en cualquier orden. El titulo dice cual es el local.
+
     Raises:
-        FormatoArchivoInvalidoError: Si el titulo no tiene las 8 partes, no empieza con `Estadísticas`, le falta
-            un dato o no nombra a dos clubes separados por ` vs `.
+        FormatoArchivoInvalidoError: Si el titulo no empieza con `Estadísticas`, no nombra a esos dos clubes
+            separados por ` vs ` o lo que sigue no es ninguno de los `FORMATOS_TITULO`.
     """
-    partes = partir_titulo(titulo)
-    inicio = normalizar_texto(partes[0]) == normalizar_texto(INICIO_TITULO)
-    if len(partes) == PARTES_TITULO and inicio and "" not in partes:
-        clubes = partes[1].split(SEPARADOR_CLUBES)
-        if len(clubes) == 2:
-            return TituloPlanilla(*clubes, *partes[2:])
+    inicio, _, resto = _emparejar_guiones(titulo).partition(SEPARADOR_TITULO)
+    if normalizar_texto(inicio) == normalizar_texto(INICIO_TITULO):
+        local, visitante, datos = _separar_clubes(resto, clubes)
+        for formato in FORMATOS_TITULO:
+            # El año evita tomar por otro formato a un titulo cortado, que tambien tiene un dato menos
+            if len(datos) == len(formato) and "" not in datos and datos[-1].isdecimal():
+                campos = {"ciudad": ""} | dict(zip(formato, datos, strict=True))
+                return TituloPlanilla(local=local, visitante=visitante, **campos)
     raise FormatoArchivoInvalidoError(
         f"El título de la planilla no tiene el formato esperado ({FORMATO_TITULO}). Se leyó: '{limpiar(titulo)}'."
+    )
+
+
+def _emparejar_guiones(texto: str) -> str:
+    """Deja todos los guiones que separan con un espacio de cada lado: `TIRO- Morteros` -> `TIRO - Morteros`."""
+    return SEPARADOR_TITULO.join(partir_titulo(texto))
+
+
+def _separar_clubes(resto: str, clubes: tuple[str, str]) -> tuple[str, str, list[str]]:
+    """Devuelve el local, el visitante y los datos que siguen. `resto` es el titulo sin `Estadísticas`."""
+    for local, visitante in (clubes, clubes[::-1]):
+        cruce = f"{_emparejar_guiones(local)}{SEPARADOR_CLUBES}{_emparejar_guiones(visitante)}{SEPARADOR_TITULO}"
+        # Dos bloques del mismo club no son un partido, aunque el titulo diga lo mismo
+        if local != visitante and resto.startswith(cruce):
+            return local, visitante, resto.removeprefix(cruce).split(SEPARADOR_TITULO)
+    leidos = "' y '".join(clubes)
+    raise FormatoArchivoInvalidoError(
+        f"Los equipos de la planilla ('{leidos}') no son los del título. Se leyó: '{resto}'."
     )
 
 
@@ -271,21 +305,16 @@ def armar_equipo(club: str, filas: Iterable[Sequence[str]], marca_titulares: boo
     raise FormatoArchivoInvalidoError(f"No se encontró la fila '{NOMBRE_TOTALES}' de '{club}'.")
 
 
-def armar_planilla(titulo: str, equipos: Sequence[EquipoPlanillaDTO]) -> PlanillaPartidoDTO:
+def armar_planilla(titulo: str, equipos: tuple[EquipoPlanillaDTO, EquipoPlanillaDTO]) -> PlanillaPartidoDTO:
     """
     Junta el titulo con los dos equipos. El titulo dice cual es el local: no importa el orden de los bloques.
 
     Raises:
         FormatoArchivoInvalidoError: Si el titulo no tiene el formato o si los equipos no son los que nombra.
     """
-    datos = separar_titulo(titulo)
+    primero, segundo = equipos
+    datos = separar_titulo(titulo, (primero.club, segundo.club))
     por_club = {equipo.club: equipo for equipo in equipos}
-    # El largo descarta un club contra si mismo: los dos bloques quedarian en la misma clave
-    if len(por_club) != 2 or set(por_club) != {datos.local, datos.visitante}:
-        leidos = "' y '".join(equipo.club for equipo in equipos)
-        raise FormatoArchivoInvalidoError(
-            f"Los equipos de la planilla ('{leidos}') no son los del título ('{datos.local}' y '{datos.visitante}')."
-        )
     return PlanillaPartidoDTO(
         local=por_club[datos.local],
         visitante=por_club[datos.visitante],

@@ -56,7 +56,7 @@ def leer_planilla_pdf(ruta: Path) -> PlanillaPartidoDTO:
     primero = _leer_equipo(club, lineas)
     club = ["", *_leer_hasta_encabezados(lineas)][-1]
     segundo = _leer_equipo(club, lineas)
-    return armar_planilla(_unir_titulo(titulo), [primero, segundo])
+    return armar_planilla(_unir_titulo(titulo), (primero, segundo))
 
 
 def _leer_hasta_titulo(lineas: Iterator[str]) -> list[str]:

@@ -536,7 +536,7 @@ def test_sin_el_token_correcto_devuelve_401(api, autorizacion):
 monkeypatch.setattr("webview.start", _falla)
 ```
 
-La ventana real se prueba a mano con `make app`, que compila el front y abre la app sobre una copia de tus datos.
+La ventana real se prueba a mano con `make app`, que compila el front y abre la app con tus datos reales. `make app_copia` hace lo mismo sobre una copia.
 
 ### 9.5 De punta a punta (E2E) con una base temporal
 
