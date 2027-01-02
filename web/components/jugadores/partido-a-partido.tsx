@@ -22,13 +22,14 @@ export function PartidoAPartido({ partidos }: { partidos: readonly PartidoJugado
   const maximo = Math.max(...valores, 1); // si no sumo en ningun partido no se divide por cero
   const promedio = valores.reduce((suma, valor) => suma + valor, 0) / valores.length;
   return (
-    <section className="space-y-3 rounded-xl bg-card p-6">
+    <section className="min-w-0 space-y-3 rounded-xl bg-card p-6">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
         <h2 className="text-xl font-extrabold">Partido a partido</h2>
         <Opciones nombre="Qué mostrar en el gráfico" opciones={RUBROS} elegida={rubro} alElegir={setRubro} />
       </div>
-      <div className="overflow-x-auto p-1">
-        <div className="relative min-w-fit">
+      {/* Al reves, para que si no entran todos se vean primero los mas nuevos */}
+      <div className="flex flex-row-reverse overflow-x-auto p-1">
+        <div className="relative min-w-fit flex-1">
           {/* Va primero para quedar atras: por encima tacharia los numeros */}
           <div
             aria-hidden
