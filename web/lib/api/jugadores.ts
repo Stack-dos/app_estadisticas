@@ -6,7 +6,7 @@ import { api, pedir } from "@/lib/api/cliente";
 import { clavePlantel } from "@/lib/api/clubes";
 import type { ErrorApi } from "@/lib/api/errores";
 import type { components } from "@/lib/api/esquema";
-import type { FilaBoxscore } from "@/lib/api/partidos";
+import { claveLideres, type FilaBoxscore } from "@/lib/api/partidos";
 
 export type Jugador = components["schemas"]["JugadorDTO"];
 export type JugadorConClub = components["schemas"]["JugadorConClubDTO"];
@@ -25,7 +25,7 @@ export function useTodosLosJugadores() {
   return useSWR<JugadorConClub[], ErrorApi>(CLAVE_TODOS, pedirTodos);
 }
 
-/** Los pares que se llaman igual y podrian ser la misma persona. */
+/** Los pares que se llaman igual o parecido, y podrian ser la misma persona. */
 export function useDuplicados() {
   return useSWR<ParDuplicado[], ErrorApi>(CLAVE_DUPLICADOS, () => pedir(api.GET(CLAVE_DUPLICADOS)));
 }
@@ -65,7 +65,9 @@ export function useAccionesJugadores(idClub: number) {
 
   async function guardar(respuesta: Promise<{ data?: unknown }>): Promise<void> {
     await pedir(respuesta);
-    await Promise.all([mutate(clavePlantel(idClub)), mutate(CLAVE_TODOS), mutate(CLAVE_DUPLICADOS)]);
+    // Los lideres tambien: al fusionar, los partidos de uno pasan al otro
+    const claves = [clavePlantel(idClub), claveLideres(idClub), CLAVE_TODOS, CLAVE_DUPLICADOS];
+    await Promise.all(claves.map((clave) => mutate(clave)));
   }
 
   return {

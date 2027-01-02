@@ -6,7 +6,6 @@ import { type ReactNode, useState } from "react";
 import { AvisoError } from "@/components/aviso-error";
 import { Campo } from "@/components/campo";
 import { Dialogo } from "@/components/dialogo";
-import { Tarjeta } from "@/components/tarjeta";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,19 +20,26 @@ import {
 } from "@/lib/api/jugadores";
 import { cantidad, coincide } from "@/lib/texto";
 
-/** Los pares que se llaman igual, para unirlos sin buscarlos a mano (US-234). Si no hay, no ocupa lugar. */
-export function PosiblesDuplicados({ club }: { club: Club }) {
-  const { data: pares, error, mutate } = useDuplicados();
+/**
+ * Los pares que podrian ser la misma persona, para unirlos sin buscarlos a mano (US-234). Empieza cerrado, asi no
+ * empuja la tabla, y si no hay ninguno no ocupa lugar.
+ */
+export function PosiblesDuplicados({ club, soloDelClub = false }: { club: Club; soloDelClub?: boolean }) {
+  const { data, error, mutate } = useDuplicados();
   if (error) {
     return <AvisoError titulo="No se pudieron buscar duplicados" error={error} alReintentar={() => void mutate()} />;
   }
+  const pares = data?.filter(({ uno, otro }) => !soloDelClub || [uno.club, otro.club].includes(club.nombre));
   if (!pares?.length) return null;
   return (
-    <Tarjeta titulo="Posibles duplicados">
-      <p className="text-muted-foreground">
-        Se llaman igual. Si son la misma persona, fusionalos para que sus partidos sumen juntos.
-      </p>
-      <ul className="space-y-2.5">
+    <details className="rounded-xl bg-card">
+      <summary className="cursor-pointer rounded-xl p-6 transition-colors hover:bg-muted">
+        <h2 className="inline text-xl font-extrabold">Posibles duplicados ({pares.length})</h2>
+        <p className="mt-1 text-muted-foreground">
+          Se llaman igual o parecido. Si son la misma persona, fusionalos para que sus partidos sumen juntos.
+        </p>
+      </summary>
+      <ul className="space-y-2.5 px-6 pt-2 pb-6">
         {pares.map(({ uno, otro }) => (
           <li
             key={`${uno.id}-${otro.id}`}
@@ -57,7 +63,7 @@ export function PosiblesDuplicados({ club }: { club: Club }) {
           </li>
         ))}
       </ul>
-    </Tarjeta>
+    </details>
   );
 }
 

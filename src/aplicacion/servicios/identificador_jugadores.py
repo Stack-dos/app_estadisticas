@@ -9,6 +9,7 @@ confirmar.
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 
 from dominio.entidades.jugador import Jugador
 from dominio.exceptions import DatoInvalidoError
@@ -83,6 +84,7 @@ def clave_texto(texto: str) -> str:
 def clave_nombre(nombre: str, apellido: str) -> str:
     """
     La unica regla de "es el mismo nombre" de la app: dos jugadores con la misma clave se llaman igual.
+    Para sugerir, sin decidir, esta `se_parecen`.
 
     La usan la identificacion de listados (US-211), la importacion de listas (US-212) y la carga de partido.
 
@@ -94,6 +96,42 @@ def clave_nombre(nombre: str, apellido: str) -> str:
         str: `apellido|nombre`, cada parte pasada por `clave_texto`.
     """
     return f"{clave_texto(apellido)}|{clave_texto(nombre)}"
+
+
+def _palabras(texto: str) -> list[str]:
+    return clave_texto(texto).replace("-", " ").split()
+
+
+def _casi_igual(una: str, otra: str) -> bool:
+    """La misma palabra, o con una letra cambiada. Las cortas van exactas: `Luis` y `Luz` son otros nombres."""
+    return una == otra or (min(len(una), len(otra)) >= 5 and SequenceMatcher(None, una, otra).ratio() >= 0.8)
+
+
+def _mismo_nombre_de_pila(uno: str, otro: str) -> bool:
+    """Casi igual, o uno es el comienzo del otro: `Rami` y `Ramiro`."""
+    return _casi_igual(uno, otro) or (min(len(uno), len(otro)) >= 3 and (uno.startswith(otro) or otro.startswith(uno)))
+
+
+def se_parecen(uno: Jugador, otro: Jugador) -> bool:
+    """
+    Dice si dos nombres podrian ser de la misma persona, uno corto y el otro completo o con un error de tipeo.
+
+    Es para sugerir: dos hermanos tambien se pueden parecer. Solo tiene sentido dentro de un mismo club.
+
+    Args:
+        uno (Jugador): Un jugador.
+        otro (Jugador): El otro.
+
+    Returns:
+        bool: True si todas las palabras del apellido mas corto estan en el otro, y coincide algun nombre de pila.
+            P. ej. `Rami Sauce` y `RAMIRO SAUCE`, o `Dante Algarobo` y `DANTE LUIS ALGARROBO`.
+    """
+    corto, largo = sorted((_palabras(uno.apellido), _palabras(otro.apellido)), key=len)
+    return (
+        bool(corto)
+        and all(any(_casi_igual(a, b) for b in largo) for a in corto)
+        and any(_mismo_nombre_de_pila(a, b) for a in _palabras(uno.nombre) for b in _palabras(otro.nombre))
+    )
 
 
 class IdentificadorJugadores:

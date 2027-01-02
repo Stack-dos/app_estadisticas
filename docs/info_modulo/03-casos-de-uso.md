@@ -547,7 +547,7 @@ Ejemplo: al cargar un partido se escribió «Pezca». En «Mis clubes → Clubes
 | `EditarJugadorUseCase` | `editar_jugador.py` | `EditarJugadorDTO` | `JugadorDTO \| None` | Corrige nombre, apellido y año de nacimiento |
 | `EliminarJugadorUseCase` | `eliminar_jugador.py` | `id_jugador: int` | `bool` | Lo elimina si no tiene partidos ni está en listas |
 | `BuscarJugadoresPorNombreUseCase` | `buscar_jugadores_por_nombre.py` | `texto: str` | `list[JugadorDTO]` | Busca en todos los clubes |
-| `ListarJugadoresDuplicadosUseCase` | `listar_jugadores_duplicados.py` | _(nada)_ | `list[ParDuplicadoDTO]` | Los pares que se llaman igual y nunca jugaron el mismo partido |
+| `ListarJugadoresDuplicadosUseCase` | `listar_jugadores_duplicados.py` | _(nada)_ | `list[ParDuplicadoDTO]` | Los pares que se llaman igual o, en el mismo club, parecido (`se_parecen`). Nunca los que jugaron el mismo partido |
 | `FusionarJugadoresUseCase` | `fusionar_jugadores.py` | `id_queda`, `id_absorbido` | `JugadorDTO` | Pasa partidos, vínculos y listas al que queda, y elimina al otro. `vista_previa()` dice antes qué va a pasar |
 
 ### 3.22 Importar y avisar de una versión nueva

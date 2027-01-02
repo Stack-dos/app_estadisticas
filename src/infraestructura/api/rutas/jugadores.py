@@ -50,7 +50,7 @@ def buscar_jugadores(texto: str, deps: Deps) -> list[JugadorDTO]:
 
 @router.get("/duplicados")
 def listar_duplicados(deps: Deps) -> list[ParDuplicadoDTO]:
-    """Pares de jugadores que se llaman igual y podrian ser la misma persona."""
+    """Pares que podrian ser la misma persona: se llaman igual o, dentro de un mismo club, parecido."""
     return deps.listar_jugadores_duplicados_uc.ejecutar()
 
 

@@ -26,9 +26,11 @@ export function usePartidos(idClub: number | null) {
   );
 }
 
+export const claveLideres = (idClub: number) => `/api/clubes/${idClub}/lideres`;
+
 /** Los totales de cada jugador del club, del que mas puntos promedia al que menos. Con `null` no pide nada. */
 export function useLideres(idClub: number | null) {
-  return useSWR<Lider[], ErrorApi>(idClub === null ? null : `/api/clubes/${idClub}/lideres`, () =>
+  return useSWR<Lider[], ErrorApi>(idClub === null ? null : claveLideres(idClub), () =>
     pedir(api.GET("/api/clubes/{id_club}/lideres", { params: { path: { id_club: idClub! } } })),
   );
 }
