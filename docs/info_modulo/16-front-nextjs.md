@@ -52,6 +52,9 @@ Cambiar de modo es cambiar el valor de los roles, y ninguna pantalla se entera.
 - **`cifra`** es la clase de los títulos y los números grandes: la misma Archivo, angosta y pesada, como en un tablero.
 - **`<Estadio>`** pone el estadio desenfocado de fondo. Es para pantallas de entrada y encabezados, no para trabajar
   encima. Queda oscuro también en modo claro: lleva la clase `dark`, y los roles valen para lo que tiene adentro.
+  - **`trasLaBarra`** lo extiende por detrás de la barra de arriba. La usan Inicio, el partido y la ficha del jugador.
+  - La barra marca con `data-arriba` si la página está arriba de todo. Con las dos cosas, `globals.css` la deja
+    transparente (`:has()`), y al bajar se vuelve sólida.
 - **Las animaciones** son de CSS. Si el sistema tiene "reducir movimiento", se apagan todas.
   - **`cascada`** hace entrar de a uno los bloques de una pantalla. La pone `<Pagina>` en el contenedor, y cada bloque se
     anima cuando aparece. Así se ve el contenido que llega de la API y no la espera.
@@ -118,12 +121,17 @@ bloquearía los pedidos (**CORS**). Los dos atienden solo a esta PC. **Usa la ba
 | Componente | Qué hace | Equivalente en Flet |
 |---|---|---|
 | `MarcoInterno` | menú, barra y contenido; sin sesión no muestra la pantalla | `crear_vista_interna` |
-| `BarraSuperior` | el menú, el club activo (un desplegable para cambiarlo o agregar otro), la guía, el modo y "Cerrar sesión". Queda fija arriba | `barra_superior.py` |
+| `BarraSuperior` | el menú, el club activo (un desplegable para cambiarlo o agregar otro), la guía, el modo y "Cerrar sesión". Queda fija arriba, y transparente sobre un estadio | `barra_superior.py` |
 | `Menu` | las secciones en pastillas, una por fila de `lib/destinos.ts` | `menu_lateral.py` |
 | `EscudoClub` | las iniciales del club: naranja el propio, lila el rival | el círculo de `clubes_screen.py` |
 | `NombreClub` | el escudo y el nombre de un equipo; el propio, en naranja | — |
 | `ListaPartidos` | los partidos como renglones de un tablero, por mes; el renglón entero es un link | `partidos_screen.py` |
 | `Pagina` | título, subtítulo, botones de la pantalla y márgenes | `crear_pagina` |
+| `PaginaConPortada` | lo mismo, con un estadio de lado a lado en lugar del título | — |
+| `Marcador` | el partido en el estadio: resultado, cuartos y acciones. Está en Inicio y en el partido | — |
+| `MejoresDelPartido` | quién hizo más puntos, rebotes y asistencias, y la mejor valoración | — |
+| `ResumenClub` y `PartidosAnteriores` | la racha, los promedios del club y sus últimos resultados | — |
+| `PortadaJugador` | el jugador en el estadio: número, promedios, puesto y compañeros | — |
 | `TablaDatos` | números a la derecha y la fila que responde al mouse | `tabla_datos.py` |
 | `Tarjeta` | un bloque con su título | `_tarjeta` |
 | `Dialogo` | una ventana chica sobre la pantalla | `ft.AlertDialog` |
@@ -137,7 +145,7 @@ bloquearía los pedidos (**CORS**). Los dos atienden solo a esta PC. **Usa la ba
 
 Con `make web` abierto, `/muestrario` los muestra juntos. No existe en la app compilada.
 
-**Agregar una pantalla:** crear `app/(interna)/<ruta>/page.tsx` con `<Pagina>` adentro. El menú y la barra ya vienen del
+**Agregar una pantalla:** crear `app/(interna)/<ruta>/page.tsx` con `<Pagina>` (o `<PaginaConPortada>`) adentro. El menú y la barra ya vienen del
 `layout.tsx` de esa carpeta; los paréntesis de `(interna)` agrupan sin aparecer en la dirección. Si va en el menú, se
 agrega su fila en `lib/destinos.ts`. Con `conClub: true`, esa sección lleva a "Mis clubes" si no hay un club activo.
 

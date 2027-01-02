@@ -1,8 +1,7 @@
 # Casos de uso (capa de aplicación)
 
-Esta guía describe los **18 casos de uso** de gestión y sesión que existen hoy en `src/aplicacion/casos_uso/` (los de autenticación, registro y login, están en la sección 7): qué DTO
-recibe cada uno, qué DTO devuelve, qué excepciones puede lanzar y, sobre todo, **qué hace paso a
-paso** dentro de `ejecutar()`.
+En la v1.2.0 hay **51 casos de uso** en `src/aplicacion/casos_uso/`. Esta guía explica paso a paso los de gestión, sesión y
+carga de partidos (sección 3), resume los demás (3.20 a 3.22) y dice qué pantalla usa cada uno (sección 7).
 
 Para el _por qué_ de esta capa (qué es un caso de uso, por qué son clases, qué es un DTO) ver
 [US103 en Profundidad](../context_ia/2026-08-17-us103-explicada-en-profundidad.md). Esta guía es la
@@ -26,11 +25,11 @@ flowchart LR
     UC -->|"DTO de salida<br/>o excepción de dominio"| UI
 ```
 
-### Convenciones que cumplen los 17 casos de uso
+### Convenciones que cumplen los casos de uso
 
 | Convención                              | Qué significa en la práctica                                                                                                                                                                                                                                                                  |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Clase con `ejecutar()`**              | Cada caso de uso es una clase con un único método público, `ejecutar()`.                                                                                                                                                                                                                      |
+| **Clase con `ejecutar()`**              | Cada caso de uso es una clase con un único método público, `ejecutar()`. Los que muestran antes de guardar tienen dos: `preview()` y `confirmar()` al importar, `vista_previa()` y `ejecutar()` al fusionar.                                                                                                                                                                                                                      |
 | **Repositorios por constructor**        | Reciben la **interfaz** (`ClubRepositorio`, `JugadorRepositorio`…), nunca la clase SQLite concreta. Así se pueden testear con un repositorio falso (AC2 de la US-103).                                                                                                                        |
 | **DTO de entrada y de salida**          | La interfaz nunca ve las entidades de dominio: entra un DTO y sale un DTO.                                                                                                                                    |
 | **`None` = no se pudo guardar**         | Si el repositorio devuelve `None`, el caso de uso devuelve `None`. El repositorio ya dejó el detalle del error en el log.                                                                                                                                                                     |
@@ -517,9 +516,8 @@ Qué hace, en orden (todo antes de tocar la base):
 5. **Cantidad y resultado (US-114):** como máximo 12 jugadores por equipo (`MAX_JUGADORES_PARTIDO`) y
    sin empate (en básquet no hay).
 6. **Cuartos:** si vienen, los dos equipos con la misma cantidad de períodos y cada suma igual a sus puntos.
-7. Llama **una vez** a `save_with_boxscore(partido, filas, cuartos, totales, alta_rival, club_rival_nuevo)`:
-   el club rival nuevo, el alta del rival, el partido, los boxscores, los cuartos y los totales van en la
-   misma transacción. Con `idPartido` el repositorio actualiza el partido y reemplaza sus filas (editar).
+7. Abre una `UnidadDeTrabajo`. Adentro crea al rival y lo que le falte con sus repositorios, y llama a
+   `save_with_boxscore(partido, filas, cuartos, totales)`. Todo va en la misma transacción: se guarda todo o nada. Con `idPartido` el repositorio actualiza el partido y reemplaza sus filas (editar).
 
 Ejemplo: Atenas (club activo) le gana a Pesca, que no tiene inscripción, y se carga el boxscore de Pesca
 con «Juan Rival». En una sola transacción se crean la inscripción de Pesca, su lista, el jugador Juan
@@ -540,6 +538,29 @@ partido siguiente, «JUAN rival» se reconoce y no se duplica.
 
 Ejemplo: al cargar un partido se escribió «Pezca». En «Mis clubes → Clubes rivales» se renombra a
 «Pesca» (aunque ya tenga partidos). Si se hubiera creado sin partidos, también se podría borrar.
+
+### 3.21 Jugadores: alta en un paso, corregir y fusionar (US-234 y US-238)
+
+| Caso de uso | Archivo | Entra | Sale | Qué hace |
+| --- | --- | --- | --- | --- |
+| `CrearJugadorEnClubUseCase` | `crear_jugador_en_club.py` | `CrearJugadorDTO`, `idClub`, `fechaDesde` | `JugadorDTO` | Crea al jugador y lo suma al club: las dos cosas o ninguna |
+| `EditarJugadorUseCase` | `editar_jugador.py` | `EditarJugadorDTO` | `JugadorDTO \| None` | Corrige nombre, apellido y año de nacimiento |
+| `EliminarJugadorUseCase` | `eliminar_jugador.py` | `id_jugador: int` | `bool` | Lo elimina si no tiene partidos ni está en listas |
+| `BuscarJugadoresPorNombreUseCase` | `buscar_jugadores_por_nombre.py` | `texto: str` | `list[JugadorDTO]` | Busca en todos los clubes |
+| `ListarJugadoresDuplicadosUseCase` | `listar_jugadores_duplicados.py` | _(nada)_ | `list[ParDuplicadoDTO]` | Los pares que se llaman igual y nunca jugaron el mismo partido |
+| `FusionarJugadoresUseCase` | `fusionar_jugadores.py` | `id_queda`, `id_absorbido` | `JugadorDTO` | Pasa partidos, vínculos y listas al que queda, y elimina al otro. `vista_previa()` dice antes qué va a pasar |
+
+### 3.22 Importar y avisar de una versión nueva
+
+| Caso de uso | Archivo | Qué hace |
+| --- | --- | --- |
+| `ImportarListaBuenaFeUseCase` | `importar_lista_buena_fe.py` | Carga el listado de jugadores de la CAB en una lista de buena fe (US-212) |
+| `ImportarPlanillaPartidoUseCase` | `importar_planilla_partido.py` | Carga una planilla: los dos clubes, sus listas, sus jugadores y el boxscore (US-216) |
+| `BuscarActualizacionUseCase` | `buscar_actualizacion.py` | Al abrir la app, decide si hay que avisar que salió una versión nueva |
+| `OmitirVersionUseCase` | `omitir_version.py` | Ese aviso no vuelve a aparecer hasta la versión siguiente |
+
+Los dos de importar trabajan igual. `preview()` lee el DTO y muestra qué es nuevo y qué hay que decidir, sin guardar nada.
+`confirmar()` recibe esas decisiones y guarda todo en una sola transacción.
 
 ## 4. DTOs
 
@@ -608,11 +629,11 @@ El armado de dependencias lo hace `armar_dependencias` de `infraestructura/compo
 ```python
 conexion = SQLiteManager(r.DB_FILE, r.MIGRATIONS_DIR, r.VISTA_SQL).connect()
 
-# Un repositorio: casos de uso 1, 2, 4, 6, 7, 8, 9, 10, 11, 12, 13, 16 y 17
+# Un repositorio
 caso_uso = RegistrarJugadorUseCase(SqliteJugadorRepositorio(conexion))
 jugador = caso_uso.ejecutar(CrearJugadorDTO(nombre="Manu", apellido="Ginobili", anioNacimiento=1977))
 
-# Dos repositorios: casos de uso 3, 5, 14 y 15
+# Dos repositorios
 caso_uso = InscribirClubEnCompetenciaUseCase(
     repo_competencia=SqliteCompetenciaRepositorio(conexion),
     repo_club=SqliteClubRepositorio(conexion),
@@ -622,68 +643,28 @@ caso_uso = InscribirClubEnCompetenciaUseCase(
 En un test se pasa un repositorio falso en lugar del SQLite: como el constructor recibe la interfaz, el
 caso de uso no se entera de la diferencia.
 
-## 7. Estado en la interfaz
+## 7. Qué pantalla usa cada uno
 
-La CLI se retiró en la US-105, y la GUI de Flet, en la US-242. Hoy el front de `web/` llama a estos casos de uso a través de la API
-(ver [15-api-local-fastapi.md](15-api-local-fastapi.md)). Las columnas "Pantalla en Flet" y "Estado" son historia: dicen qué pantalla de Flet
-los llevó y en qué historia. Los casos de uso siguientes ya están implementados y testeados.
+El front de `web/` los llama a través de la API (ver [15-api-local-fastapi.md](15-api-local-fastapi.md)). Antes los
+llamaban la CLI, retirada en la US-105, y la interfaz de Flet, retirada en la US-242.
 
-| Caso de uso                          | Pantalla en Flet                 | Estado                                                                                        |
-| ------------------------------------ | ------------------------------ | --------------------------------------------------------------------------------------------- |
-| `RegistrarEntrenadorUseCase`         | `RegistroScreen` (US-105)      | ✅ En Flet (US-105)                                                                          |
-| `LoginLocalUseCase`                  | `LoginScreen` (US-105)         | ✅ En Flet (US-105)                                                                          |
-| `RegistrarJugadorUseCase`            | `JugadoresScreen` (US-112)     | ✅ En Flet (US-112)                                                                          |
-| `CrearClubUseCase`                   | `ClubesScreen` (US-106)        | ✅ En Flet (US-106)                                                                          |
-| `VincularJugadorAClubUseCase`        | `JugadoresScreen` (US-112)     | ✅ En Flet (US-112)                                                                          |
-| `CrearCompetenciaUseCase`            | `CompetenciasScreen` (US-107)  | ✅ En Flet (US-107, recibe categorías al crear)                                             |
-| `InscribirClubEnCompetenciaUseCase`  | `InscripcionesScreen` (US-107) | ✅ En Flet (US-107, valida categoría habilitada)                                            |
-| `ListarClubesUsuarioUseCase`         | `ClubesScreen` (US-106)        | ✅ En Flet (US-106; el usuario sale de la sesión)                                            |
-| `ListarJugadoresClubUseCase`         | `ListaBuenaFeScreen` (US-107) / `JugadoresScreen` (US-112) | ✅ En `ListaBuenaFeScreen` (US-107); alta/baja en US-112           |
-| `ListarPartidosPorClubUseCase`       | `PartidosScreen` (US-112)      | ✅ En Flet (US-112)                                                                          |
-| `CambiarClubActivoUseCase`           | `ClubesScreen` (US-106)        | ✅ En Flet (US-106): "Usar este club" + `SessionManager.set_active_club`                    |
-| `RestaurarSesionUseCase`             | _(ninguna: al abrir la app)_   | ✅ US-106, lo llama `restaurar_sesion` (`composicion.py`)                                                   |
-| `CrearCategoriaUseCase`              | `CategoriasScreen` (US-113)    | ✅ En Flet (US-107; desde la US-113 en su propia pestaña)                                    |
-| `ListarCategoriasUseCase`            | `CompetenciasScreen` (US-107)  | ✅ En Flet (US-107)                                                                          |
-| `ListarCompetenciasUseCase`          | `CompetenciasScreen` (US-107)  | ✅ En Flet (US-107)                                                                          |
-| `ListarInscripcionesClubUseCase`     | `InscripcionesScreen` (US-107) | ✅ En Flet (US-107)                                                                          |
-| `AgregarJugadorAListaBuenaFeUseCase` | `ListaBuenaFeScreen` (US-107)  | ✅ En Flet (US-107)                                                                          |
-| `ListarListaBuenaFeUseCase`          | `ListaBuenaFeScreen` (US-107)  | ✅ En Flet (US-107)                                                                          |
-| `DesvincularJugadorDeClubUseCase`    | `JugadoresScreen` (US-112)     | ✅ En Flet (US-112)                                                                          |
-| `QuitarJugadorDeListaBuenaFeUseCase` | `ListaBuenaFeScreen` (US-107)  | ✅ En Flet (US-107)                                                                          |
+Los principales de cada una:
 
-**Categorías por competencia (US-107):** una competencia habilita las categorías que juega (tabla `competenciaCategoria`) y solo se puede inscribir un club en una categoría habilitada:
-
-| Caso de uso                              | Pantalla en Flet                 | Estado                                                                 |
-| ---------------------------------------- | ------------------------------ | ---------------------------------------------------------------------- |
-| `HabilitarCategoriaEnCompetenciaUseCase` | `CompetenciasScreen` (US-107)  | ✅ En Flet: botón «Categorías» de cada fila (US-113)                 |
-| `ListarCategoriasDeCompetenciaUseCase`   | `InscripcionesScreen` (US-107) | ✅ En Flet (US-107)                                                  |
-| `QuitarCategoriaDeCompetenciaUseCase`    | `CompetenciasScreen` (US-107)  | ✅ En Flet (US-107; rechaza si hay clubes inscriptos)                |
-| `CambiarCategoriasDeCompetenciaUseCase`  | _(API, US-239)_                | Habilita y quita varias en un solo pedido, todo o nada                 |
-| `CrearCompetenciaUseCase`                | `CompetenciasScreen` (US-107)  | ✅ Extendido y en Flet (US-107): recibe las categorías al crear      |
-| `InscribirClubEnCompetenciaUseCase`      | `InscripcionesScreen` (US-107) | ✅ Extendido y en Flet (US-107): rechaza una categoría no habilitada |
-| `EliminarCompetenciaUseCase`             | `CompetenciasScreen` (US-107)  | ✅ En Flet (US-107; rechaza si tiene inscripciones o partidos)       |
-| `EliminarCategoriaUseCase`               | `CategoriasScreen` (US-113)    | ✅ En Flet (rechaza si está en uso en alguna competencia)            |
-| `EliminarInscripcionUseCase`             | `InscripcionesScreen` / `ListaBuenaFeScreen` (US-107) | ✅ En Flet (US-107; borra también su lista 1:1 si no hay partidos) |
-| `VaciarListaBuenaFeUseCase`              | `ListaBuenaFeScreen` (US-107)  | ✅ En Flet (US-107; quita todos los jugadores de la lista)           |
-
-**Partidos (US-108, rehecha en la US-113, edición y rivales en la US-114):**
-
-| Caso de uso                             | Pantalla en Flet                            | Estado                                                                    |
-| --------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------- |
-| `CargarPartidoUseCase`                  | `CargaPartidoScreen`                      | ✅ En Flet: boxscore propio + totales o boxscore del rival (sección 3.19) |
-| `ObtenerBoxscorePartidoUseCase`         | `PartidosScreen` (US-112)                 | ✅ En Flet: detalle del partido                                          |
-| `ObtenerTotalesPartidoUseCase`          | `PartidosScreen` (US-113)                 | ✅ En Flet: tabla «Totales por equipo» del detalle                       |
-| `ListarLideresClubUseCase`              | `InicioScreen` (US-113)                   | ✅ Totales de cada jugador del club; el front arma los rankings de Inicio |
-| `ObtenerBoxscoreJugadorUseCase`         | `/jugadores/ver` (US-408)                 | ✅ Ficha del jugador; nunca estuvo en Flet                                |
-| `AgregarJugadoresAListaBuenaFeUseCase`  | `ListaBuenaFeScreen` (US-113)             | ✅ En Flet: alta masiva con casillas                                     |
-| `ListarClubesUseCase`                   | `CargaPartidoScreen`                      | ✅ En Flet: opciones del rival                                           |
-| `ObtenerPartidoUseCase`                 | `CargaPartidoScreen` (US-114)             | ✅ En Flet: «Editar partido» llega con lo guardado                       |
-| `EliminarPartidoUseCase`                | `PartidosScreen` (US-114)                 | ✅ En Flet: «Eliminar partido» con confirmación                          |
-| `ListarClubesRivalesUseCase`            | `ClubesScreen` (US-114)                   | ✅ En Flet: sección «Clubes rivales»                                     |
-| `RenombrarClubUseCase`                  | `ClubesScreen` (US-114)                   | ✅ En Flet: diálogo «Renombrar club rival»                               |
-| `EliminarClubUseCase`                   | `ClubesScreen` (US-114)                   | ✅ En Flet: solo rivales sin partidos                                    |
-| `AgregarJugadoresAListaBuenaFeUseCase`  | `InscripcionesScreen` (US-114)            | ✅ También al inscribirse: «Agregar todo el plantel a la lista»            |
-| `ListarJugadoresTodosUseCase`           | `JugadoresScreen` (US-114)                | ✅ En Flet: «En todos los clubes» y en qué club está un homónimo         |
+| Pantalla | Casos de uso |
+| --- | --- |
+| `/registro` y `/login` | `RegistrarEntrenadorUseCase`, `LoginLocalUseCase` |
+| _(al abrir la app)_ | `RestaurarSesionUseCase`, `BuscarActualizacionUseCase`, `OmitirVersionUseCase` |
+| Barra de arriba | `ListarClubesUsuarioUseCase`, `CambiarClubActivoUseCase` |
+| `/inicio` | `ListarPartidosPorClubUseCase`, `ObtenerPartidoUseCase`, `ListarLideresClubUseCase` |
+| `/clubes` | `CrearClubUseCase`, `ListarClubesUsuarioUseCase`, `CambiarClubActivoUseCase`, `ListarClubesRivalesUseCase`, `RenombrarClubUseCase`, `EliminarClubUseCase` |
+| `/jugadores` | `ListarJugadoresClubUseCase`, `ListarLideresClubUseCase`, `ListarJugadoresTodosUseCase`, `CrearJugadorEnClubUseCase`, `VincularJugadorAClubUseCase`, `BuscarJugadoresPorNombreUseCase`, `EditarJugadorUseCase`, `DesvincularJugadorDeClubUseCase`, `EliminarJugadorUseCase`, `ListarJugadoresDuplicadosUseCase`, `FusionarJugadoresUseCase` |
+| `/jugadores/ver` | `ListarJugadoresTodosUseCase`, `ObtenerBoxscoreJugadorUseCase`, `ListarPartidosPorClubUseCase`, `ListarLideresClubUseCase` |
+| `/partidos` | `ListarPartidosPorClubUseCase`, `ListarClubesUseCase` |
+| `/partidos/ver` | `ObtenerPartidoUseCase`, `ObtenerBoxscorePartidoUseCase`, `ObtenerTotalesPartidoUseCase`, `EliminarPartidoUseCase` |
+| `/partidos/cargar` y `/partidos/editar` | `CargarPartidoUseCase`, `ObtenerPartidoUseCase`, `ListarClubesUseCase`, `ListarInscripcionesClubUseCase`, `ListarListaBuenaFeUseCase` |
+| `/partidos/importar` | `ImportarPlanillaPartidoUseCase` |
+| `/competencias` y `/categorias` | `CrearCompetenciaUseCase`, `ListarCompetenciasUseCase`, `CambiarCategoriasDeCompetenciaUseCase`, `ListarCategoriasDeCompetenciaUseCase`, `EliminarCompetenciaUseCase`, `CrearCategoriaUseCase`, `ListarCategoriasUseCase`, `EliminarCategoriaUseCase` |
+| `/inscripciones` y `/listas` | `InscribirClubEnCompetenciaUseCase`, `ListarInscripcionesClubUseCase`, `EliminarInscripcionUseCase`, `ListarListaBuenaFeUseCase`, `AgregarJugadoresAListaBuenaFeUseCase`, `QuitarJugadorDeListaBuenaFeUseCase`, `VaciarListaBuenaFeUseCase`, `ImportarListaBuenaFeUseCase` |
 
 Cómo abrir la aplicación y qué se puede hacer hoy: [RUNBOOK](../../RUNBOOK.md). Cómo está armada la interfaz:
 [16-front-nextjs.md](16-front-nextjs.md) y [15-api-local-fastapi.md](15-api-local-fastapi.md).
