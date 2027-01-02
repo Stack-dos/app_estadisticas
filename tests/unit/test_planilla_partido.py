@@ -13,6 +13,7 @@ from infraestructura.ingest.planilla_partido import (
     separar_titulo,
 )
 
+CLUBES = ("CLUB A", "CLUB B")
 TITULO = "Estadísticas - CLUB A vs CLUB B - U13MX - CORDOBA - ASOCIACIÓN - 2026 - CABB - 2025"
 
 
@@ -48,7 +49,7 @@ def test_rechaza_tiros_con_otro_formato(texto):
 
 
 def test_separa_el_titulo():
-    titulo = separar_titulo(TITULO)
+    titulo = separar_titulo(TITULO, CLUBES)
 
     assert (titulo.local, titulo.visitante) == ("CLUB A", "CLUB B")
     assert (titulo.categoria, titulo.ciudad, titulo.competencia) == ("U13MX", "CORDOBA", "ASOCIACIÓN")
@@ -56,9 +57,9 @@ def test_separa_el_titulo():
 
 
 def test_limpia_los_espacios_de_mas_del_titulo():
-    assert separar_titulo("  " + TITULO.replace(" vs ", "  vs   ").replace("U13MX", " U13MX ")) == separar_titulo(
-        TITULO
-    )
+    con_espacios = "  " + TITULO.replace(" vs ", "  vs   ").replace("U13MX", " U13MX ")
+
+    assert separar_titulo(con_espacios, CLUBES) == separar_titulo(TITULO, CLUBES)
 
 
 @pytest.mark.parametrize(
@@ -71,13 +72,40 @@ def test_limpia_los_espacios_de_mas_del_titulo():
     ],
 )
 def test_acepta_las_variantes_de_titulo_de_los_excel_de_la_cabb(titulo):
-    assert separar_titulo(titulo) == separar_titulo(TITULO)
+    assert separar_titulo(titulo, CLUBES) == separar_titulo(TITULO, CLUBES)
 
 
 def test_un_guion_pegado_de_los_dos_lados_es_parte_del_dato():
-    titulo = separar_titulo(TITULO.replace("CLUB A", "MACABI-NOAR"))
+    titulo = separar_titulo(TITULO.replace("CLUB A", "MACABI-NOAR"), ("MACABI-NOAR", "CLUB B"))
 
     assert titulo.local == "MACABI-NOAR"
+
+
+@pytest.mark.parametrize(
+    ("local", "visitante"),
+    [
+        ("9 DE JULIO - Las Perdices", "EL CEIBO - San Francisco"),
+        ("9 DE JULIO - Las Perdices", "CULTURAL ARROYITO"),
+        ("CULTURAL ARROYITO", "9 DE JULIO - Las Perdices"),
+    ],
+)
+@pytest.mark.parametrize("al_reves", [False, True])
+def test_lee_el_titulo_de_las_ligas_provinciales(local, visitante, al_reves):
+    """El club trae su ciudad separada por un guion y el titulo no tiene el dato CIUDAD."""
+    clubes = (visitante, local) if al_reves else (local, visitante)
+    texto = f"Estadísticas - {local} vs {visitante} - U13F - FEDERACIÓN- Ligas Prov. de Clubes 2026 - CABB - 2026"
+
+    titulo = separar_titulo(texto, clubes)
+
+    assert (titulo.local, titulo.visitante) == (local, visitante)
+    assert (titulo.categoria, titulo.ciudad, titulo.competencia) == ("U13F", "", "FEDERACIÓN")
+    assert (titulo.temporada, titulo.organizador, titulo.anio) == ("Ligas Prov. de Clubes 2026", "CABB", "2026")
+
+
+def test_el_guion_del_club_puede_tener_otros_espacios_en_el_titulo():
+    titulo = separar_titulo(TITULO.replace("CLUB A", "TIRO- Morteros"), ("TIRO - Morteros", "CLUB B"))
+
+    assert titulo.local == "TIRO - Morteros"
 
 
 @pytest.mark.parametrize(
@@ -87,16 +115,28 @@ def test_un_guion_pegado_de_los_dos_lados_es_parte_del_dato():
         TITULO.replace("Estadísticas", "Jugadores"),
         TITULO.removesuffix(" - 2025"),
         TITULO + " - OTRO",
+        TITULO.removesuffix(" - CABB - 2025"),
         TITULO.replace("U13MX", " "),
-        TITULO.replace(" vs ", " "),
-        TITULO.replace("CLUB A vs", "vs"),
-        TITULO.replace("vs CLUB B", "vs"),
-        TITULO.replace("CLUB B", "CLUB B vs CLUB C"),
     ],
 )
 def test_rechaza_un_titulo_con_otro_formato(titulo):
     with pytest.raises(FormatoArchivoInvalidoError, match="título de la planilla"):
-        separar_titulo(titulo)
+        separar_titulo(titulo, CLUBES)
+
+
+@pytest.mark.parametrize(
+    "titulo",
+    [
+        TITULO.replace(" vs ", " "),
+        TITULO.replace("CLUB A vs", "vs"),
+        TITULO.replace("vs CLUB B", "vs"),
+        TITULO.replace("CLUB B", "CLUB B vs CLUB C"),
+        TITULO.replace("CLUB B", "CLUB BB"),
+    ],
+)
+def test_rechaza_un_titulo_que_no_nombra_a_los_dos_clubes(titulo):
+    with pytest.raises(FormatoArchivoInvalidoError, match=r"'CLUB A' y 'CLUB B'.*no son los del título"):
+        separar_titulo(titulo, CLUBES)
 
 
 @pytest.mark.parametrize("texto", ["", "-1", "1.5", "1/8", "abc"])

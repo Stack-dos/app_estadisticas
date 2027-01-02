@@ -5,6 +5,7 @@ significa cada celda lo resuelve `armar_fila`, que se comparte con el lector del
 """
 
 from collections.abc import Iterable, Iterator
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -36,15 +37,33 @@ def leer_planilla_excel(ruta: Path) -> PlanillaPartidoDTO:
         # Un solo iterador que se va consumiendo: el titulo, el primer equipo y el segundo
         filas = filas_con_texto(hoja)
         titulo = _buscar_titulo(filas)
-        return armar_planilla(titulo, [leer_equipo(filas), leer_equipo(filas)])
+        return armar_planilla(titulo, (leer_equipo(filas), leer_equipo(filas)))
 
 
 def filas_con_texto(filas: Iterable[tuple[Any, ...]]) -> Iterator[Fila]:
     """Pasa cada celda a texto limpio (vacia = "") y saltea las filas sin ningun texto."""
     for fila in filas:
         textos = ["" if valor is None else limpiar(str(valor)) for valor in fila]
+        for i, valor in enumerate(fila[:-1]):
+            if isinstance(valor, datetime):
+                textos[i] = _tiros_de_fecha(valor, textos[i + 1]) or textos[i]
         if any(textos):
             yield textos
+
+
+def _tiros_de_fecha(fecha: datetime, porcentaje: str) -> str | None:
+    """
+    Recupera los tiros de una celda que Excel convirtio en fecha al editar el archivo: 3 de julio -> `3/7`.
+
+    `3/7` puede haber quedado como dia/mes o como mes/dia: el menor son los convertidos. `7/25`, como mes/año. Decide
+    el `%` de al lado, que viene redondeado. Si no confirma una sola opcion devuelve None, y la fila se rechaza.
+    """
+    if not porcentaje.isdecimal():
+        return None
+    dia_y_mes = (min(fecha.day, fecha.month), max(fecha.day, fecha.month))
+    opciones = {dia_y_mes, (fecha.month, fecha.year % 100)}
+    posibles = [(c, t) for c, t in opciones if 0 < c <= t and abs(100 * c / t - int(porcentaje)) < 1]
+    return "{}/{}".format(*posibles[0]) if len(posibles) == 1 else None
 
 
 def leer_equipo(filas: Iterator[Fila]) -> EquipoPlanillaDTO:

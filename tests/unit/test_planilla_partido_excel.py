@@ -2,6 +2,7 @@
 
 import shutil
 from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -198,12 +199,48 @@ def test_rechaza_un_archivo_que_no_es_excel(tmp_path):
 
 
 def test_cierra_el_archivo_aunque_falle(tmp_path):
-    ruta = _guardar_hoja(tmp_path / "mala.xlsx", [TITULO])
+    # Falla antes de la ultima fila: si las leyera todas, el archivo se cerraria solo
+    ruta = _guardar_hoja(tmp_path / "mala.xlsx", [("Estadísticas - OTRO TITULO",), *EQUIPO_A, *EQUIPO_B])
 
-    with pytest.raises(FormatoArchivoInvalidoError):
+    try:
         leer_planilla_excel(ruta)
+        pytest.fail("tenia que fallar")
+    except FormatoArchivoInvalidoError:
+        # Dentro del except: el traceback todavia guarda el generador de filas, como cuando la API borra la temporal
+        ruta.unlink()  # en Windows falla si quedo abierto
 
-    ruta.unlink()  # en Windows falla si quedo abierto
+
+def _fila_con_tiros_2p(tiros: object, porcentaje: object) -> tuple:
+    fila = list(_fila("PEREZ, JUAN"))
+    fila[4:6] = [tiros, porcentaje]
+    return tuple(fila)
+
+
+@pytest.mark.parametrize(
+    ("fecha", "porcentaje", "esperado"),
+    [
+        (datetime(2025, 7, 7), "100", (7, 7)),
+        (datetime(2025, 7, 3), "43", (3, 7)),  # 3/7 leido como dia/mes
+        (datetime(2025, 3, 7), 43, (3, 7)),  # 3/7 leido como mes/dia, y el % como numero
+        (datetime(2025, 7, 1), "28", (7, 25)),  # 7/25 leido como mes/anio
+        (datetime(1932, 10, 1), "31", (10, 32)),
+    ],
+)
+def test_recupera_los_tiros_que_excel_convirtio_en_fecha(tmp_path, fecha, porcentaje, esperado):
+    equipo = _bloque(_fila_con_tiros_2p(fecha, porcentaje), _fila("TOTALES"))
+
+    planilla = leer_planilla_excel(_guardar_hoja(tmp_path / "fechas.xlsx", [TITULO, *equipo, *EQUIPO_B]))
+
+    jugador = planilla.local.jugadores[0]
+    assert (jugador.t2c, jugador.t2l) == esperado
+
+
+@pytest.mark.parametrize("porcentaje", ["90", "", None, "x"])
+def test_no_adivina_los_tiros_si_el_porcentaje_no_los_confirma(porcentaje):
+    filas = _bloque(_fila_con_tiros_2p(datetime(2025, 7, 3), porcentaje), _fila("TOTALES"))
+
+    with pytest.raises(FormatoArchivoInvalidoError, match=r"PEREZ, JUAN.*convertidos/lanzados"):
+        leer_equipo(filas_con_texto(filas))
 
 
 def test_leer_planilla_elige_el_lector_aunque_la_extension_este_en_mayusculas(tmp_path):

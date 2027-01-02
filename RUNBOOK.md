@@ -65,16 +65,19 @@ uv run pytest -q
 Desde la **raíz del repositorio**:
 
 ```bash
-make app                       # compila la interfaz y abre la aplicación completa, sobre una COPIA de tus datos
+make app                       # compila la interfaz y abre la aplicación completa, sobre tus datos REALES
+make app_copia                 # lo mismo, sobre una COPIA de tus datos
 uv run python src/main.py      # abre la aplicación sobre tus datos reales (usa la última interfaz compilada)
 ```
 
-Las dos abren la misma ventana que la app instalada. El programa queda corriendo hasta que se cierra la ventana.
+Las tres abren la misma ventana que la app instalada. El programa queda corriendo hasta que se cierra la ventana.
 
-- **`make app` es para probar sin miedo.** Copia `~/.statspro/` a una carpeta temporal (la dirección sale en la terminal) y trabaja ahí: podés
+- **`make app` usa tus datos reales.** Cerrá antes la StatsPro instalada: las dos usarían la misma base. Si la rama trae una migración, la
+  aplica a tu base (antes guarda una copia en `~/.statspro/backups/`) y la app instalada, más vieja, podría no abrirla.
+- **`make app_copia` es para probar sin miedo.** Copia `~/.statspro/` a una carpeta temporal (la dirección sale en la terminal) y trabaja ahí: podés
   cargar, editar y borrar. La copia se rehace cada vez que lo corrés, así que lo que hagas se pierde. Sin `make`:
   `cd web && npm run build && cd .. && uv run python empaquetado/probar.py`.
-- **La interfaz se compila aparte:** si cambiaste algo en `web/` y no lo ves, falta `npm run build` (`make app` ya lo hace).
+- **La interfaz se compila aparte:** si cambiaste algo en `web/` y no lo ves, falta `npm run build` (`make app` y `make app_copia` ya lo hacen).
 - **Primera vez:** la base de datos (`~/.statspro/estadisticas.db`, en la carpeta de tu usuario; ver la sección 5) se crea sola, con todas sus tablas.
 - **Linux:** la ventana usa GTK y WebKit del sistema: `sudo apt install gir1.2-gtk-3.0 gir1.2-webkit2-4.1`, y para que `uv sync` compile PyGObject,
   `gcc pkg-config libcairo2-dev libgirepository-2.0-dev` (Ubuntu 24.04 o más nuevo).
@@ -177,7 +180,7 @@ La aplicación no se cierra por un error: después de cualquiera de estos mensaj
 | Logs | `~/.statspro/logs/app.log` (rota a los 10 MB, conserva 5 archivos). Una línea JSON por evento (ver abajo) |
 | Copias antes de actualizar la base | `~/.statspro/backups/antes-de-migrar-*.db` (US-208): una por cada actualización de la base, se guardan las últimas 5 |
 | Sesión recordada ("Recordarme") | `~/.statspro/session.json`, en la carpeta de tu usuario del sistema operativo (en Windows, `C:\Users\<usuario>\.statspro\`). Guarda id de usuario, email y club activo; nunca la contraseña |
-| Otra carpeta para todo lo anterior | `STATSPRO_DATOS=<carpeta>` (variable de entorno). Es lo que usa `make app` para no tocar tus datos |
+| Otra carpeta para todo lo anterior | `STATSPRO_DATOS=<carpeta>` (variable de entorno). Es lo que usa `make app_copia` para no tocar tus datos |
 | Rutas y scripts SQL | `src/config/rutas.py` y `src/infraestructura/persistencia/sql/` |
 
 Todo lo que la app escribe vive en `~/.statspro/`, también cuando se trabaja desde el repo (US-109): instalada, la app no puede escribir en su
