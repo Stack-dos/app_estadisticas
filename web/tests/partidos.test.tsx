@@ -38,7 +38,7 @@ const AJENO = partido(3, { clubLocal: "Unión", clubVisitante: "Sur" });
 
 const lider = (idJugador: number, nombreJugador: string, datos: Partial<Lider> = {}): Lider => ({
   idJugador, nombreJugador, partidosJugados: 2, puntos: 0, t2c: 0, t2l: 0, t3c: 0, t3l: 0, t1c: 0, t1l: 0,
-  rebotesOf: 0, rebotesDef: 0, asistencias: 0, faltasCometidas: 0, ultimoPartido: "2026-05-01", ...datos,
+  rebotesOf: 0, rebotesDef: 0, asistencias: 0, faltasCometidas: 0, minutos: 40, ultimosPuntos: [], ...datos,
 });
 
 const BASE = {

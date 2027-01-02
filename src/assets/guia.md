@@ -84,7 +84,14 @@ o cargás uno nuevo.
 
 ---
 
-## 5. La ficha de un jugador
+## 5. Los jugadores
+
+En **Jugadores** está el plantel, con los partidos jugados (PJ) y lo que promedia cada uno: minutos, puntos, rebotes y
+asistencias. **Últimos 5** son los puntos de sus últimos partidos, del más viejo al más nuevo: el naranja es el último.
+
+Desde ahí también sumás, corregís, das de baja y eliminás jugadores.
+
+### La ficha de un jugador
 
 Tocá el nombre de un jugador en **Jugadores**, en **Inicio** o en el boxscore de un partido y se abre su ficha:
 

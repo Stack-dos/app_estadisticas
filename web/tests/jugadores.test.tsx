@@ -13,7 +13,13 @@ const LIBRE = { id: 3, nombre_completo: "Leo Ruiz", anioNacimiento: 2011, club: 
 const BASE = {
   "GET /api/sesion": { cuerpo: SESION },
   "GET /api/clubes/7/jugadores": { cuerpo: [JUAN, EVA] },
-  "GET /api/clubes/7/lideres": { cuerpo: [{ idJugador: 1, ultimoPartido: "2026-05-01" }] },
+  "GET /api/clubes/7/lideres": {
+    cuerpo: [
+      { idJugador: 1, partidosJugados: 2, minutos: 41, puntos: 15, rebotesOf: 1, rebotesDef: 4, asistencias: 3, ultimosPuntos: [5, 10] },
+      // Ya no esta en el plantel: no sale en la tabla ni cambia la escala de las barras
+      { idJugador: 9, partidosJugados: 1, minutos: 30, puntos: 40, rebotesOf: 0, rebotesDef: 0, asistencias: 0, ultimosPuntos: [40] },
+    ],
+  },
   "GET /api/jugadores": { cuerpo: [{ ...JUAN, club: "Atenas" }, { ...EVA, club: "Atenas" }, LIBRE] },
   "GET /api/jugadores/busqueda": { cuerpo: [] },
   "GET /api/jugadores/duplicados": { cuerpo: [] },
@@ -52,11 +58,19 @@ describe("listas", () => {
     expect(screen.getByText("No se encontraron jugadores con ese nombre.")).toBeInTheDocument();
   });
 
-  it("el nombre lleva a la ficha, y se ve cuando jugo por ultima vez", async () => {
+  it("el nombre lleva a la ficha, y se ve cuanto promedia", async () => {
     await mostrar();
     expect(await screen.findByRole("link", { name: "Juan Pérez" })).toHaveAttribute("href", "/jugadores/ver?id=1");
-    const columna = screen.getAllByRole("row").slice(1).map((fila) => within(fila).getAllByRole("cell")[2].textContent);
-    expect(columna).toEqual([expect.stringMatching(/1.*may.*2026/), "—"]);
+    const numeros = screen
+      .getAllByRole("row")
+      .slice(1)
+      .map((fila) => within(fila).getAllByRole("cell").slice(2, 8).map((celda) => celda.textContent));
+    expect(numeros).toEqual([
+      ["2", "20:30", "7,5", "2,5", "1,5", "5, 10"],
+      ["—", "—", "—", "—", "—", "—"],
+    ]);
+    const barras = screen.getByTitle("Puntos: 5, 10").querySelectorAll("[style]");
+    expect([...barras].map((barra) => barra.getAttribute("style"))).toEqual(["height: 50%;", "height: 100%;"]);
   });
 
   it("un club sin jugadores dice como cargar el primero", async () => {

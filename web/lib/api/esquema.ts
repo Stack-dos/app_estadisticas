@@ -1637,8 +1637,10 @@ export interface components {
             asistencias: number;
             /** Faltascometidas */
             faltasCometidas: number;
-            /** Ultimopartido */
-            ultimoPartido: string;
+            /** Minutos */
+            minutos: number;
+            /** Ultimospuntos */
+            ultimosPuntos: number[];
         };
         /** ListaVaciadaRespuesta */
         ListaVaciadaRespuesta: {
