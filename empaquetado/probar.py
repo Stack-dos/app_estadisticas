@@ -1,4 +1,4 @@
-"""`make app`: abre la aplicacion completa sobre una copia de tus datos, para probar sin tocar los reales.
+"""`make app_copia`: abre la aplicacion completa sobre una copia de tus datos, para probar sin tocar los reales.
 
 La copia se rehace en cada corrida. Lo que cargues, edites o borres queda ahi y se pierde en la siguiente.
 """
