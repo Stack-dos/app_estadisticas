@@ -124,6 +124,7 @@ test("cargar un partido entero, editarlo y eliminarlo", async ({ page, api }) =>
   await foto("7-inicio");
   await page.getByRole("link", { name: jugadores[0] }).first().click();
   await expect(page.getByRole("heading", { name: jugadores[0] })).toBeVisible();
+  await page.getByRole("radio", { name: "Partidos" }).check();
   await expect(page.getByRole("table", { name: "Historial de partidos" }).getByRole("row", { name: rival })).toBeVisible();
   await foto("8-ficha");
   await page.getByRole("link", { name: "Inicio" }).click();

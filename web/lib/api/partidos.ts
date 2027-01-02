@@ -26,10 +26,10 @@ export function usePartidos(idClub: number | null) {
   );
 }
 
-/** Los totales de cada jugador del club, del que mas puntos promedia al que menos. */
-export function useLideres(idClub: number) {
-  return useSWR<Lider[], ErrorApi>(`/api/clubes/${idClub}/lideres`, () =>
-    pedir(api.GET("/api/clubes/{id_club}/lideres", { params: { path: { id_club: idClub } } })),
+/** Los totales de cada jugador del club, del que mas puntos promedia al que menos. Con `null` no pide nada. */
+export function useLideres(idClub: number | null) {
+  return useSWR<Lider[], ErrorApi>(idClub === null ? null : `/api/clubes/${idClub}/lideres`, () =>
+    pedir(api.GET("/api/clubes/{id_club}/lideres", { params: { path: { id_club: idClub! } } })),
   );
 }
 

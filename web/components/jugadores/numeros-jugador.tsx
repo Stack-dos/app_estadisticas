@@ -9,29 +9,7 @@ interface Props {
 }
 
 type Dato = (fila: FilaBoxscore) => number;
-const sumar = (filas: readonly FilaBoxscore[], dato: Dato) => filas.reduce((total, fila) => total + dato(fila), 0);
-
-const DESTACADOS: [string, Dato][] = [
-  ["Puntos", (f) => f.puntos],
-  ["Rebotes", (f) => f.rebotesTotales],
-  ["Asistencias", (f) => f.asistencias],
-];
-
-/** Lo primero que se busca de un jugador, en grande y por partido. */
-export function Promedios({ filas }: Props) {
-  const dato = (nombre: string, valor: string) => (
-    <div key={nombre} className="flex flex-col-reverse gap-1 rounded-xl bg-card px-6 py-5">
-      <dt className="text-muted-foreground">{nombre}</dt>
-      <dd className="cifra text-6xl">{valor}</dd>
-    </div>
-  );
-  return (
-    <dl aria-label="Promedios por partido" className="grid grid-cols-2 gap-4 md:grid-cols-4">
-      {dato("Partidos", String(filas.length))}
-      {DESTACADOS.map(([nombre, valor]) => dato(`${nombre} por partido`, decimal(sumar(filas, valor) / filas.length)))}
-    </dl>
-  );
-}
+export const sumar = (filas: readonly FilaBoxscore[], dato: Dato) => filas.reduce((total, fila) => total + dato(fila), 0);
 
 const ESTADISTICAS: [string, Dato][] = [
   ["PTS", (f) => f.puntos],
