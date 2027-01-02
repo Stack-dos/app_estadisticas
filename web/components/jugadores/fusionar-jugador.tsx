@@ -45,7 +45,7 @@ export function PosiblesDuplicados({ club, soloDelClub = false }: { club: Club; 
             key={`${uno.id}-${otro.id}`}
             className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted p-4"
           >
-            <div className="flex flex-wrap gap-x-8 gap-y-2">
+            <div className="grid max-w-3xl flex-1 gap-x-8 gap-y-2 sm:grid-cols-2">
               <Ficha jugador={uno} />
               <Ficha jugador={otro} />
             </div>
