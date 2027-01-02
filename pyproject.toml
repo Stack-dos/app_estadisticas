@@ -4,16 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "statspro-basketball"
-version = "1.1.0"
+version = "1.2.0"
 description = "Aplicación de estadísticas de básquet, ejecución local (offline-first)"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi==0.168.5",
-    "flet[desktop]==1.1.4",
+    "fastapi==0.170.3",
     "openpyxl==3.1.5",
     "pdfplumber==0.11.11",
     "python-multipart==0.0.37",
+    "pywebview==6.2.1",
     "uvicorn==0.58.0",
     "yoyo-migrations==9.0.0",
 ]
@@ -31,25 +31,17 @@ dev = [
     "pre-commit>=4.6.2",
     "actionlint-py==1.7.12.25",
     # Resumen de la PR en el CI: cobertura de las lineas cambiadas y benchmarks (ver benchmarks/)
-    "diff-cover==12.0.0",
+    "diff-cover==12.1.0",
     "pytest-benchmark==5.3.1",
     # Lo usa el TestClient de FastAPI para llamar a la API sin abrir un puerto (US-236)
-    "httpx2==2.18.2",
+    "httpx2==2.18.4",
 ]
-
-# Empaquetado con "flet build windows|linux" (US-109). La version del paquete sale de [project].version
-# y la descripcion de [project].description.
-[tool.flet]
-product = "StatsPro"             # nombre visible (ventana, menu Inicio)
-artifact = "StatsPro"            # nombre del ejecutable: StatsPro.exe
-org = "ar.statspro"              # prefijo del identificador del paquete (ar.statspro.statspro-basketball)
-company = "StatsPro"
-copyright = "Copyright (C) 2026: Nicolas Piñera - Marcos Battigane"
-
-[tool.flet.app]
-path = "src"                     # donde esta main.py; flet build toma tambien src/assets/
-# Lo deja "uv run" al instalar el proyecto en src/; no es parte de la app
-exclude = ["statspro_basketball.egg-info"]
+# Para armar la app instalable (US-242). Lo usan release.yml y quien arme el ejecutable a mano.
+empaquetado = [
+    "pyinstaller==6.22.3",
+    # La ventana en Linux. Se compila al instalar y pide paquetes del sistema: por eso no esta en las dependencias
+    "pygobject==3.58.2 ; sys_platform == 'linux'",
+]
 
 [tool.setuptools]
 package-dir = {"" = "src"}

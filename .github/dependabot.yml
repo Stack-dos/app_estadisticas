@@ -24,6 +24,21 @@ updates:
         patterns:
           - "*"
 
+  # Dependencias del front: web/package.json + web/package-lock.json
+  - package-ecosystem: "npm"
+    directory: "/web"
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      web:
+        patterns:
+          - "*"
+
   # Actions de GitHub: los workflows y las actions propias de .github/actions/*/*
   - package-ecosystem: "github-actions"
     directories:

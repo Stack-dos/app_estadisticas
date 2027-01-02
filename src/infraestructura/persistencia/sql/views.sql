@@ -118,7 +118,11 @@ SELECT
     part.taponesRecibidos AS tapones_recibidos,
     part.taponesRealizados AS tapones_realizados,
     part.faltasRecibidas AS faltas_recibidas,
-    part.faltasCometidas AS faltas_cometidas
+    part.faltasCometidas AS faltas_cometidas,
+    part.dorsal,
+    part.titular,
+    part.valoracion,
+    part.masMenos AS mas_menos
 FROM jugadorPartido AS part
     INNER JOIN jugador AS j ON part.idJugador = j.idJugador
     INNER JOIN club AS c ON part.idClub = c.idClub
@@ -182,20 +186,32 @@ WHERE cl.deleted_at IS NULL
   AND comp.deleted_at IS NULL
   AND j.deleted_at IS NULL;
 
--- Vista 5 (US-113): promedios por jugador y club, para los lideres de la pantalla de Inicio.
+-- Vista 5 (US-113): totales por jugador y club, para los lideres de la pantalla de Inicio.
+-- Van sin promediar: con el total y los partidos salen las dos cosas, y nadie promedia un numero ya redondeado.
 CREATE VIEW IF NOT EXISTS v_lideres_club AS
 SELECT
     jp.idClub AS id_club,
     jp.idJugador AS id_jugador,
     j.nombre || ' ' || j.apellido AS nombre_jugador,
     COUNT(jp.idPartido) AS partidos_jugados,
-    ROUND(AVG(jp.puntos), 1) AS puntos_promedio,
-    ROUND(AVG(jp.rebotesDef + jp.rebotesOf), 1) AS rebotes_promedio,
-    ROUND(AVG(jp.asistencias), 1) AS asistencias_promedio
+    SUM(jp.puntos) AS puntos,
+    SUM(jp.T2C) AS t2c,
+    SUM(jp.T2L) AS t2l,
+    SUM(jp.T3C) AS t3c,
+    SUM(jp.T3L) AS t3l,
+    SUM(jp.T1C) AS t1c,
+    SUM(jp.T1L) AS t1l,
+    SUM(jp.rebotesOf) AS rebotes_of,
+    SUM(jp.rebotesDef) AS rebotes_def,
+    SUM(jp.asistencias) AS asistencias,
+    SUM(jp.faltasCometidas) AS faltas_cometidas,
+    SUM(jp.minutosJugados) AS minutos
 FROM jugadorPartido AS jp
     INNER JOIN jugador AS j ON jp.idJugador = j.idJugador
+    INNER JOIN partido AS p ON jp.idPartido = p.idPartido
 WHERE jp.deleted_at IS NULL
   AND j.deleted_at IS NULL
+  AND p.deleted_at IS NULL
 GROUP BY jp.idClub, jp.idJugador;
 
 COMMIT;

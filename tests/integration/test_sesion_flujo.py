@@ -1,17 +1,17 @@
-"""Test de integracion del cableado de la GUI (US-105 y US-106): registro -> login -> sesion, sin ventana.
+"""Test de integracion del armado de la app (US-105 y US-106): registro -> login -> sesion, sin ventana.
 
-Usa `construir_dependencias` de `app.py` con SQLite (:memory:), repositorios reales y el archivo de
+Usa `construir_dependencias` de `ayudantes_app.py` con SQLite (:memory:), repositorios reales y el archivo de
 sesion en `tmp_path`, asi prueba el mismo armado que usa la aplicacion. Llamar otra vez a
 `construir_dependencias` con la misma base y el mismo archivo simula cerrar y reabrir la app.
 """
 
 import pytest
+from ayudantes_app import construir_dependencias
 
 from aplicacion.dtos.auth_dto import LoginDTO, RegistrarDTO
 from dominio.exceptions import CredencialesInvalidasError
 from infraestructura.persistencia.json_sesion_almacen import JsonSesionAlmacen
 from infraestructura.security.password_hasher import Pbkdf2PasswordHasher
-from infraestructura.ui.flet.app import construir_dependencias
 
 
 @pytest.fixture

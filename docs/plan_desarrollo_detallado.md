@@ -8,9 +8,6 @@
 - **Stack principal:** SQLite · Python · FastAPI + Next.js en una ventana pywebview (UI desde la
   v1.2.0, ver ADR-014; hasta la v1.1.0, Flet, ver ADR-002)
 
-> Al final del documento hay una sección **"Estado real del código vs. plan"** con los hallazgos
-> e inconsistencias encontrados al hacer esta transcripción — ver sección 20.
->
 > Los documentos de `docs/context_ia/` son registros de sesiones pasadas y conservan la
 > numeración y la CLI de su fecha.
 >
@@ -91,7 +88,7 @@ Pilares del producto:
   - _Automática:_ carga de planillas Excel o PDF de Gesdeportiva (partidos y listados de jugadores).
   - _Manual:_ formulario para carga post-partido (jugador por jugador).
 - **Persistencia local:** base de datos SQLite única por instalación de usuario.
-- **Motor estadístico:** análisis de tendencias, PPP, estadistica avanzada y eficiencia con Pandas.
+- **Motor estadístico:** análisis de tendencias, PPP, estadística avanzada y eficiencia, con SQL y Python.
 - **Multiplataforma:** ejecución en Windows, Linux, macOS y dispositivos móviles.
 
 **Fuera de alcance (hasta el Hito 4, v4.0.0):**
@@ -153,7 +150,7 @@ El sistema usa una base de datos relacional local (**SQLite**) con esquema norma
   son dos competencias, y cada una tiene sus propias listas por categoría y club.
 - Un `partido` pertenece a una competencia **y a una categoría** (`idCategoria`, desde la US-108).
 - El historial de afiliaciones de un jugador se mantiene vía `jugadorClub` (N:M con fechas).
-- `jugadorPartido` actúa como **fact table** para el motor de análisis (Pandas lee desde acá vía las vistas SQL).
+- `jugadorPartido` actúa como **fact table** para el motor de análisis (se lee desde acá, directo o vía las vistas SQL).
 
 ### Evolución del esquema desde v1.0.0 (regla de producción)
 
@@ -208,17 +205,16 @@ hacerles perder datos.** Por eso, a partir del Hito 2:
   define el agregado, la autenticación, los permisos remotos, los cursores y la resolución de
   conflictos a partir de los resultados del spike (ADR-012).
 
-### Agregados estadísticos: por jugador (existe) y por club (falta, propuesto)
+### Agregados estadísticos: por jugador y por club
 
-Hoy solo existe un agregado pre-calculado a nivel **jugador**: `v_jugador_totales_temporada` (suma todas sus filas de `jugadorPartido` agrupadas por año). No existe ningún agregado equivalente a nivel **club/equipo** — todo lo que hay hoy sobre clubes es o bien por-partido (`v_partidos_resumen`, un cruce puntual) o inexistente para series de tiempo/competencias.
+Un acumulado responde "¿cómo viene mi equipo en la competencia?" o "¿cuánto hizo este jugador en el año?" (US-220, US-221).
+**No tiene una tabla ni una vista propia:** se filtran las filas por partido y después se suman.
 
-Para que la app pueda responder "¿cómo viene mi equipo en toda la competencia?" o "¿cómo viene mi equipo este año, sumando todas las competencias?" (ver Hito 2/3, US-221, US-227, US-307), hace falta un agregado análogo, sumando **todos los jugadores de un club** en vez de uno solo. Conceptualmente sería una vista (o un cálculo equivalente en Pandas, ver nota de US-203) con esta forma:
-
-- Agrupada por `idClub` + (`idCompetencia` **o** `anio`, según qué recorte se pida — nunca los dos mezclados, para no repetir el bug ya documentado en sección 20).
-- Mismas métricas que `v_jugador_totales_temporada` (puntos, T1/T2/T3, rebotes, asistencias, recuperos, pérdidas, tapones, faltas, porcentajes), sumadas a nivel equipo en vez de individual.
-- No requiere ninguna tabla ni columna nueva — sale enteramente de `jugadorPartido` join `club`, igual que el agregado de jugador.
-
-**Decidido en el rearmado del 2026-11-27 (US-221):** no se crea una vista nueva. El agregado sale con pandas de `v_totales_equipo_partido` (US-113), que ya junta los totales de cada equipo en cada partido, se haya cargado con boxscore o solo con totales (ADR-010).
+- **Por jugador:** salen de `jugadorPartido`, unida a `partido` y `competencia` (US-220).
+- **Por club:** salen de `v_totales_equipo_partido` (US-113), que ya junta los totales de cada equipo en cada partido, se haya cargado
+  con boxscore o solo con totales (ADR-010). Así se decidió en la US-221 (2026-11-27).
+- **Por qué no una vista ya sumada:** `v_jugador_totales_temporada` agrupa por año y no puede separar por competencia, categoría ni
+  local o visitante. No la usa ninguna pantalla.
 
 ---
 
@@ -228,7 +224,7 @@ Para que la app pueda responder "¿cómo viene mi equipo en toda la competencia?
 
 - **Dominio** (`src/dominio/`): entidades puras, reglas de negocio, excepciones e interfaces (ports), sin dependencias externas.
 - **Aplicación** (`src/aplicacion/`): casos de uso (`casos_uso/`) y DTOs (`dtos/`); orquesta reglas mediante inyección de dependencias.
-- **Infraestructura** (`src/infraestructura/`): repositorios SQLite, parser Excel (Pandas), GUI (Flet) y generación de reportes.
+- **Infraestructura** (`src/infraestructura/`): repositorios SQLite, lectores de Excel y PDF, API (FastAPI), cálculo de acumulados y generación de reportes.
 
 ### Regla de dependencias
 
@@ -278,7 +274,7 @@ treeView-beta
           views.sql
           seed.sql
           limpieza.sql
-      analytics/ ## motor Pandas
+      analytics/ ## lectura de acumulados (US-203)
       ingest/ ## parser Excel
       reports/ ## generador PDF
       security/ ## Pbkdf2PasswordHasher (implementa dominio/servicios/PasswordHasher)
@@ -317,7 +313,7 @@ tests/
 
 - **`repositorios/`** — implementaciones SQLite de las interfaces de dominio. Cada clase hereda de su interfaz correspondiente (`SqliteJugadorRepositorio(JugadorRepositorio)`).
 - **`persistencia/`** — infraestructura técnica de la base: `database_manager.py` (conexión, inicialización), archivos `.sql` (schema, vistas, seed), migraciones futuras. Sin lógica de negocio.
-- **`analytics/`** — `formulas.py` (funciones puras sobre DataFrames), `pandas_analytics_service.py`, `chart_generator.py`.
+- **`analytics/`** — `sqlite_analytics_service.py` (US-203) y `chart_generator.py` (US-301). Las fórmulas son reglas del básquet y van en `dominio/servicios/formulas.py` (US-202).
 - **`ingest/`** lectores de los archivos de Gesdeportiva (Excel y PDF) y servicio de ingesta.
 - **`reports/`** generadores de PDF.
 - **`ui/flet/`** — la GUI: pantallas y componentes. Llaman a casos de uso; nunca acceden a la base de datos directamente.
@@ -530,16 +526,20 @@ Centraliza las reglas obligatorias del dominio para que desarrollo y testing sea
 
 **Analítica y Reporting**:
 
-- Fórmulas avanzadas deben manejar división por cero y no devolver `NaN`/`inf`.
+- Fórmulas avanzadas: con divisor cero no hay valor (`None`, en pantalla "—"). Nunca `NaN`, `inf` ni un 0 que parezca un dato.
+- **Primero se suma y después se divide**, en promedios y en porcentajes.
+- **Datos del rival** (2027-01-01): si se cargó solo el resultado, sus tiros y rebotes están en 0. Ese partido no entra en las
+  métricas que lo necesitan (eficiencia defensiva, % de rebotes), y se avisa «sobre N de M partidos» (US-243).
+- Las fórmulas, con ejemplos, están en [17-estadisticas-avanzadas.md](info_modulo/17-estadisticas-avanzadas.md).
 - Reportes y dashboards se construyen sobre vistas SQL normalizadas y versionadas.
 - Toda exportación (PDF/backup) debe ser trazable en logs con timestamp y resultado.
 - **Muestra chica** (decisión del 2026-10-31): un promedio sobre uno o dos partidos no dice nada.
   - Toda tabla o comparación muestra los partidos jugados (PJ) al lado de los promedios.
-  - Los rankings de líderes exigen un mínimo de partidos (en `settings.py`, por defecto 3); quien
+  - Los rankings de líderes exigen un mínimo de partidos (3, una constante del dominio, US-219); quien
     no llega no entra al ranking.
   - Una comparación en la que alguno no llega al mínimo se muestra igual, con un aviso de muestra
     chica.
-  - Además del promedio por partido se ofrece el valor cada 40 minutos jugados, para no castigar a
+  - En los jugadores, además del promedio por partido se ofrece el valor cada 40 minutos, para no castigar a
     quien juega pocos minutos. Solo se calcula para quien llega al mínimo de partidos: con muy
     pocos minutos, el valor cada 40 se dispara.
 - **Puntos por cuarto** (decisión del 2026-11-08, US-108): son **opcionales**. Si no se tienen,
@@ -550,8 +550,8 @@ Centraliza las reglas obligatorias del dominio para que desarrollo y testing sea
   - Un promedio por cuarto se calcula solo sobre los partidos que los tienen y dice sobre cuántos
     («sobre 4 de 9 partidos»); la regla de muestra chica se aplica a esos 4, no a los 9.
 - **Filtros de estadísticas** (decisión del 2026-11-08): todas las pantallas de estadísticas
-  (Líderes, Comparativa, Tablero, Scouting y Perfil de jugador) usan la misma barra de filtros,
-  `components/filtros_estadisticas.py` (nace en la US-225).
+  (Equipo, Líderes, Comparativa, Tablero, Scouting y Perfil de jugador) usan la misma barra de filtros,
+  `web/components/estadisticas/filtros.tsx` (nace en la US-225). Un cuarto filtro opcional es la condición: local o visitante.
   - Tres desplegables encadenados: **Año** → **Competencia** → **Categoría**. Cada uno arranca con
     «Todos/Todas». Elegir un año achica la lista de competencias; elegir una competencia achica la
     de categorías a las habilitadas en ella (`competenciaCategoria`, US-107).
@@ -564,7 +564,7 @@ Centraliza las reglas obligatorias del dominio para que desarrollo y testing sea
   - Lo que el filtro deja pasar se suma y recién después se calcula: los porcentajes salen de los
     totales (aciertos sobre intentos), **nunca promediando porcentajes** de filas distintas.
   - Cada pantalla agrega a la barra su propio selector: Club y Contra (Comparativa), Rival y
-    ventana de partidos (Scouting), Jugador (Perfil).
+    ventana de partidos (Scouting), Club (Equipo y Perfil: la carrera de un jugador en ese club).
   - En **Líderes** y **Comparativa** la categoría es **obligatoria** (no tiene «Todas»): un ranking
     o una comparación entre chicos de edades distintas no dice nada. Año y competencia sí pueden
     ir en «Todos» (por ejemplo, el máximo anotador histórico de U17). Un jugador que pasó de U15 a
@@ -579,7 +579,7 @@ Centraliza las reglas obligatorias del dominio para que desarrollo y testing sea
 | ID    | Requisito               | Medición / Umbral                                                                                                                            | Severidad              |
 | ----- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
 | NFR-1 | Portabilidad            | Ejecución nativa en Windows 10+, Linux, macOS, Android 9+ (sin iOS — ver nota en US-404)                                                     | Bloqueante             |
-| NFR-2 | Rendimiento Ingesta     | Procesamiento de Excel con Pandas < 5 seg                                                                                                    | Alta                   |
+| NFR-2 | Rendimiento Ingesta     | Procesamiento de un Excel < 5 seg                                                                                                               | Alta                   |
 | NFR-3 | Fiabilidad de Datos     | Integridad referencial en SQLite (FKs activas)                                                                                               | Bloqueante             |
 | NFR-4 | Usabilidad              | Carga de partido completo en < 3 clics desde selección de archivo                                                                            | Media                  |
 | NFR-5 | Arranque                | Tiempo de inicio de la GUI < 3 seg en entorno objetivo                                                                                       | Alta                   |
@@ -1209,7 +1209,7 @@ Se revisó en modo oscuro. Login y registro usan el formato del muestrario para 
   - `minutosJugados` entre 0 y 50 (F10).
   - No se puede cargar un partido si los clubes involucrados no existen en la DB (ya lo valida `save_with_boxscore`).
   - **En el boxscore de cada equipo solo figuran jugadores de la lista de buena fe de ese club para la competencia y categoría del partido** (regla de la sección 6). Las listas se cargan desde `ListaBuenaFeScreen` (US-107) o se importan (US-206, US-201); si un jugador no está, se lanza una excepción de dominio.
-  - **Nota (campo propuesto, no implementado todavía):** si se agrega a `Partido` un resultado final (`puntosLocalFinal`/`puntosVisitanteFinal`, ver sección 20 y el DER en `docs/diagramas/diagramas.md`), esta US sería el lugar natural para completarlo, con una regla que valide que la suma de puntos del boxscore por club coincide con ese resultado. La importación (US-201) ya no lo necesita: valida contra la fila `TOTALES` del archivo.
+  - **Nota (campo propuesto, no implementado todavía):** si se agrega a `Partido` un resultado final (`puntosLocalFinal`/`puntosVisitanteFinal`, ver el DER en `docs/diagramas/diagramas.md`), esta US sería el lugar natural para completarlo, con una regla que valide que la suma de puntos del boxscore por club coincide con ese resultado. La importación (US-201) ya no lo necesita: valida contra la fila `TOTALES` del archivo.
     **Resuelto distinto en la US-113:** el resultado no es una columna de `partido`; sale de
     `v_totales_equipo_partido` (suma del boxscore o totales cargados), así no hay dos fuentes que
     puedan contradecirse.
@@ -1548,21 +1548,20 @@ confiables, exponerlas en pantallas de la GUI y asegurar la evolución del esque
 **Versiones:** H2-E1 → **v1.1.0** · H2-E4 → **v1.2.0** · H2-E2 → **v1.3.0** · H2-E3 →
 **v2.0.0** (cierra el hito).
 
-**Épicas:** 4 · **Historias:** 42 · **Esfuerzo total estimado:** ~89–91 días·persona
+**Épicas:** 4 · **Historias:** 46 · **Esfuerzo total estimado:** ~100–102 días·persona
 
 > **Cambio de interfaz (2026-12-24, ADR-014).** Flet queda congelado en la v1.1.0. La H2-E4 pasa
 > las pantallas actuales a una interfaz Next.js que se abre con pywebview y le habla a una API
 > FastAPI local. Esa misma interfaz y esa misma API serán la web del Hito 5. La épica se numera E4
 > para no renumerar las issues y etiquetas que ya existen en GitHub, pero se publica antes que la
-> H2-E2: por eso la H2-E2 pasa a la v1.3.0. Las historias de la H2-E2 que no son de pantalla
-> (US-202, US-218 a US-223, US-233) se pueden tomar en paralelo con la H2-E4.
+> H2-E2: por eso la H2-E2 pasa a la v1.3.0. La H2-E4 está terminada en `develop` (2027-01-01) y se publica
+> con la v1.2.0.
 
 > **Rearmado (2026-11-27).** Las 7 historias que tenía el hito (US-201 a US-207) se dividieron en
 > historias chicas, cada una con un objetivo, sus dependencias y lo que deja hecho para las demás
 > (campo **Entrega**). Las pistas A/B desaparecen: cada historia la toma una sola persona, como un
 > ticket (sección 5). El número viejo queda con la pieza central de la historia original; las
-> piezas que se separaron tienen números nuevos (US-208 en adelante). La columna "Sale de" del mapa
-> dice de qué historia vieja viene cada una. Además:
+> piezas que se separaron tienen números nuevos (US-208 en adelante). Además:
 >
 > - La **US-204** (migraciones) es la primera del hito y se convierte en regla: desde la v1.0.0 la
 >   base solo cambia con migraciones aditivas (sección 3).
@@ -1579,6 +1578,41 @@ confiables, exponerlas en pantallas de la GUI y asegurar la evolución del esque
 
 **Decisiones previas:** ADR-003 (protocolo de ingesta) quedó aprobado en las US-206 (openpyxl) y
 US-210 (pdfplumber). ADR-004 (versionado de la base) elige **yoyo-migrations** (sección 8); la US-204 lo implementa.
+
+### Mapa de dependencias de las H2-E2 y H2-E3
+
+La H2-E1 y la H2-E4 están terminadas. Se puede tomar cualquier historia cuyas dependencias estén todas mergeadas en `develop`.
+
+| US     | Qué deja hecho                                              | Depende de                                     | Tamaño | Estado |
+| ------ | ----------------------------------------------------------- | ---------------------------------------------- | ------ | ------ |
+| US-233 | Dorsal, titular, `VAL` y `+/-` guardados                    | US-201, US-214, US-216                         | S      | Hecha  |
+| US-234 | Fusionar jugadores duplicados                               | US-211, US-231, US-238                         | M      | Hecha  |
+| US-202 | Fórmulas de tiro, composición, posesiones y valoración      | US-233                                         | S      |        |
+| US-218 | Promedio por cuarto                                         | —                                              | S      |        |
+| US-219 | Cada 40 minutos y muestra chica, en un solo lugar           | —                                              | XS     |        |
+| US-203 | Interfaz de lectura y filtros comunes                       | —                                              | S      |        |
+| US-243 | Fórmulas de defensa, rebote y ritmo                         | US-202                                         | S      |        |
+| US-220 | Totales de jugador con filtros                              | US-203                                         | M      |        |
+| US-221 | Partidos y totales de un club con filtros                   | US-203                                         | M      |        |
+| US-222 | Puntos por cuarto de un club                                | US-203                                         | S      |        |
+| US-223 | Evolución de un jugador                                     | US-203, US-202                                 | S      |        |
+| US-224 | Métricas en el detalle de partido                           | US-202, US-243, US-233, US-240                 | M      |        |
+| US-244 | Página que explica cada estadística                         | US-224                                         | S      |        |
+| US-225 | Barra común de filtros                                      | US-237, US-239                                 | S      |        |
+| US-245 | Estadísticas de un equipo                                   | US-221, US-222, US-202, US-243, US-218, US-219, US-225, US-244, #213 | M | |
+| US-246 | Estadísticas de un jugador con filtros                      | US-220, US-202, US-243, US-219, US-225, US-244 | M      |        |
+| US-226 | Caso de uso de líderes                                      | US-220, US-202, US-219, US-234                 | S      |        |
+| US-205 | Pantalla de líderes                                         | US-225, US-226                                 | S      |        |
+| US-227 | Caso de uso de comparativa de clubes                        | US-245                                         | M      |        |
+| US-228 | Pantalla de comparativa de clubes                           | US-227, US-225                                 | S      |        |
+| US-229 | Caso de uso de comparativa de jugadores                     | US-246                                         | S      |        |
+| US-230 | Pantalla de comparativa de jugadores                        | US-229, US-225                                 | S      |        |
+
+**Dónde pueden chocar dos historias en paralelo:** `formulas.py` y `sqlite_analytics_service.py` (cada una agrega funciones o completa
+métodos distintos), `composicion.py`, `web/lib/destinos.ts` y los tipos generados de la API (se vuelven a generar).
+
+**La [#213](https://github.com/Stack-dos/app_estadisticas/issues/213) va antes de la US-245:** deja crear dos clubes casi iguales, y los
+partidos de un mismo equipo quedan repartidos entre los dos.
 
 ### Formatos reales de los archivos de la CAB (referencia para las US-206 a US-214)
 
@@ -1626,7 +1660,7 @@ Mapeo a `jugadorPartido`:
 | `AST`, `REC`, `PER`  | `asistencias`, `recuperos`, `perdidas`             |
 | `TAP` `TC` / `TR`    | `taponesRealizados` / `taponesRecibidos`           |
 | `FAL` `FC` / `FR`    | `faltasCometidas` / `faltasRecibidas`              |
-| `Num.`, `VAL`, `+/-` | no se guardan (ver la US-214)                      |
+| `Num.`, `VAL`, `+/-` | `dorsal`, `valoracion`, `masMenos` (US-233)        |
 
 **Variante de los Excel de la CABB de 2024** (verificada contra 184 archivos reales): el título
 dice `Estadisticas` sin tilde, a veces trae un guion sin espacio (`CORDOBA -ASOCIACIÓN`) y las
@@ -1952,7 +1986,8 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   - **AC2 — Bloques:** encuentra los dos bloques por texto aunque estén en filas distintas, cada uno
     con su club, sus jugadores y su fila `TOTALES`.
   - **AC3 — Valores:** `mm:ss` → minutos con decimales, `A/I` → convertidos y lanzados, según el
-    mapeo de arriba. Las columnas `%`, `Tot.`, `Num.`, `VAL` y `+/-` se ignoran.
+    mapeo de arriba. Las columnas `%` y `Tot.` se ignoran (`Num.`, `VAL` y `+/-` se leen desde la
+    US-233).
 - **Cómo quedó:**
   - Los DTOs son inmutables: `PlanillaPartidoDTO` tiene los datos del título y dos
     `EquipoPlanillaDTO` (`local` y `visitante`), cada uno con su club, sus `jugadores` y sus
@@ -1983,8 +2018,9 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
 - **Objetivo:** aceptar también el PDF de la planilla, con el mismo resultado que el Excel.
 - **Criterios de Aceptación:**
   - **AC1 — Mismo resultado:** el Excel y el PDF del mismo partido producen el mismo
-    `PlanillaPartidoDTO`.
-  - **AC2:** lo que solo trae el PDF (titulares, capitán, entrenador) se ignora.
+    `PlanillaPartidoDTO` (desde la US-233, salvo `titular`, que solo lo marca el PDF).
+  - **AC2:** lo que solo trae el PDF (capitán, entrenador) se ignora. Los titulares se leen desde la
+    US-233.
 - **Decisión tomada (2026-10-31):** dorsal, titular, capitán, entrenador, `VAL` y `+/-` no tienen
   lugar en el esquema y no se guardan. `VAL` se puede recalcular (US-202). El resto, si algún día
   hace falta, es una historia nueva con una **migración aditiva** (sección 3). `+/-` no se puede
@@ -2287,6 +2323,10 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   - El token va en `Authorization: Bearer`. Lo exige un middleware, así que un endpoint nuevo nace protegido.
   - Los tests usan una base en un archivo temporal y no `:memory:`: con una conexión por pedido, cada `:memory:`
     sería una base distinta.
+  - Importar es en tres pasos sin estado: la lectura devuelve el archivo en JSON, y el front lo manda de nuevo en la
+    vista previa y al confirmar. No se guarda ningún archivo, y sirve igual en Vercel (Hito 5).
+- **Cómo quedó:** los casos de uso de la GUI tienen su endpoint, y `test_api_cobertura.py` lo verifica. Todas las
+  rutas están en la sección 12 de la guía. La pantalla "Guía" no usa casos de uso: la resuelve el front.
 - **Archivos:** `src/infraestructura/api/`, `src/infraestructura/composicion.py`,
   `src/infraestructura/errores_usuario.py`, `pyproject.toml`/`uv.lock` (+ fastapi, uvicorn, python-multipart),
   `docs/info_modulo/15-api-local-fastapi.md`, `tests/integration/test_api_*.py`.
@@ -2305,7 +2345,19 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   - **AC3:** el cliente de la API toma la URL base y el token de la ventana. Sin API, muestra un
     error claro.
   - **AC4:** lint (ESLint) y tests (Vitest) corren en el CI junto a los de Python.
-- **Archivos:** `web/`, `.github/workflows/MainAction.yml`.
+- **Cómo se divide (2026-12-26):** tres PR encadenadas: **(1)** el proyecto, el tema y el job del CI; **(2)** el cliente
+  de la API y `make web`; **(3)** el menú, la barra superior y la tabla.
+- **Decisiones:**
+  - El token llega en la dirección, después del `#` (`/#t=<token>`), y pasa a `sessionStorage`. El navegador nunca
+    manda esa parte al servidor, así que no puede quedar en un log. Era lo que la US-235 había dejado abierto.
+  - Los tipos del front se generan desde FastAPI (`make tipos_api`). Un test falla si quedaron viejos.
+  - En desarrollo, `next dev` le reenvía `/api` a la API: el navegador ve una sola dirección y no hace falta CORS.
+  - Las secciones que faltan pasar muestran un aviso con la historia que las trae (US-238 a US-241).
+- **Queda para otras historias:** el modo elegido se guarda por dirección, y en el escritorio el puerto cambia en cada
+  arranque: ahí se recuerda solo hasta cerrar la app. Lo resuelve la US-401. Servir `web/out` desde la API, sin pedir el
+  token para esos archivos, es de la US-242.
+- **Archivos:** `web/`, `src/infraestructura/api/{exportar_esquema,desarrollo}.py`,
+  `docs/info_modulo/16-front-nextjs.md`, `.github/workflows/MainAction.yml`.
 
 #### US-238 — Cuenta, Clubes y Jugadores en la Interfaz Nueva
 
@@ -2316,7 +2368,25 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   activo, Mis clubes, Jugadores (con buscador, alta, edición, baja y "sumar al que ya existe")
   hacen lo mismo que en la v1.1.0. **AC2:** la guía de uso se pasa a esta interfaz.
 - **Testing Mínimo:** _manual guiado_ contra la lista de la v1.1.0; _unitarias_ de los formularios.
-- **Archivos:** `web/app/` (pantallas), `web/components/`.
+- **Cómo se divide (2026-12-26):** cuatro PR encadenadas: **(1)** el diseño "Estadio" en el front; **(2)** login, registro
+  y los tests E2E; **(3)** Mis clubes y la guía; **(4)** Jugadores.
+- **Diseño (2026-12-26):** la interfaz nueva deja la paleta "Pizarra" y pasa a **"Estadio"**: menú arriba en vez de al
+  costado, letra Archivo, naranja para el club propio y lila para el rival. Las US-239 a US-241 y la US-408 lo siguen.
+- **Decisiones:**
+  - **Alta en un solo pedido:** crear el jugador y sumarlo al club se guardan juntos (`CrearJugadorEnClubUseCase`). En Flet
+    eran dos pasos: si fallaba el segundo, quedaba un jugador sin club.
+  - **La fecha de ingreso y la de baja son obligatorias en el caso de uso.** Antes lo revisaba solo la pantalla de Flet, y
+    la API aceptaba una fecha vacía.
+  - **Sin club activo**, el aviso de "Mis clubes" se ve siempre, no solo al llegar desde otra sección.
+  - **Los E2E corren en el CI** (Playwright, job `e2e`), con una carpeta de usuario temporal.
+  - **Las animaciones del diseño se completaron después (2027-01-01):** marcador que gira, entrada en cascada, barras de
+    los líderes y respuesta al mouse. La carga de un partido y la importación no se animan. Los gráficos son de la US-408.
+  - **Inicio con más estadísticas (2027-01-01):** los 10 mejores promedios (con 3 partidos o más) y los 5 primeros en
+    totales de puntos, rebotes, T2, T3 y T1. La barra de los líderes se sacó: no decía nada que no dijera el número.
+    Abajo van dos gráficos del club: % de tiro y de dónde salen los puntos. PPP y plays esperan a la US-202.
+    `v_lideres_club` devuelve totales de todo el plantel y el front arma los seis rankings con una sola respuesta.
+- **Archivos:** `web/app/`, `web/components/`, `web/e2e/`, `src/aplicacion/casos_uso/crear_jugador_en_club.py`,
+  `.github/workflows/MainAction.yml`.
 
 #### US-239 — Torneos, Inscripciones y Listas de Buena Fe en la Interfaz Nueva
 
@@ -2327,7 +2397,16 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   fe hacen lo mismo que en la v1.1.0. **AC2:** importar una lista desde Excel o PDF, con la vista
   previa y los ambiguos, igual que en la US-213.
 - **Testing Mínimo:** _manual guiado_ contra la v1.1.0 con los fixtures de listas.
-- **Archivos:** `web/app/` (pantallas), `src/infraestructura/api/` (subir archivos).
+- **Decisiones:**
+  - **Las categorías de una competencia se cambian en un solo pedido**, todo o nada
+    (`CambiarCategoriasDeCompetenciaUseCase`). En Flet cada casilla se guardaba aparte: si fallaba una, las anteriores
+    quedaban guardadas.
+  - **La fecha de presentación es obligatoria en el caso de uso.** Antes la revisaba solo la pantalla de Flet.
+  - **Inscribir con todo el plantel son dos pedidos.** Si falla el segundo, el club queda inscripto y la pantalla dice
+    dónde sumar los jugadores.
+- **Archivos:** `web/app/(interna)/{competencias,categorias,inscripciones,listas}/`, `web/components/torneos/`,
+  `web/lib/api/torneos.ts`, `web/e2e/torneos.spec.ts`,
+  `src/aplicacion/casos_uso/cambiar_categorias_competencia.py`, `src/infraestructura/api/rutas/torneos.py`.
 
 #### US-240 — Partidos, Detalle y Carga Manual en la Interfaz Nueva
 
@@ -2341,8 +2420,20 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   - **AC2:** la planilla de carga se maneja con el teclado como un Excel, y marca el jugador y la
     columna de cada error.
   - **AC3:** no se guarda nada a medias (la transacción ya está en el caso de uso).
+  - **AC4 (viene de la US-233):** la planilla permite cargar dorsal y titular, los dos opcionales. La
+    API ya los acepta.
 - **Testing Mínimo:** _manual guiado_ de una carga completa; _unitarias_ de la planilla.
-- **Archivos:** `web/app/` (pantallas), `web/components/planilla-boxscore/`.
+- **Decisiones (2026-12-31):**
+  - **Las reglas de cada celda se revisan también en el front**, para marcar el jugador y la columna (AC2). Python las
+    vuelve a revisar al guardar.
+  - **Un dorsal guardado se cambia, pero no se borra:** para la API, vacío es "dejá el que estaba".
+  - **Titular:** con uno marcado, los demás van como suplentes. Sin ninguno no se sabe, y va `null`.
+  - **El partido va en la dirección como `?id=5`:** el front se compila a archivos fijos.
+  - **Los minutos se escriben como `12:30`, `12,5` o `25`** y se muestran como en Gesdeportiva. Flet mostraba `13.4833`.
+  - **"Editar" no aparece en un partido de otros clubes.** En Flet llevaba a un error.
+- **Archivos:** `web/app/(interna)/inicio/`, `web/app/(interna)/partidos/{ver,cargar,editar}/`,
+  `web/components/{partidos,planilla-boxscore}/`, `web/lib/api/partidos.ts`, `web/lib/minutos.ts`,
+  `web/e2e/partidos.spec.ts`.
 
 #### US-241 — Importar Planillas de Partido en la Interfaz Nueva
 
@@ -2354,7 +2445,15 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   a uno por pedido a la API, para que la web del Hito 5 no choque con el límite de tamaño de
   Vercel.
 - **Testing Mínimo:** _manual guiado_ con una tanda de los fixtures.
-- **Archivos:** `web/app/` (pantallas), `src/infraestructura/api/`.
+- **Decisiones (2026-12-31):**
+  - **Cada archivo viaja solo al leerlo** (AC2). Para buscar repetidos van juntas las planillas ya leídas: son JSON y
+    pesan pocos KB cada una.
+  - **Un partido que no se pudo importar se puede volver a revisar.** En Flet quedaba rechazado, y había que elegir el
+    archivo otra vez.
+  - **Los puntos por cuarto siguen el orden del archivo.** Invertir local y visitante no los mezcla.
+  - **No queda el resumen de la tanda en el log.** Lo escribía la pantalla de Flet; la API registra cada importación.
+- **Archivos:** `web/app/(interna)/partidos/importar/`, `web/components/importacion/`, `web/lib/api/planillas.ts`,
+  `web/e2e/importar.spec.ts`. La API no cambió.
 
 #### US-242 — Instalador con pywebview y Retiro de Flet
 
@@ -2370,25 +2469,35 @@ nombres)`, lo común a los dos formatos: valida el título (8 partes separadas p
   - **AC4:** se borran `src/infraestructura/ui/flet/` y la dependencia de Flet, y `version.py` deja
     de mencionar `flet build`.
 - **Testing Mínimo:** el AC14 de la US-109 con el binario nuevo, sobre una base de la v1.1.0.
-- **Archivos:** `.github/workflows/release.yml`, `empaquetado/`, `pyproject.toml`/`uv.lock`,
-  `src/main.py`, `src/config/version.py`, `RUNBOOK.md`.
+- **Decisiones (2027-01-01):**
+  - **Dos PR:** primero la app nueva y su instalador; después, el borrado de Flet.
+  - **Si falta WebView2, el instalador lo pone solo.** Lleva adentro el instalador chico de Microsoft (2 MB), que necesita internet.
+    Sin internet, la app lo explica al abrirla y ofrece un botón. La versión completa sumaba más de 100 MB para todos.
+  - **Python 3.14 adentro del paquete**, el mismo que prueba `release.yml`.
+  - **En Linux, GTK y WebKit los pone el sistema**, como dependencias del `.deb`. Pide Ubuntu 24.04 o Debian 13 en adelante.
+  - **`make app` trabaja sobre una copia** de los datos, para probar todo sin riesgo.
+  - **La guía de Flet (`13-gui-flet-y-eventos.md`) queda como historia**, con un aviso arriba. Lo que este PRD dice de Flet en las
+    US anteriores tampoco se reescribe.
+- **Archivos:** `src/infraestructura/escritorio.py`, `src/infraestructura/api/front.py`, `src/main.py`,
+  `web/components/aviso-version.tsx`, `empaquetado/`, `.github/workflows/release.yml`, `pyproject.toml`/`uv.lock`,
+  `src/config/version.py`, `RUNBOOK.md`.
 
 ### Épica H2-E2: Motor Estadístico Avanzado (v1.3.0)
 
-> **pandas no está instalado (F12, #138, decisión D7 del 2026-12-20).** Se sacó porque nadie lo
-> importaba y viajaba en el instalador. Las menciones a `DataFrame`, `pandas.read_sql()` y
-> `PandasAnalyticsService` de esta épica son la propuesta original, no algo que ya exista: la primera
-> US que lo necesite (probablemente la US-202) decide si lo vuelve a agregar o si alcanza con SQL y
-> Python, y actualiza esta épica.
+> **Sin pandas (2027-01-01).** Se había sacado porque nadie lo importaba (F12, #138) y no vuelve: las fórmulas son sumas y
+> divisiones, y las sumas las hace SQLite. Las fórmulas van en `dominio/servicios/` porque las usan los casos de uso.
+>
+> **Alcance (2027-01-01).** Las estadísticas que se usan en el club, sacadas de sus dos Excel, están en
+> [17-estadisticas-avanzadas.md](info_modulo/17-estadisticas-avanzadas.md) con su fórmula y un ejemplo. Por eso se suman la US-243
+> (defensa y rebote) y la US-244 (la página que las explica).
 
-Las tres primeras historias son funciones puras sobre `DataFrame` y no dependen de nada: se pueden
-tomar en paralelo con la H2-E1. La US-203 tampoco depende de nada y abre la lectura de datos.
+Para empezar, la US-202, la US-218, la US-219 y la US-203 ya se pueden tomar, en paralelo.
 
 > **Agregadas tras comparar con otras apps (2026-12-24).** FIBA LiveStats, Swish (NBN23) y Synergy
 > arman el boxscore a partir del jugada por jugada, y de ahí sacan quintetos y +/-. Esta app parte
 > del boxscore de la federación, así que aprovecha lo que el archivo ya trae (US-233). Para las
 > métricas de equipo prioriza los cuatro factores de Dean Oliver, que salen del boxscore de los
-> dos equipos (US-202). Antes de los rankings de la H2-E3 hace falta poder fusionar jugadores
+> dos equipos (US-243). Antes de los rankings de la H2-E3 hace falta poder fusionar jugadores
 > duplicados (US-234).
 
 #### US-233 — Guardar Dorsal, Titular, VAL y +/- de la Planilla
@@ -2410,8 +2519,17 @@ tomar en paralelo con la H2-E1. La US-203 tampoco depende de nada y abre la lect
     solo sale del PDF (`*`); en el Excel queda `NULL`.
   - **AC3 — Validación:** `+/-` acepta negativos; un dorsal o una `VAL` que no es número rechaza el
     archivo con el mismo mensaje que los otros campos.
-  - **AC4 — Carga manual:** el formulario de la US-113 permite cargar dorsal y titular; `+/-` y
-    `VAL` no se piden.
+  - **AC4 — Carga manual:** la API acepta dorsal y titular al cargar o editar un partido. Los campos
+    del formulario van en la US-240, porque el de Flet (US-113) se borra en la US-242. `+/-` y `VAL`
+    no se piden.
+- **Cómo quedó:**
+  - `dorsal` es texto con solo dígitos: en básquet `0` y `00` son dorsales distintos. Una celda vacía
+    es `NULL`; hay planillas reales con jugadores sin dorsal.
+  - `VAL` también puede ser negativa. En la fila `TOTALES` ninguno de los cuatro se lee, y no entran
+    en la comparación de la US-215.
+  - Al editar un partido, un dato que no se manda conserva el valor guardado: si no, corregir un
+    rebote a mano borraría el `+/-`, que no se puede recalcular. Por eso todavía no se puede vaciar un
+    dorsal.
 - **Testing Mínimo:** _integración_ de la migración sobre una base con partidos; _unitarias_ de los
   lectores con los dos formatos de Excel y el PDF.
 - **Archivos:** `src/infraestructura/persistencia/sql/migrations/0004_*.sql` (o el próximo
@@ -2440,6 +2558,21 @@ tomar en paralelo con la H2-E1. La US-203 tampoco depende de nada y abre la lect
     cambio entra al `sync_outbox`.
   - **AC5 — Sugerencias:** la pantalla de Jugadores puede listar pares con el mismo
     `normalizar_texto`, para encontrarlos sin buscarlos a mano.
+- **Cómo quedó (2026-12-31):**
+  - El que queda conserva su nombre. Si no tenía año de nacimiento, toma el del absorbido.
+  - **La pantalla propone al que más partidos tiene** (2027-01-01). Es el que crearon las planillas, y al importar se
+    busca ese nombre exacto: si queda el otro, la próxima importación vuelve a crear el duplicado.
+  - **Vínculos:** manda el club actual del que queda. Si el absorbido figura en el mismo club, queda
+    un solo vínculo desde la fecha más vieja; si figura en otro, ese vínculo se cierra y la vista
+    previa lo avisa.
+  - **`sync_outbox`:** entran los partidos movidos y la baja del absorbido. Los vínculos y las listas
+    no, porque `jugadorClub` y `jugadorListaBuenaFe` no tienen `sync_id` (no son parte de la ADR-012).
+  - **Partidos borrados:** si a uno lo sacaron de un partido que jugó el otro, no es un conflicto. Su
+    tombstone queda a nombre del absorbido.
+  - **Sugerencias:** comparan con `clave_nombre` (US-211) y no muestran a los que jugaron un mismo
+    partido. Dentro de un mismo club también sugieren nombres parecidos (2027-01-01): uno corto y el otro completo, un error de
+    tipeo o un guion cambiado por un espacio. Entre clubes distintos, a esos se los elige a mano con el botón de fusionar de cada
+    fila, en «En todos los clubes».
 - **Testing Mínimo:** _integración_ de la fusión (partidos movidos, conflicto, transacción que se
   deshace) y _manual guiado_ de la pantalla.
 - **Archivos:** `src/aplicacion/casos_uso/fusionar_jugadores.py`, repositorio de jugadores,
@@ -2447,131 +2580,144 @@ tomar en paralelo con la H2-E1. La US-203 tampoco depende de nada y abre la lect
 
 #### US-202 — Fórmulas de Tiro y Eficiencia
 
-- **Esfuerzo:** S (1-2 días) · **Prioridad:** Alta · **Depende de:** — · **Toca la base:** no
-- **Objetivo:** tener las métricas avanzadas como funciones puras determinísticas, probadas con
-  valores calculados a mano.
-- **Narrativa:** Como DT, quiero ver métricas como eFG%, EFF, PPP y los cuatro factores para evaluar el impacto real
-  de mis jugadores y comparar a mi equipo contra el rival.
-- **Entrega:** `infraestructura/analytics/formulas.py` y `CalculationError` (datos inconsistentes,
-  ej. lanzamientos negativos). Las usan la US-223, la US-224, la US-226, la US-227, la US-229 y la
-  US-303.
-- **Fórmulas:**
-  - **eFG%:** `(T2C + 1.5 × T3C) / (T2L + T3L)`.
-  - **EFF:** `PTS + REB + AST + REC + TAP_R − (T2L−T2C) − (T3L−T3C) − (T1L−T1C) − PERD`.
-  - **Posesiones (estimación FIBA):** `(T2L + T3L) + 0.44 × T1L + PERD − REB_OF`.
-  - **PPP:** `Puntos / Posesiones`.
-  - **% de Rebotes:** rebotes capturados sobre el total disponible (recibe los dos equipos).
-  - **Cuatro factores (Dean Oliver), por equipo** (cambio del 2026-12-24): explican casi todo el
-    resultado de un partido y solo necesitan el boxscore de los dos equipos.
-    - **Tiro:** eFG% (arriba).
-    - **Pérdidas:** `TOV% = PERD / Posesiones`.
-    - **Rebote ofensivo:** `ORB% = REB_OF / (REB_OF + REB_DEF del rival)`.
-    - **Tiros libres:** `FTr = T1C / (T2L + T3L)`.
-  - **PER:** se posterga (cambio del 2026-12-24). Necesita constantes de liga que no hay en
-    formativas y cuesta explicárselo a un DT. Si hace falta, es una historia nueva.
+- **Esfuerzo:** S (1-2 días) · **Prioridad:** Alta · **Depende de:** US-233 · **Toca la base:** no
+- **Objetivo:** tener como funciones puras, probadas con valores calculados a mano, las métricas que salen de una sola línea de
+  estadísticas: la de un jugador o la de un equipo.
+- **Narrativa:** Como DT, quiero ver métricas como eFG%, PPP y valoración para evaluar el impacto real de mis jugadores.
+- **Referencia:** [17-estadisticas-avanzadas.md](info_modulo/17-estadisticas-avanzadas.md), secciones 3 a 8 y 10. Las fórmulas están
+  ahí y no se repiten acá.
+- **Entrega:** `src/dominio/servicios/formulas.py` y `CalculationError` (datos inconsistentes, ej. lanzamientos negativos). Las
+  usan la US-243, la US-223, la US-224, la US-226, la US-227, la US-229, la US-245, la US-246 y la US-303.
+- **Fórmulas:** %T2, %T3, %T1, %TC, eFG%, TS%, 3P/FG, RTL; PPT1, PPT2, PPT3; PPPT1, PPPT2, PPPT3; plays, posesiones, PPP de un
+  equipo (por posesión) y de un jugador (por play), TO%, cómo terminan las jugadas; valoración.
+- **Decisiones (2027-01-01):**
+  - **Sin pandas:** son sumas y divisiones sobre un jugador o un equipo. Alcanza con Python, y el instalador no crece.
+  - **En el dominio:** las usan casos de uso, y `aplicacion` no puede importar de `infraestructura`.
+  - **PPP por posesión**, no por play como en uno de los Excel del club.
+  - **Valoración = PIR de FIBA.** Coincide con la `VAL` de las planillas de prueba en los 46 jugadores. Reemplaza a la EFF del plan
+    anterior, que coincidía en 14.
+  - **PER:** no se hace (2026-12-24). Necesita constantes de liga que no hay en formativas.
 - **Criterios de Aceptación:**
-  - **AC1:** cada fórmula acepta `pd.DataFrame` y devuelve serie o escalar; división por cero →
-    0.0; nunca `NaN` ni `inf`.
-  - **AC2:** cada fórmula documenta su fuente.
-  - **AC3:** `formulas.py` no accede a la base ni hace I/O.
-  - **AC4 — Control contra `VAL`:** un test compara EFF con la `VAL` de los fixtures de planilla
-    (US-233). Si no coinciden, la US documenta qué fórmula usa la federación (probablemente la PIR
-    de FIBA, que también cuenta faltas) y decide si EFF la adopta.
-- **Testing Mínimo:** `tests/unit/test_formulas.py` con cobertura del **100 %**, valores calculados
-  a mano y casos límite (ceros).
-- **Archivos:** `src/infraestructura/analytics/formulas.py`, `src/dominio/exceptions.py`
-  (+ `CalculationError`), `tests/unit/test_formulas.py`.
+  - **AC1:** cada función recibe una entidad con los campos de `TotalesEquipoFila` (`BoxscoreFila` tiene los mismos) y devuelve un
+    número. Con divisor 0 devuelve `None`, que la pantalla muestra como "—"; nunca `NaN`, `inf` ni un 0 engañoso.
+  - **AC2:** cada función documenta su fuente.
+  - **AC3:** `formulas.py` no accede a la base, no hace I/O y no importa nada de `infraestructura`.
+  - **AC4 — Control contra `VAL`:** un test compara la valoración con la `VAL` de los fixtures de planilla (US-233).
+  - **AC5:** PPPT1, PPPT2 y PPPT3 suman 100 %, y las cuatro formas de terminar una jugada también.
+- **Testing Mínimo:** `tests/unit/test_formulas.py` con cobertura del **100 %**, los valores del ejemplo de la referencia y casos
+  límite (ceros).
+- **Archivos:** `src/dominio/servicios/formulas.py`, `src/dominio/exceptions.py` (+ `CalculationError`),
+  `tests/unit/test_formulas.py`.
+
+#### US-243 — Fórmulas que Necesitan al Rival
+
+- **Esfuerzo:** S (1-2 días) · **Prioridad:** Alta · **Depende de:** US-202 · **Toca la base:** no
+- **Nueva (2027-01-01).** Sale de las estadísticas que se usan en el club y de sus dos Excel.
+- **Objetivo:** medir defensa, rebote y ritmo, que no se pueden calcular mirando a un solo equipo.
+- **Narrativa:** Como DT, quiero saber cuántos puntos recibimos por posesión y qué parte de los rebotes nos quedamos, para no
+  juzgar la defensa por el resultado.
+- **Referencia:** [17-estadisticas-avanzadas.md](info_modulo/17-estadisticas-avanzadas.md), secciones 3, 8 y 9.
+- **Entrega:** en `formulas.py`, eficiencia defensiva, diferencia de eficiencia, %RD, %RO, %AST, %PER y %REC, de equipo y, salvo
+  las dos primeras, de jugador. También los cuatro factores y la regla que dice si un partido tiene los datos del rival. Las usan
+  la US-224, la US-227, la US-229, la US-245, la US-246 y la US-303.
+- **Criterios de Aceptación:**
+  - **AC1 — Partidos sin datos del rival:** si se cargó solo el resultado, sus tiros y rebotes están en 0. Ese partido no entra en
+    estas métricas, ni de un lado ni del otro, y el resultado dice «sobre N de M partidos». Con N = 0 no hay valor.
+  - **AC2 — Jugador:** sus rebotes, asistencias, pérdidas y recuperos se comparan con la parte del partido que jugó (minutos). Con
+    0 minutos no hay valor.
+  - **AC3 — Defensa de un jugador:** no se calcula como propia, porque la planilla no dice quién estaba en cancha. La de su equipo
+    en los partidos que jugó se pide aparte, para mostrarla con ese nombre (US-246).
+  - **AC4:** con varios partidos se suma primero y se divide después.
+- **Testing Mínimo:** _unitarias_ con el ejemplo de la referencia, un rival con solo el resultado, partidos mezclados y un jugador
+  con 0 minutos.
+- **Archivos:** `src/dominio/servicios/formulas.py`, `tests/unit/test_formulas.py`.
 
 #### US-218 — Promedio de Puntos por Cuarto
 
 - **Esfuerzo:** S (1-2 días) · **Prioridad:** Media · **Depende de:** — · **Toca la base:** no
 - **Objetivo:** promediar los puntos a favor y en contra de un club por período, sin que los
   partidos sin cuartos lo distorsionen (sección 6, "Puntos por cuarto").
-- **Entrega:** `promedio_por_cuarto(df)` en `formulas.py`, que devuelve el promedio por período, N
-  (partidos con cuartos) y M (partidos del recorte). La usan la US-227 y la US-303.
+- **Entrega:** `promedio_por_cuarto` en `formulas.py`, que devuelve el promedio por período, N
+  (partidos con cuartos) y M (partidos del recorte). La usan la US-227, la US-245 y la US-303.
 - **Criterios de Aceptación:**
   - **AC1:** ignora los partidos sin cuartos e informa «sobre N de M partidos»; con N = 0 no
     devuelve valores (no un cero).
   - **AC2:** las prórrogas se promedian solo entre los partidos que las tuvieron.
 - **Testing Mínimo:** partidos mezclados (con y sin cuartos, uno con prórroga) y ninguno con
   cuartos.
-- **Archivos:** `src/infraestructura/analytics/formulas.py`, `tests/unit/test_formulas.py`.
+- **Archivos:** `src/dominio/servicios/formulas.py`, `tests/unit/test_formulas.py`.
 
 #### US-219 — Valores Cada 40 Minutos y Aviso de Muestra Chica
 
 - **Esfuerzo:** XS (menos de 1 día) · **Prioridad:** Media · **Depende de:** — · **Toca la base:** no
 - **Objetivo:** aplicar la regla de "Muestra chica" de la sección 6 en un solo lugar.
-- **Entrega:** `por_40_minutos(df)` y `es_muestra_chica(partidos_jugados)` (mínimo en
-  `settings.py`, por defecto 3). Las usan la US-226, la US-227 y la US-229.
+- **Entrega:** `por_40_minutos`, `es_muestra_chica` y la constante del mínimo (3) en `formulas.py`. Las usan la US-226, la US-227,
+  la US-229, la US-245 y la US-246. El valor cada 40 minutos es solo de jugadores: en un equipo, de eso se ocupan las posesiones.
+- **Ya existe:** el mínimo está escrito a mano en el front (`MIN_PARTIDOS`, en `web/components/partidos/lideres.tsx`), y lo usan
+  Inicio y la ficha.
 - **Criterios de Aceptación:**
   - **AC1:** el valor cada 40 minutos solo se calcula para quien llega al mínimo de partidos.
-  - **AC2:** el mínimo sale de `settings.py`, no está repetido en cada caso de uso.
+  - **AC2:** el mínimo está una sola vez, en Python. La API lo manda en la respuesta de los líderes y el front deja de tener el suyo.
+  - **AC3:** Inicio se ve igual: si todavía nadie llega al mínimo, muestra a los que más jugaron en vez de una tabla vacía.
 - **Testing Mínimo:** _unitarias_: debajo, en el mínimo y arriba del mínimo; 0 minutos.
-- **Archivos:** `src/infraestructura/analytics/formulas.py`, `src/config/settings.py`,
-  `tests/unit/test_formulas.py`.
+- **Archivos:** `src/dominio/servicios/formulas.py`, `src/infraestructura/api/rutas/partidos.py`,
+  `web/components/partidos/lideres.tsx`, `tests/unit/test_formulas.py`.
 
-#### US-203 — Interfaz AnalyticsService y Boxscore de un Partido
+#### US-203 — Interfaz AnalyticsService y Filtros Comunes
 
 - **Esfuerzo:** S (1-2 días) · **Prioridad:** Alta · **Depende de:** — · **Toca la base:** no (lee
   las vistas que ya existen)
-- **Objetivo:** abrir la lectura de datos para el motor analítico, con la interfaz completa
-  definida de una vez para que las historias que siguen no se pisen.
-- **Entrega:** la interfaz `AnalyticsService` (`src/dominio/servicios/analytics_service.py`, junto
-  a `PasswordHasher`: es un servicio, no un repositorio) con **todas** sus firmas, y
-  `PandasAnalyticsService` con `get_boxscore_partido(partido_id)` implementado y los demás métodos
-  lanzando `NotImplementedError` hasta que los complete su historia:
+- **Objetivo:** abrir la lectura de datos acumulados, con la interfaz completa definida de una vez para que las historias que
+  siguen no se pisen, y con los filtros resueltos en un solo lugar.
+- **Ya existe:** el boxscore y los totales de **un** partido (`ObtenerBoxscorePartidoUseCase` y `ObtenerTotalesPartidoUseCase`), y las
+  filas de un jugador en todos sus partidos (`ObtenerBoxscoreJugadorUseCase`). Por eso se saca de acá `get_boxscore_partido`.
+- **Entrega:** la interfaz `AnalyticsService` (`src/dominio/servicios/analytics_service.py`) con **todas** sus firmas,
+  `FiltroEstadisticas` y `SqliteAnalyticsService`, con la traducción del filtro a SQL hecha y los métodos lanzando
+  `NotImplementedError` hasta que los complete su historia:
 
-| Método                                                                                         | Lo implementa |
-| ---------------------------------------------------------------------------------------------- | ------------- |
-| `get_boxscore_partido(partido_id)`                                                             | US-203        |
-| `get_totales_jugador(jugador_id, *, competencia_id, anio, categoria_id, condicion)`            | US-220        |
-| `get_partidos_club(club_id, *, competencia_id, anio, categoria_id, condicion)`                 | US-221        |
-| `get_totales_club(club_id, *, competencia_id, anio, categoria_id, condicion)`                  | US-221        |
-| `get_cuartos_club(club_id, *, competencia_id, anio, categoria_id)`                             | US-222        |
-| `get_evolucion_jugador(jugador_id, metrica, *, competencia_id, anio, categoria_id, condicion)` | US-223        |
+| Método                                         | Qué devuelve                                                          | Lo implementa |
+| ---------------------------------------------- | --------------------------------------------------------------------- | ------------- |
+| `get_totales_jugador(jugador_id, filtro)`      | Los totales de un jugador, y los de su equipo y el rival en esos partidos | US-220        |
+| `get_totales_jugadores(filtro)`                | Lo mismo, una fila por jugador de todo el recorte                     | US-220        |
+| `get_partidos_club(club_id, filtro)`           | Una fila por partido, con lo hecho y lo recibido                      | US-221        |
+| `get_totales_club(club_id, filtro)`            | La suma de esas filas                                                 | US-221        |
+| `get_cuartos_club(club_id, filtro)`            | Puntos por período y partido                                          | US-222        |
+| `get_evolucion_jugador(jugador_id, metrica, filtro)` | Una métrica, partido a partido                                  | US-223        |
 
-Los filtros son los de la barra común de la sección 6; `condicion` es local, visitante o `None`.
-Todos son opcionales: sin ninguno, el acumulado es global (toda la carrera o toda la historia del
-club).
+`FiltroEstadisticas` tiene `anio`, `competencia_id`, `categoria_id`, `condicion` (local o visitante) y `club_id` (solo para
+jugadores). Todos son opcionales: sin ninguno, es toda la historia. Con `club_id`, es la carrera del jugador en ese club.
 
 - **Criterios de Aceptación:**
-  - **AC1:** `PandasAnalyticsService` lee **solo de las vistas SQL** con `pandas.read_sql()`. Los
-    recortes se resuelven en pandas sobre lo leído, no con una vista nueva por cada combinación.
-  - **AC2:** `get_boxscore_partido` devuelve las filas de `v_boxscore_completo` y los totales de
-    equipo de `v_totales_equipo_partido` (que también cubre al rival cargado solo con totales,
-    ADR-010), con columnas estandarizadas.
-  - **AC3:** partido inexistente → error de dominio, no `KeyError`.
-  - **AC4:** queda armado en el composition root.
-- **Testing Mínimo:** _integración_ con las vistas reales en `:memory:` y `seed.sql`; _regresión_:
-  un test que falla si se renombra una columna consumida.
-- **Archivos:** `src/dominio/servicios/analytics_service.py`,
-  `src/infraestructura/analytics/pandas_analytics_service.py`, composition root,
-  `tests/integration/test_analytics_service.py`.
+  - **AC1:** lee de las vistas SQL o de filas por partido, y suma en SQL. Los filtros se aplican **antes** de sumar.
+  - **AC2:** los valores del filtro van siempre como parámetros (`?`), nunca pegados al texto de la consulta.
+  - **AC3:** no cuentan los partidos, jugadores ni competencias dados de baja (`deleted_at`).
+  - **AC4:** queda armado en `infraestructura/composicion.py`.
+- **Testing Mínimo:** _integración_ del filtro con las vistas reales en `:memory:`: cada campo solo y todos juntos.
+- **Archivos:** `src/dominio/servicios/analytics_service.py`, `src/infraestructura/analytics/sqlite_analytics_service.py`,
+  `src/infraestructura/composicion.py`, `tests/integration/test_analytics_service.py`.
 
-#### US-220 — Totales de Jugador por Competencia, Categoría y Año
+#### US-220 — Totales de Jugador por Club, Competencia, Categoría y Año
 
-- **Esfuerzo:** M (3-5 días) · **Prioridad:** Alta · **Depende de:** US-203 · **Toca la base:**
-  solo una vista (`v_jugador_totales_temporada`; las vistas no guardan datos y se recrean al abrir)
+- **Esfuerzo:** M (3-5 días) · **Prioridad:** Alta · **Depende de:** US-203 · **Toca la base:** no
 - **Objetivo:** sumar los números de un jugador en cualquier recorte, sin mezclar competencias ni
   categorías distintas.
-- **Entrega:** `get_totales_jugador`. La usan la US-226, la US-229 y la US-407.
-- **Alcance:** se corrige la vista misma (decidido el 2026-11-08, no se crea otra):
-  `GROUP BY j.idJugador, p.idCompetencia, p.idCategoria`, con las columnas `idJugador`,
-  `idCompetencia`, `anio_competencia` e `idCategoria`. Se ajustan sus consumidores actuales
-  (`tests/integration/test_database.py`, `tests/benchmarks/test_bench_vistas.py`).
+- **Entrega:** `get_totales_jugador` y `get_totales_jugadores`. Las usan la US-226, la US-229, la US-246 y la US-407.
+- **Alcance (revisado el 2027-01-01):** sale de las filas por partido (`jugadorPartido` con `partido` y `competencia`), filtradas y
+  después sumadas. El plan anterior corregía `v_jugador_totales_temporada`, pero una vista ya sumada no puede filtrar por local o
+  visitante. Esa vista no la usa ninguna pantalla y no se toca.
 - **Criterios de Aceptación:**
-  - **AC1:** por partido, competencia, año, categoría o global, sin mezclar dos competencias del
+  - **AC1:** por club, competencia, año, categoría o global, sin mezclar dos competencias del
     mismo año ni dos categorías de la misma competencia cuando se pide una sola.
-  - **AC2:** los porcentajes se recalculan desde los totales, nunca promediando porcentajes.
-  - **AC3:** `condicion` filtra partidos de local o de visitante (`partido.idClubLocal`/
-    `idClubVisitante`, sin cambios de esquema).
+  - **AC2:** devuelve totales y PJ. Los promedios y los porcentajes se calculan desde ahí, nunca promediando porcentajes.
+  - **AC3:** `condicion` filtra según el club con el que jugó ese partido, no según el actual.
   - **AC4:** solo cuentan los partidos con boxscore del jugador: un equipo cargado solo con totales
     (ADR-010) no aporta filas individuales.
-- **Testing Mínimo:** _integración_: un jugador en dos competencias del mismo año (separadas por
-  competencia, sumadas por año y global) y uno que jugó U17 y U19 en la misma competencia
-  (separadas por categoría, sumadas sin filtro, porcentajes desde los totales).
-- **Archivos:** `src/infraestructura/persistencia/sql/views.sql`,
-  `src/infraestructura/analytics/pandas_analytics_service.py`, los dos tests de arriba.
+  - **AC5:** junto a cada jugador vienen los totales y los minutos de su equipo, y los totales del rival, **solo de los partidos que
+    él jugó**. Los necesitan las fórmulas de la US-243.
+  - **AC6:** `get_totales_jugadores` hace una sola consulta, no una por jugador.
+- **Testing Mínimo:** _integración_: un jugador en dos competencias del mismo año, uno que jugó U17 y U19 en la misma competencia
+  (separadas por categoría, sumadas sin filtro) y uno que cambió de club.
+- **Archivos:** `src/infraestructura/analytics/sqlite_analytics_service.py`, `tests/integration/test_analytics_service.py`.
 
 #### US-221 — Partidos y Totales de un Club
 
@@ -2579,18 +2725,20 @@ club).
 - **Objetivo:** responder "¿cómo viene mi equipo en la competencia?" o "¿y este año, sumando todas?"
   (sección 3, agregado por club).
 - **Entrega:** `get_partidos_club` (una fila por partido, con lo hecho y lo recibido) y
-  `get_totales_club` (la suma de esas filas). Las usan la US-227 y la US-303, que así comparten la
+  `get_totales_club` (la suma de esas filas). Las usan la US-227, la US-245 y la US-303, que así comparten la
   misma agregación en vez de calcular lo mismo por dos caminos.
-- **Alcance:** sale de `v_totales_equipo_partido` unida a `partido`, agrupada en pandas. No hace
+- **Alcance:** sale de `v_totales_equipo_partido` unida a `partido`. No hace
   falta una vista nueva, y cubre también a los clubes cargados solo con totales (ADR-010).
 - **Criterios de Aceptación:**
   - **AC1:** cada fila de `get_partidos_club` tiene fecha, rival, condición, resultado y los
     totales a favor y en contra.
   - **AC2:** los recortes por competencia, año, categoría y condición se comportan como en el AC1 de
     la US-220; los porcentajes, desde los totales.
+  - **AC3:** los PJ son los partidos del club, no los del jugador que más jugó. Cada fila permite saber si el rival tiene tiros y
+    rebotes o solo el resultado (US-243).
 - **Testing Mínimo:** _integración_: un club en dos competencias del mismo año; un rival cargado
-  solo con totales; condición local/visitante.
-- **Archivos:** `src/infraestructura/analytics/pandas_analytics_service.py`,
+  solo con totales y otro solo con el resultado; condición local/visitante.
+- **Archivos:** `src/infraestructura/analytics/sqlite_analytics_service.py`,
   `tests/integration/test_analytics_service.py`.
 
 #### US-222 — Puntos por Cuarto de un Club
@@ -2598,11 +2746,11 @@ club).
 - **Esfuerzo:** S (1-2 días) · **Prioridad:** Media · **Depende de:** US-203 · **Toca la base:** no
 - **Objetivo:** leer `partidoCuarto` de un club con los filtros comunes.
 - **Entrega:** `get_cuartos_club`, que devuelve los puntos a favor y en contra por período y
-  partido, listos para `promedio_por_cuarto` (US-218). La usan la US-227 y la US-303.
+  partido, listos para `promedio_por_cuarto` (US-218). La usan la US-227, la US-245 y la US-303.
 - **Criterios de Aceptación:** **AC1:** devuelve también los partidos del recorte sin cuartos, para
   poder decir «sobre N de M».
 - **Testing Mínimo:** _integración_ con partidos con y sin cuartos y uno con prórroga.
-- **Archivos:** `src/infraestructura/analytics/pandas_analytics_service.py`,
+- **Archivos:** `src/infraestructura/analytics/sqlite_analytics_service.py`,
   `tests/integration/test_analytics_service.py`.
 
 #### US-223 — Evolución de un Jugador Partido a Partido
@@ -2610,33 +2758,60 @@ club).
 - **Esfuerzo:** S (1-2 días) · **Prioridad:** Media · **Depende de:** US-203, US-202 · **Toca la
   base:** no
 - **Objetivo:** ver si un jugador mejora o empeora en una métrica, no solo su total.
+- **Ya existe:** la ficha del jugador grafica puntos, rebotes y asistencias por partido (US-408, adelanto). Falta hacerlo con las
+  métricas calculadas y con los filtros.
 - **Entrega:** `get_evolucion_jugador`, una serie ordenada por fecha. La usa la US-305.
-- **Criterios de Aceptación:** **AC1:** acepta métricas del boxscore y las de `formulas.py` (ej.
-  EFF), ordenadas por fecha, con los filtros comunes y `condicion`.
+- **Criterios de Aceptación:** **AC1:** acepta métricas del boxscore y las de la US-202 (ej.
+  valoración o eFG%), ordenadas por fecha, con los filtros comunes. **AC2:** un partido sin valor (ej. %T3 sin triples lanzados)
+  queda en la serie como "sin dato", no como 0.
 - **Testing Mínimo:** _integración_: un jugador con cinco partidos en dos competencias; con filtro
   por competencia quedan solo los suyos, en orden.
-- **Archivos:** `src/infraestructura/analytics/pandas_analytics_service.py`,
+- **Archivos:** `src/infraestructura/analytics/sqlite_analytics_service.py`,
   `tests/integration/test_analytics_service.py`.
 
 #### US-224 — Métricas Avanzadas en el Detalle de Partido
 
-- **Esfuerzo:** M (3-5 días) · **Prioridad:** Alta · **Depende de:** US-202, US-203, US-240 (detalle en la interfaz nueva) · **Toca la
-  base:** no
+- **Esfuerzo:** M (3-5 días) · **Prioridad:** Alta · **Depende de:** US-202, US-243, US-233, US-240 (detalle en la interfaz nueva) ·
+  **Toca la base:** no
 - **Objetivo:** que el DT vea las métricas avanzadas de un partido en la pantalla de detalle que ya
   existe. Es lo visible de la v1.3.0.
-- **Entrega:** `CalcularEstadisticasPartidoUseCase` con `MetricasPartidoDTO` y `MetricasJugadorDTO`.
-  Los usa la US-309 (informe PDF).
+- **Ya existe:** el detalle muestra totales, boxscore, dorsal, titulares, `VAL` y los mejores del partido. El `+/-` se guarda y la API
+  lo manda, pero no se ve.
+- **Entrega:** `CalcularEstadisticasPartidoUseCase` con `MetricasPartidoDTO` y `MetricasJugadorDTO`, y
+  `GET /partidos/{id}/metricas`. El caso de uso lo usa la US-309 (informe PDF).
 - **Criterios de Aceptación:**
-  - **AC1:** `DetallePartidoScreen` suma eFG%, EFF, posesiones, PPP, % de rebotes y los cuatro
-    factores por equipo, y EFF, eFG% y `+/-` (si el archivo lo traía, US-233) por jugador, en
-    `tabla_datos` con alineación numérica.
-  - **AC2:** un equipo cargado solo con totales muestra sus métricas de equipo, sin filas por
-    jugador.
-  - **AC3:** los valores coinciden con `formulas.py`; sin datos → mensaje, no traceback.
-- **Testing Mínimo:** _integración_ del caso de uso con `seed.sql`; _manual guiado_ en la pantalla.
+  - **AC1 — Equipos:** posesiones, PPP, eficiencia defensiva y su diferencia, %RD, %RO, %AST, %PER y los cuatro factores de los dos,
+    lado a lado, más la composición de puntos.
+  - **AC2 — Jugadores:** eFG%, TS%, PPP, valoración y `+/-`. La valoración se calcula si la planilla no la trae; si la trae, se
+    muestra la del archivo. El `+/-` solo aparece si está.
+  - **AC3:** un equipo cargado solo con totales muestra sus métricas de equipo, sin filas por
+    jugador. Con solo el resultado, un mensaje dice qué falta cargar.
+  - **AC4:** los cálculos se hacen en Python, no en el front; sin datos → "—".
+- **Testing Mínimo:** _integración_ del caso de uso con `seed.sql`, en los tres casos del AC3; _E2E_ de la pantalla.
 - **Archivos:** `src/aplicacion/casos_uso/calcular_estadisticas_partido.py`,
-  `src/aplicacion/dtos/metricas_dto.py`, `src/infraestructura/ui/flet/screens/detalle_partido_screen.py`,
-  `tests/integration/test_calcular_estadisticas_partido.py`.
+  `src/aplicacion/dtos/metricas_dto.py`, `src/infraestructura/api/rutas/partidos.py`, `web/app/(interna)/partidos/ver/`,
+  `web/components/partidos/`, `tests/integration/test_calcular_estadisticas_partido.py`.
+
+#### US-244 — Página que Explica Cada Estadística
+
+- **Esfuerzo:** S (1-2 días) · **Prioridad:** Media · **Depende de:** US-224 · **Toca la base:** no
+- **Nueva (2027-01-01).**
+- **Objetivo:** que cualquiera entienda qué significa cada número sin salir de la app.
+- **Narrativa:** Como DT, quiero leer qué es el eFG% y qué valor es bueno o malo para poder usarlo y explicárselo a los jugadores.
+- **Entrega:** la página `/guia/estadisticas`, separada de la guía de uso, y un enlace a cada explicación. Lo usan la US-245, la
+  US-246 y las pantallas de comparativa.
+- **Criterios de Aceptación:**
+  - **AC1:** explica **todas** las métricas que muestra la app: qué pregunta responde, fórmula, un ejemplo con números y si conviene
+    que sea alta o baja. Empieza por las siglas.
+  - **AC2:** está agrupada por tema (totales y promedios, tiro, composición, posesiones, eficiencia, rebotes, valoración) y se llega
+    a cada métrica con un enlace directo.
+  - **AC3:** se entra desde la barra de arriba, al lado de la guía, y desde la propia guía, y las métricas del detalle de
+    partido (US-224) enlazan a su explicación. Se puede leer sin iniciar sesión.
+  - **AC4:** el texto sale de un solo archivo (`src/assets/estadisticas.md`), como la guía. Es la versión para el DT de la
+    referencia técnica, sin nombres de código ni de historias.
+- **Testing Mínimo:** _E2E_: abrir la página sin sesión y llegar a una métrica por su enlace.
+- **Archivos:** `src/assets/estadisticas.md`, `web/app/guia/estadisticas/page.tsx`, `web/app/guia/page.tsx`,
+  `web/components/barra-superior.tsx`, `web/e2e/`.
 
 ### Épica H2-E3: Inteligencia Deportiva (v2.0.0)
 
@@ -2644,40 +2819,101 @@ club).
 > DT (¿cómo viene mi jugador contra otro de mi equipo? ¿mi equipo mejoró de una competencia a
 > otra?), contrastados con apps de analítica deportiva existentes (Hudl Assist, Hoopsalytics,
 > Viziball, Basketball Stats Assistant). Comparar jugadores y equipos con distintos recortes y
-> contra un promedio de referencia es estándar en la categoría. Ver también la sección 20.
+> contra un promedio de referencia es estándar en la categoría.
+
+> **Revisada (2027-01-01).** Antes de comparar hay que poder ver lo propio: se agregan las estadísticas de un equipo (US-245) y las
+> de un jugador (US-246), con los mismos filtros.
+>
+> **Dónde van las pantallas:** el menú suma una sola entrada, **Estadísticas**, con una pestaña por pantalla: Equipo (US-245), Líderes
+> (US-205), Comparar clubes (US-228) y Comparar jugadores (US-230). La primera que se tome crea la entrada; las demás suman su
+> pestaña. Las de un jugador van en su ficha.
+>
+> **Cada historia de pantalla incluye su endpoint**, sus tipos generados (`make tipos_api`) y su recorrido E2E.
 
 #### US-225 — Barra Común de Filtros de Estadísticas
 
-- **Esfuerzo:** S (1-2 días) · **Prioridad:** Alta · **Depende de:** — (usa los casos de uso de
-  competencias y categorías del Hito 1) · **Toca la base:** no
+- **Esfuerzo:** S (1-2 días) · **Prioridad:** Alta · **Depende de:** US-237, US-239 (endpoints de competencias y
+  categorías) · **Toca la base:** no
 - **Objetivo:** que todas las pantallas de estadísticas filtren igual (sección 6, "Filtros de
   estadísticas").
-- **Entrega:** `components/filtros_estadisticas.py`. Lo usan la US-205, la US-228, la US-230, la
-  US-307, la US-308, la US-311 y la US-408.
+- **Ya existe:** `useFiltros` (`web/components/torneos/filtros.tsx`) y los filtros de Partidos, que no están encadenados por año.
+  Partidos, además, compara competencias por nombre porque su respuesta no trae el id.
+- **Entrega:** `web/components/estadisticas/filtros.tsx`. Lo usan la US-205, la US-228, la US-230, la US-245, la US-246, la
+  US-307, la US-308 y la US-311.
 - **Criterios de Aceptación:**
   - **AC1:** tres desplegables encadenados, **Año** → **Competencia** → **Categoría**, cada uno con
     «Todos/Todas». Elegir un año achica las competencias; elegir una competencia, las categorías
     habilitadas en ella.
-  - **AC2:** el parámetro `categoria_obligatoria` saca «Todas» de la categoría.
-  - **AC3:** al cambiar un filtro, avisa a la pantalla con los tres valores (`None` = todos).
-- **Testing Mínimo:** _unitarias_ sin ventana: el encadenamiento y `categoria_obligatoria`.
-- **Archivos:** `src/infraestructura/ui/flet/components/filtros_estadisticas.py`,
-  `tests/unit/test_filtros_estadisticas.py`.
+  - **AC2:** el parámetro `categoriaObligatoria` saca «Todas» de la categoría.
+  - **AC3:** al cambiar un filtro, avisa a la pantalla con los tres ids. Si lo elegido deja de estar disponible, vuelve a «Todos».
+  - **AC4:** un cuarto desplegable opcional, **Condición**: todos, local o visitante.
+- **Testing Mínimo:** _unitarias_: el encadenamiento y `categoriaObligatoria`.
+- **Archivos:** `web/components/estadisticas/filtros.tsx` y su test.
+
+#### US-245 — Estadísticas de un Equipo
+
+- **Esfuerzo:** M (3-5 días) · **Prioridad:** Alta · **Depende de:** US-221, US-222, US-202, US-243, US-218, US-219, US-225, US-244 y la
+  [#213](https://github.com/Stack-dos/app_estadisticas/issues/213) · **Toca la base:** no
+- **Nueva (2027-01-01).** Hasta acá, el plan calculaba los totales de un club pero ninguna pantalla los mostraba solos.
+- **Objetivo:** ver todos los números de un equipo por categoría, competencia, año o en total.
+- **Narrativa:** Como DT, quiero ver cómo rinde mi equipo en cada competencia, en ataque y en defensa, para decidir qué entrenar.
+- **Entrega:** `ObtenerEstadisticasClubUseCase`, `EstadisticasEquipoDTO` y `GET /clubes/{id}/estadisticas`.
+- **Criterios de Aceptación:**
+  - **AC1 — Filtros:** la barra común con condición, y el club, que arranca en el activo.
+  - **AC2 — Totales y promedios** por partido, con PJ: puntos a favor y en contra, T2, T3, T1, tiros de campo, rebotes, asistencias,
+    recuperos, pérdidas, tapones y faltas.
+  - **AC3 — Tiro:** %T2, %T3, %T1, %TC, eFG%, TS%, 3P/FG, RTL, PPT1, PPT2 y PPT3, con el gráfico de composición de puntos
+    (reusa `graficos-tiro.tsx`).
+  - **AC4 — Posesiones:** plays, posesiones, PPP, eficiencia defensiva y su diferencia, %RD, %RO, %AST, %PER, TO% y %REC. Dice «sobre
+    N de M partidos» si a alguno le faltan los datos del rival.
+  - **AC5:** promedio por cuarto si hay datos, aviso de muestra chica y, sin partidos, un mensaje que dice qué hacer.
+  - **AC6:** cada métrica enlaza a su explicación (US-244).
+- **Testing Mínimo:** _integración_: los totales coinciden con la suma de los partidos en cada filtro; _E2E_ cambiando filtros.
+- **Archivos:** `src/aplicacion/casos_uso/obtener_estadisticas_club.py`, `src/aplicacion/dtos/metricas_dto.py`,
+  `src/infraestructura/api/rutas/clubes.py`, `web/app/(interna)/estadisticas/`, `web/components/estadisticas/`,
+  `web/lib/destinos.ts`, `tests/integration/test_estadisticas_club.py`.
+
+#### US-246 — Estadísticas de un Jugador con Filtros
+
+- **Esfuerzo:** M (3-5 días) · **Prioridad:** Alta · **Depende de:** US-220, US-202, US-243, US-219, US-225,
+  US-244 · **Toca la base:** no
+- **Nueva (2027-01-01).** Toma de la US-408 los filtros y las métricas avanzadas de la ficha.
+- **Objetivo:** ver los números de un jugador en su carrera en el club, por año, por competencia y por categoría.
+- **Narrativa:** Como DT, quiero comparar lo que hizo un jugador en cada torneo, en totales y en promedio, para saber cómo viene.
+- **Ya existe:** la ficha (`/jugadores/ver`), con promedios, totales, tiros y filtro por temporada. Suma en el front.
+- **Entrega:** `ObtenerEstadisticasJugadorUseCase`, `EstadisticasJugadorDTO` y `GET /jugadores/{id}/estadisticas`.
+- **Criterios de Aceptación:**
+  - **AC1 — Filtros:** club, la barra común y condición. Sin elegir nada, es su carrera en el club activo; si nunca jugó ahí, en
+    todos sus clubes.
+  - **AC2 — Totales, promedios y cada 40 minutos**, con PJ, de las mismas medidas que la US-245 más minutos y valoración.
+  - **AC3 — Tiro:** lo mismo que el AC3 de la US-245.
+  - **AC4 — Avanzadas:** plays que terminó, PPP, TO%, %RD, %RO, %AST, %PER y %REC, estas cinco según los minutos que jugó.
+  - **AC5 — Defensa:** la eficiencia ofensiva, la defensiva y su diferencia son las **del equipo en los partidos que jugó**, y la
+    pantalla lo dice así. Al lado va su `+/-` acumulado, si las planillas lo traen.
+  - **AC6:** la ficha deja de sumar en el front; los gráficos y el historial respetan los mismos filtros.
+  - **AC7:** aviso de muestra chica, y cada métrica enlaza a su explicación (US-244).
+- **Testing Mínimo:** _integración_: un jugador en dos clubes, dos competencias y dos categorías; _E2E_ de la ficha con filtros.
+- **Archivos:** `src/aplicacion/casos_uso/obtener_estadisticas_jugador.py`, `src/aplicacion/dtos/metricas_dto.py`,
+  `src/infraestructura/api/rutas/jugadores.py`, `web/app/(interna)/jugadores/ver/`, `web/components/jugadores/`,
+  `tests/integration/test_estadisticas_jugador.py`.
 
 #### US-226 — Caso de Uso de Líderes de una Competencia
 
 - **Esfuerzo:** S (1-2 días) · **Prioridad:** Alta · **Depende de:** US-220, US-202, US-219,
   US-234 (sin fusionar duplicados, un jugador partido en dos sale mal en el ranking) · **Toca
   la base:** no
-- **Objetivo:** el top-N de jugadores de una competencia y categoría por PTS, REB, AST y EFF.
+- **Objetivo:** el top-N de jugadores de una categoría, en una competencia o en todas, por puntos, rebotes, asistencias y
+  valoración.
 - **Entrega:** `ObtenerLideresTemporadaUseCase` en versión básica y `LiderDTO`. Los usan la US-205 y
   la US-306, que lo amplía. No reemplaza a `ListarLideresClubUseCase` (Hito 1), que muestra los
   líderes del club propio en Inicio.
 - **Criterios de Aceptación:**
-  - **AC1:** muestra PJ y deja afuera a quien no llega al mínimo de partidos (US-219).
+  - **AC1:** ordena por **promedio por partido** o por **cada 40 minutos**, según se pida. Muestra PJ y deja afuera a quien no llega
+    al mínimo de partidos (US-219).
   - **AC2:** quien jugó en U17 y en U19 en la misma temporada aparece en los dos rankings, cada uno
     con sus partidos.
   - **AC3:** desempate por un criterio secundario fijo (más PJ, después nombre).
+  - **AC4:** la categoría es obligatoria; año y competencia pueden ir en «Todos» (sección 6).
 - **Testing Mínimo:** _unitario_ de orden y desempate; _integración_ con el caso de las dos
   categorías.
 - **Archivos:** `src/aplicacion/casos_uso/obtener_lideres_temporada.py`,
@@ -2687,31 +2923,30 @@ club).
 
 - **Esfuerzo:** S (1-2 días) · **Prioridad:** Alta · **Depende de:** US-225, US-226 · **Toca la
   base:** no
-- **Objetivo:** que el DT consulte los líderes de una competencia en la GUI. _(Antes del
-  2026-10-31 era el comando de consola `stats leaders`.)_
+- **Objetivo:** que el DT consulte los líderes de una competencia en la app, de todos los clubes. Inicio muestra solo los del club
+  activo.
 - **Criterios de Aceptación:**
-  - **AC1:** `LideresScreen` con la barra común (categoría obligatoria) y una tabla por rubro en
-    `tabla_datos`, con PJ.
-  - **AC2:** sin datos → mensaje descriptivo, no traceback.
-- **Testing Mínimo:** _manual guiado_ con `seed.sql`.
-- **Archivos:** `src/infraestructura/ui/flet/screens/lideres_screen.py`, menú lateral y composition
-  root.
+  - **AC1:** pestaña Líderes con la barra común (categoría obligatoria) y una tabla por rubro, con PJ y el club de cada jugador. Un
+    selector cambia entre promedio y cada 40 minutos.
+  - **AC2:** sin datos → mensaje descriptivo.
+  - **AC3:** cada jugador enlaza a su ficha.
+- **Testing Mínimo:** _E2E_ con dos clubes y dos categorías.
+- **Archivos:** `src/infraestructura/api/rutas/torneos.py`, `web/app/(interna)/estadisticas/lideres/`,
+  `web/components/estadisticas/`.
 
 #### US-227 — Caso de Uso de Comparativa Entre Dos Clubes
 
-- **Esfuerzo:** M (3-5 días) · **Prioridad:** Alta · **Depende de:** US-221, US-222, US-202,
-  US-218, US-219 · **Toca la base:** no
-- **Objetivo:** comparar dos clubes en un partido entre ellos o en el acumulado de una competencia y
-  categoría.
+- **Esfuerzo:** M (3-5 días) · **Prioridad:** Alta · **Depende de:** US-245 · **Toca la base:** no
+- **Objetivo:** comparar dos clubes en el acumulado de una categoría, en una competencia, un año o en total.
 - **Entrega:** `GenerarTablaComparativaUseCase` y `ComparativaEquipoDTO`. Los usa la US-228.
+- **Cambio (2027-01-01):** se saca el modo **partido**. Las métricas de los dos equipos en un partido ya están en el detalle (US-224).
 - **Criterios de Aceptación:**
-  - **AC1:** modo **partido** (un `idPartido` entre los dos) y modo **acumulado** (cada club con
-    todos sus partidos de esa competencia y categoría, o de un año).
+  - **AC1:** cada club con **todos** sus partidos del recorte, no solo los cruces entre ellos. Usa las mismas cuentas que la US-245.
   - **AC2:** cada club trae PJ y el aviso de muestra chica.
   - **AC3:** si hay partidos con cuartos, suma el promedio por cuarto «sobre N de M partidos»; si no
     hay, esa parte viene vacía.
-- **Testing Mínimo:** _integración_: dos equipos en un partido (los totales coinciden con el
-  resultado) y a lo largo de una competencia (el agregado coincide con la suma).
+  - **AC4:** para cada métrica dice cuál de los dos está mejor, sabiendo que en pérdidas y en eficiencia defensiva menos es mejor.
+- **Testing Mínimo:** _integración_: a lo largo de una competencia, el agregado coincide con la suma; _unitario_ del AC4.
 - **Archivos:** `src/aplicacion/casos_uso/generar_tabla_comparativa.py`,
   `src/aplicacion/dtos/metricas_dto.py`, `tests/integration/test_tabla_comparativa.py`.
 
@@ -2719,31 +2954,30 @@ club).
 
 - **Esfuerzo:** S (1-2 días) · **Prioridad:** Alta · **Depende de:** US-227, US-225 · **Toca la
   base:** no
-- **Objetivo:** mostrar la comparativa en la GUI. _(Antes era el comando `stats compare`.)_
+- **Objetivo:** mostrar la comparativa en la app.
 - **Criterios de Aceptación:**
-  - **AC1:** filtros **Club** (arranca en el club activo), **Contra** (los otros clubes inscriptos
-    en la competencia y categoría elegidas) y la barra común (categoría obligatoria).
-  - **AC2:** en modo partido aparece el desplegable **Partido** con los cruces cargados; si no hay,
-    se avisa. Si a los casos de uso de partidos del Hito 1 les falta filtrar por rival, se agrega
-    en esta US.
+  - **AC1:** filtros **Club** (arranca en el club activo), **Contra** (los otros clubes con partidos en el recorte elegido, aunque la
+    competencia esté en «Todas») y la barra común (categoría obligatoria).
+  - **AC2:** la tabla lado a lado resalta al mejor en cada métrica, y la composición de puntos de los dos se ve junta.
   - **AC3:** aviso de muestra chica y sección de cuartos solo si hay datos.
-- **Testing Mínimo:** _manual guiado_ en los dos modos.
-- **Archivos:** `src/infraestructura/ui/flet/screens/comparativa_screen.py`, menú lateral y
-  composition root.
+  - **AC4:** si jugaron entre ellos, lista esos partidos con un enlace al detalle.
+- **Testing Mínimo:** _E2E_ con dos clubes.
+- **Archivos:** `src/infraestructura/api/rutas/clubes.py`, `web/app/(interna)/estadisticas/clubes/`,
+  `web/components/estadisticas/`.
 
 #### US-229 — Caso de Uso de Comparativa de Jugadores
 
-- **Esfuerzo:** S (1-2 días) · **Prioridad:** Media · **Depende de:** US-220, US-202, US-219 ·
-  **Toca la base:** no
+- **Esfuerzo:** S (1-2 días) · **Prioridad:** Media · **Depende de:** US-246 · **Toca la base:** no
 - **Objetivo:** comparar dos jugadores en el mismo recorte, o un jugador contra el promedio de su
   categoría y competencia.
 - **Entrega:** `GenerarComparativaJugadoresUseCase` y `ComparativaJugadoresDTO`. Los usa la US-230.
 - **Criterios de Aceptación:**
-  - **AC1:** jugador contra jugador con el mismo recorte (partido, competencia, año o global).
+  - **AC1:** jugador contra jugador con el mismo recorte (competencia, categoría, año o global). Usa las mismas cuentas que la US-246.
   - **AC2:** jugador contra el promedio de los jugadores de su categoría y competencia, para saber
-    si está por encima o por debajo.
+    si está por encima o por debajo. El promedio suma a todos y divide al final (sección 3 de la referencia), y deja afuera a los
+    que no llegan al mínimo de partidos.
   - **AC3:** PJ y aviso de muestra chica en cada lado.
-- **Testing Mínimo:** _integración_ con al menos 3 jugadores de `seed.sql`.
+- **Testing Mínimo:** _integración_ con al menos 3 jugadores.
 - **Archivos:** `src/aplicacion/casos_uso/generar_comparativa_jugadores.py`,
   `src/aplicacion/dtos/metricas_dto.py`, `tests/integration/test_comparativa_jugadores.py`.
 
@@ -2751,15 +2985,15 @@ club).
 
 - **Esfuerzo:** S (1-2 días) · **Prioridad:** Media · **Depende de:** US-229, US-225 · **Toca la
   base:** no
-- **Objetivo:** que la comparativa de jugadores tenga dónde verse. Hasta este rearmado, el caso de
-  uso existía en el plan pero ninguna pantalla lo mostraba.
+- **Objetivo:** que la comparativa de jugadores tenga dónde verse.
 - **Criterios de Aceptación:**
   - **AC1:** elegir uno o dos jugadores con búsqueda (`BuscarJugadoresPorNombreUseCase`), o uno solo
-    contra el promedio de su categoría; barra común de filtros.
-  - **AC2:** la tabla lado a lado se arma extendiendo `tabla_datos.py`, no con un componente nuevo.
-- **Testing Mínimo:** _manual guiado_ en los dos modos.
-- **Archivos:** `src/infraestructura/ui/flet/screens/comparativa_jugadores_screen.py`, menú lateral
-  y composition root.
+    contra el promedio de su categoría (y ahí la categoría es obligatoria); barra común de filtros.
+  - **AC2:** la tabla lado a lado es la misma que la de la US-228, no un componente nuevo.
+  - **AC3:** se puede abrir desde la ficha de un jugador, con él ya elegido.
+- **Testing Mínimo:** _E2E_ en los dos modos.
+- **Archivos:** `src/infraestructura/api/rutas/jugadores.py`, `web/app/(interna)/estadisticas/jugadores/`,
+  `web/components/estadisticas/`.
 
 ---
 
@@ -2778,10 +3012,14 @@ aprobados.
 > **Rearmado (2026-11-27):** las US-301, US-302 y US-303 se dividieron como las del Hito 2. Dos
 > cambios de fondo: la `VerTrayectoriaJugadorUseCase` pasa al Hito 4 (US-407), junto a la única
 > pantalla que la usa, y `views_scouting.sql` se descarta: nadie lo cargaba al abrir la app, y el
-> scouting sale con pandas de `get_partidos_club` (US-221), como el resto del motor.
+> scouting sale de `get_partidos_club` (US-221), como el resto del motor.
+>
+> **A revisar antes de empezar el hito (2027-01-01):** sus historias todavía nombran pantallas de Flet y `DataFrame`. Desde la v1.2.0
+> las pantallas van en `web/` y los gráficos en pantalla se dibujan ahí, así que la US-301 y la US-304 quizás queden solo para los
+> PDF. La US-307 se superpone con Inicio y con la US-245 (estadísticas de un equipo).
 >
 > **Hallazgo de transcripción (se mantiene):** el `.md` del submódulo solo tenía las US-301 y
-> US-302; la épica H3-E3 (Scouting) se completó con el LaTeX. Ver sección 20.
+> US-302; la épica H3-E3 (Scouting) se completó con el LaTeX.
 
 ### Mapa de dependencias del Hito 3
 
@@ -2796,7 +3034,7 @@ aprobados.
 | US-302 | Base de informes PDF (`PDFReportGenerator`)        | —                              | M      | US-302  |
 | US-309 | Informe PDF de un partido                          | US-302, US-224, US-301         | M      | US-302  |
 | US-310 | Botón "Exportar PDF" en el detalle de partido      | US-309                         | XS     | US-302  |
-| US-303 | Caso de uso de scouting del rival                  | US-221, US-222, US-218, US-202 | M      | US-303  |
+| US-303 | Caso de uso de scouting del rival                  | US-221, US-222, US-218, US-202, US-243 | M      | US-303  |
 | US-311 | `ScoutingScreen`                                   | US-303, US-225                 | S      | US-303  |
 | US-312 | Exportar el scouting a PDF                         | US-303, US-302, US-311         | S      | US-303  |
 
@@ -2830,7 +3068,7 @@ aprobados.
 - **Esfuerzo:** XS (menos de 1 día) · **Prioridad:** Alta · **Depende de:** US-301 · **Toca la
   base:** no
 - **Objetivo:** mostrar en Flet la imagen de `ChartGenerator`.
-- **Entrega:** `components/chart_component.py`. Lo usan la US-307 y la US-408.
+- **Entrega:** `components/chart_component.py`. Lo usa la US-307.
 - **Criterios de Aceptación:** **AC1:** recibe los bytes y los muestra; sin datos muestra un mensaje
   en lugar del gráfico.
 - **Testing Mínimo:** _unitaria_ sin ventana.
@@ -2874,7 +3112,7 @@ aprobados.
 - **Decisión a tomar al empezar:** Inicio ya muestra los líderes del club (US-113). El tablero o
   reemplaza esa sección o es una pantalla aparte; se decide antes de programar y se anota acá.
 - **Criterios de Aceptación:**
-  - **AC1:** top-5 por rubro (puntos, rebotes, EFF) de los jugadores del club activo y al menos un
+  - **AC1:** top-5 por rubro (puntos, rebotes, valoración) de los jugadores del club activo y al menos un
     gráfico de tendencia.
   - **AC2:** barra común con «Todos» en todo: resume toda la historia del club.
   - **AC3:** PJ y el aviso de muestra chica en cada tabla y gráfico.
@@ -2909,8 +3147,8 @@ aprobados.
     **repitiendo el encabezado** (`repeatRows` de ReportLab); cada hoja lleva el logo, el tipo de
     informe y «Página N de M».
   - **AC3 — Tablas anchas:** más de ~14 columnas numéricas va en hoja horizontal o partida en
-    bloques temáticos (tiro: T2, T3, TL, eFG%, TS%; juego: REB, AST, ROB, PÉR; impacto: EFF, PER,
-    +/-). Nunca se achica la letra hasta volverla ilegible.
+    bloques temáticos (tiro: T2, T3, TL, eFG%, TS%; juego: REB, AST, ROB, PÉR; impacto: valoración,
+    PPP, +/-). Nunca se achica la letra hasta volverla ilegible.
   - **AC4 — Glosario:** recibe las métricas usadas y agrega al final su nombre y fórmula.
 - **Testing Mínimo:** una tabla que ocupa dos páginas repite el encabezado en la segunda (extrayendo
   el texto del PDF); el PDF abre con un lector estándar.
@@ -2960,7 +3198,7 @@ aprobados.
 #### US-303 — Caso de Uso de Scouting del Rival
 
 - **Esfuerzo:** M (3-5 días) · **Prioridad:** Media · **Depende de:** US-221, US-222, US-218,
-  US-202 · **Toca la base:** no
+  US-202, US-243 · **Toca la base:** no
 - **Objetivo:** armar un reporte táctico del rival antes del partido, con su historial de la
   temporada.
 - **Entrega:** `GenerarScoutingRivalUseCase` y `ScoutingDTO`. Los usan la US-311 y la US-312.
@@ -3033,7 +3271,7 @@ la US-413). ADR-002 (Flet) está aprobado.
 >   (sección 15), porque vale para todos los hitos.
 >
 > **Hallazgo de transcripción (se mantiene):** el `.md` del submódulo solo tenía la US-401; las
-> épicas H4-E2, H4-E3 y H4-E4 se completaron con el LaTeX. Ver sección 20.
+> épicas H4-E2, H4-E3 y H4-E4 se completaron con el LaTeX.
 
 ### Mapa de dependencias del Hito 4
 
@@ -3043,7 +3281,7 @@ la US-413). ADR-002 (Flet) está aprobado.
 | US-405 | Diseño adaptable a pantallas de 1080p y 720p               | US-401                         | M      | US-401  |
 | US-406 | Validación visual de formularios en todas las pantallas    | US-405                         | S      | US-401  |
 | US-407 | Trayectoria de un jugador por año, competencia y categoría | US-220                         | S      | US-301  |
-| US-408 | `PlayerProfileScreen`                                      | US-407, US-305, US-304, US-225 | M      | US-401  |
+| US-408 | Trayectoria y evolución en la ficha del jugador            | US-407, US-305, US-246         | M      | US-401  |
 | US-409 | Versión e ícono visibles en la app                         | —                              | S      | US-404  |
 | US-402 | Exportar un backup con metadata                            | US-208                         | S      | US-402  |
 | US-410 | Restaurar un backup                                        | US-402, US-204                 | M      | US-402  |
@@ -3115,16 +3353,19 @@ la US-413). ADR-002 (Flet) está aprobado.
 
 #### US-408 — Perfil de Jugador
 
-- **Esfuerzo:** M (3-5 días) · **Prioridad:** Media · **Depende de:** US-407, US-305, US-304,
-  US-225 · **Toca la base:** no
+- **Esfuerzo:** M (3-5 días) · **Prioridad:** Media · **Depende de:** US-407, US-305, US-246 ·
+  **Toca la base:** no
 - **Objetivo:** ver en una pantalla la carrera y la evolución de un jugador.
 - **Narrativa:** Como DT, quiero ver la trayectoria de un jugador y si viene mejorando.
 - **Criterios de Aceptación:** **AC1:** se elige el **Jugador** con búsqueda y se le aplica la barra
   común: con todo en «Todos» muestra la carrera completa. **AC2:** trayectoria (US-407) y un
   gráfico de evolución (US-305).
 - **Testing Mínimo:** _manual guiado_: Tablero → carga de partido → perfil del jugador.
-- **Archivos:** `src/infraestructura/ui/flet/screens/player_profile_screen.py`, menú lateral y
-  composition root.
+- **Adelanto (2027-01-01):** la interfaz nueva ya tiene la ficha en `/jugadores/ver?id=`: promedios, totales, puntos por
+  partido, tiros e historial, con filtro por temporada. Usa `GET /jugadores/{id}/boxscore` y suma en el front.
+  **Falta:** la trayectoria (US-407) y elegir qué métrica se grafica (US-305). Los filtros por competencia y categoría y las métricas
+  avanzadas pasaron a la US-246 (2027-01-01).
+- **Archivos:** `web/app/(interna)/jugadores/ver/`, `web/components/jugadores/`.
 
 #### US-409 — Versión e Ícono Visibles en la App
 

@@ -12,6 +12,10 @@ MIN_JUGADORES_PARTIDO = 5
 # jugadorPartido (migracion 0003).
 MAX_MINUTOS_JUGADOR = 50.0
 
+# Datos de cada jugador que la planilla puede no traer (US-233). None es "no se sabe", no cero. No se suman: por eso
+# no estan en CAMPOS_CONTEO_EQUIPO ni se comparan contra la fila `TOTALES`.
+CAMPOS_OPCIONALES_BOXSCORE = ("dorsal", "titular", "valoracion", "masMenos")
+
 # Id provisorio del club rival que todavia no existe (US-114): el repositorio lo crea dentro de la misma
 # transaccion del partido y reemplaza este id por el real en el partido, el boxscore, los cuartos y los totales.
 ID_CLUB_NUEVO = 0
@@ -69,6 +73,10 @@ class BoxscoreFila:
     taponesRealizados: int
     faltasRecibidas: int
     faltasCometidas: int
+    dorsal: str | None = None
+    titular: bool | None = None
+    valoracion: int | None = None
+    masMenos: int | None = None
 
 
 @dataclass
@@ -156,6 +164,10 @@ class JugadorPartido:
     taponesRealizados: int = 0
     faltasRecibidas: int = 0
     faltasCometidas: int = 0
+    dorsal: str | None = None
+    titular: bool | None = None
+    valoracion: int | None = None
+    masMenos: int | None = None
 
     @property
     def rebotes_totales(self) -> int:
@@ -184,6 +196,7 @@ class JugadorPartido:
             DatoInvalidoError: Si los tapones realizados son negativos.
             DatoInvalidoError: Si las faltas recibidas son negativas.
             DatoInvalidoError: Si las faltas cometidas son negativas.
+            DatoInvalidoError: Si el dorsal tiene algo que no sea un digito.
 
         """
         if not isinstance(self.idJugador, int):
@@ -225,6 +238,9 @@ class JugadorPartido:
             raise DatoInvalidoError(f"Faltas Recibidas no puede ser < 0 - Valor actual: {self.faltasRecibidas}")
         if self.faltasCometidas < 0:
             raise DatoInvalidoError(f"Faltas Cometidas no puede ser < 0 - Valor actual: {self.faltasCometidas}")
+        # isascii: isdigit tambien acepta digitos de otros alfabetos, que el CHECK de la base rechaza
+        if self.dorsal is not None and not (self.dorsal.isascii() and self.dorsal.isdigit()):
+            raise DatoInvalidoError(f"El dorsal tiene que ser un número - Valor actual: '{self.dorsal}'")
 
 
 # Campos de estadistica que comparten el boxscore por jugador y los totales de equipo (sin minutos).
@@ -376,11 +392,21 @@ class AltaPlantelRival:
 
 @dataclass
 class LiderClub:
-    """Vista de lectura de `v_lideres_club`: promedios de un jugador en los partidos de su club."""
+    """Vista de lectura de `v_lideres_club`: totales de un jugador en los partidos de su club."""
 
     idJugador: int
     nombreJugador: str
     partidosJugados: int
-    puntosPromedio: float
-    rebotesPromedio: float
-    asistenciasPromedio: float
+    puntos: int
+    t2c: int
+    t2l: int
+    t3c: int
+    t3l: int
+    t1c: int
+    t1l: int
+    rebotesOf: int
+    rebotesDef: int
+    asistencias: int
+    faltasCometidas: int
+    minutos: float
+    ultimosPuntos: list[int]  # los de sus ultimos 5 partidos en el club, del mas viejo al mas nuevo

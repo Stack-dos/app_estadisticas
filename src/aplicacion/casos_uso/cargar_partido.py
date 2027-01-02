@@ -33,7 +33,7 @@ from dominio.repositorios.partido_repositorio import PartidoRepositorio
 from dominio.repositorios.persistencia_error import PersistenciaError
 from utils import fecha_iso, id_persistido
 
-# Campos numericos de EstadisticaInputDTO que pasan tal cual a JugadorPartido (todo menos la identidad).
+# Campos de EstadisticaInputDTO que pasan tal cual a JugadorPartido (todo menos la identidad).
 _CAMPOS_IDENTIDAD = {"idJugador", "nombre", "apellido"}
 _CAMPOS_ESTADISTICA = tuple(f.name for f in fields(EstadisticaInputDTO) if f.name not in _CAMPOS_IDENTIDAD)
 

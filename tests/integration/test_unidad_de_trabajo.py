@@ -3,6 +3,7 @@
 import sqlite3
 
 import pytest
+from ayudantes_app import construir_dependencias
 
 import config.rutas as ruta
 from aplicacion.dtos.auth_dto import RegistrarDTO
@@ -12,7 +13,6 @@ from infraestructura.persistencia.database_manager import SQLiteManager
 from infraestructura.persistencia.json_sesion_almacen import JsonSesionAlmacen
 from infraestructura.persistencia.unidad_de_trabajo import SqliteUnidadDeTrabajo
 from infraestructura.security.password_hasher import Pbkdf2PasswordHasher
-from infraestructura.ui.flet.app import construir_dependencias
 
 
 @pytest.fixture

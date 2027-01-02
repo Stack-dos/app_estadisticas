@@ -1,12 +1,13 @@
 """Que ve el usuario y que queda en el log cuando una accion falla (US-105, F09).
 
-Lo comparten las dos interfaces, la GUI de Flet y la API local (US-236): el mismo error da el mismo mensaje.
+Lo usan la API local y la ventana de arranque: el mismo error da el mismo mensaje.
 """
 
 import config.rutas as r
 from dominio.exceptions import ErrorDeDominio
 from dominio.repositorios.persistencia_error import PersistenciaError
 from infraestructura.logger import get_logger
+from infraestructura.persistencia.migraciones import MigracionError
 
 logger = get_logger(__name__)
 
@@ -45,3 +46,19 @@ def registrar_error(error: Exception) -> str:
         return f"{error} {MENSAJE_REINTENTAR}"
     logger.exception("Error inesperado", extra={"evento": "error_inesperado", "tipo": tipo})
     return MENSAJE_ERROR_INESPERADO
+
+
+def texto_error_migracion(err: MigracionError) -> str:
+    """El texto que ve el usuario cuando falla la migracion (F11).
+
+    No promete que los datos quedaron intactos: si ya se habia copiado la base, una migracion pudo haberse
+    aplicado antes de la que fallo. En ese caso dice donde esta la copia.
+    """
+    partes = [f"No se pudo iniciar StatsPro porque falló la actualización de la base de datos.\n\nDetalle: {err}"]
+    if err.copia is not None:
+        partes.append(
+            f"Antes de actualizar se guardó una copia de tus datos en:\n{err.copia}\n"
+            "Si la base quedó a medias, se puede volver a esa copia."
+        )
+    partes.append(f"Revisá el log en:\n{r.APP_LOG_FILE}")
+    return "\n\n".join(partes)

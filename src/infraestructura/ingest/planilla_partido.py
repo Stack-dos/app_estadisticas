@@ -4,7 +4,8 @@ En los dos formatos los valores vienen como texto; aca se convierten, asi dan ex
 """
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import replace
 from typing import NamedTuple
 
 from aplicacion.dtos.ingest_dto import EquipoPlanillaDTO, FilaPlanillaDTO, PlanillaPartidoDTO
@@ -45,7 +46,7 @@ ENCABEZADOS = (
     "+/-",
 )
 # Los Excel de la CABB de 2024 nombran distinto las columnas y no traen `+/-`. Las 20 primeras significan lo
-# mismo en los dos formatos: es lo unico que lee `armar_fila`.
+# mismo en los dos formatos, y `V` es `VAL`.
 ENCABEZADOS_2024 = (
     "Num.",
     "Nombre",
@@ -70,8 +71,8 @@ ENCABEZADOS_2024 = (
     "V",
 )
 FORMATOS_ENCABEZADOS = (ENCABEZADOS, ENCABEZADOS_2024)
-COLUMNAS_LEIDAS = 20
 NOMBRE_TOTALES = "TOTALES"
+MARCA_TITULAR = "*"  # adelante del nombre; solo la trae el PDF
 
 # En las dos: \d es un digito, + es "uno o mas", y cada par de parentesis guarda un numero (partes[1], partes[2]).
 # `mm:ss`: minutos de cualquier largo (TOTALES trae 200:00), dos puntos y segundos de 00 a 59
@@ -79,6 +80,8 @@ NOMBRE_TOTALES = "TOTALES"
 FORMATO_MINUTOS = re.compile(r"(\d+):([0-5]\d)")
 # `convertidos/lanzados`: dos numeros separados por una barra; \s* acepta espacios alrededor de ella.
 FORMATO_TIROS = re.compile(r"(\d+)\s*/\s*(\d+)")
+# Entero que puede ser negativo: [+-]? es un signo opcional, y despues uno o mas digitos.
+FORMATO_ENTERO_CON_SIGNO = re.compile(r"[+-]?\d+")
 
 
 def es_inicio_titulo(texto: str) -> bool:
@@ -156,11 +159,44 @@ def convertir_entero(texto: str) -> int:
     return int(texto)
 
 
-def armar_fila(celdas: Sequence[str]) -> FilaPlanillaDTO:
+def convertir_entero_con_signo(texto: str) -> int:
+    """
+    Convierte una celda con un entero que puede ser negativo, como `VAL` y `+/-`: `-4` -> -4.
+
+    Raises:
+        FormatoArchivoInvalidoError: Si el texto no es un numero entero.
+    """
+    if FORMATO_ENTERO_CON_SIGNO.fullmatch(texto.strip()) is None:
+        raise FormatoArchivoInvalidoError(f"Se esperaba un número entero y se leyó '{texto}'.")
+    return int(texto)
+
+
+def leer_dorsal(texto: str) -> str:
+    """
+    Valida que el dorsal sea un numero y lo deja como texto: `0` y `00` son dos dorsales distintos.
+
+    Raises:
+        FormatoArchivoInvalidoError: Si el texto no son solo digitos.
+    """
+    convertir_entero(texto)
+    return texto.strip()
+
+
+def _si_hay[T](texto: str, convertir: Callable[[str], T]) -> T | None:
+    """El valor convertido, o None si la celda esta vacia: el archivo no lo trae."""
+    return convertir(texto) if texto.strip() else None
+
+
+def armar_fila(celdas: Sequence[str], marca_titulares: bool = False) -> FilaPlanillaDTO:
     """
     Arma la fila de un jugador, o la de `TOTALES`, con sus celdas en el orden de uno de los `FORMATOS_ENCABEZADOS`.
 
-    Los `%`, `Num.`, `Tot.` y lo que sigue a las faltas (`VAL`, `+/-` o `V`) se ignoran.
+    Los `%` y `Tot.` se ignoran. En `TOTALES` tampoco se leen `VAL` ni `+/-`: no son datos de un jugador.
+
+    Args:
+        celdas (Sequence[str]): Las celdas de la fila.
+        marca_titulares (bool): Si el formato pone `*` adelante del nombre de los titulares. Si no, no se sabe
+            quienes fueron y `titular` queda en None.
 
     Raises:
         FormatoArchivoInvalidoError: Si faltan o sobran celdas, o si un valor no se puede convertir. El mensaje
@@ -170,14 +206,18 @@ def armar_fila(celdas: Sequence[str]) -> FilaPlanillaDTO:
     if len(celdas) not in largos:
         esperados = " o ".join(map(str, largos))
         raise FormatoArchivoInvalidoError(f"Una fila tiene {len(celdas)} columnas y se esperaban {esperados}.")
-    _, nombre, minutos, pts, tiros2, _, tiros3, _, tiros1, _, def_, of, _, *resto = celdas[:COLUMNAS_LEIDAS]
-    ast, rec, per, tap_c, tap_r, fal_c, fal_r = resto
+    num, nombre, minutos, pts, tiros2, _, tiros3, _, tiros1, _, def_, of, _, *resto = celdas
+    ast, rec, per, tap_c, tap_r, fal_c, fal_r, val, *mas_menos = resto  # el formato de 2024 no trae `+/-`
     nombre = limpiar(nombre)
+    titular = None
+    if marca_titulares:
+        titular = nombre.startswith(MARCA_TITULAR)
+        nombre = nombre.removeprefix(MARCA_TITULAR)
     try:
         t2c, t2l = convertir_tiros(tiros2)
         t3c, t3l = convertir_tiros(tiros3)
         t1c, t1l = convertir_tiros(tiros1)
-        return FilaPlanillaDTO(
+        fila = FilaPlanillaDTO(
             nombre=nombre,
             minutos=convertir_minutos(minutos),
             puntos=convertir_entero(pts),
@@ -197,24 +237,34 @@ def armar_fila(celdas: Sequence[str]) -> FilaPlanillaDTO:
             faltasCometidas=convertir_entero(fal_c),
             faltasRecibidas=convertir_entero(fal_r),
         )
+        if nombre == NOMBRE_TOTALES:
+            return fila
+        return replace(
+            fila,
+            dorsal=_si_hay(num, leer_dorsal),
+            titular=titular,
+            valoracion=_si_hay(val, convertir_entero_con_signo),
+            masMenos=_si_hay("".join(mas_menos), convertir_entero_con_signo),
+        )
     except FormatoArchivoInvalidoError as e:
         raise FormatoArchivoInvalidoError(f"Fila de '{nombre}': {e}") from e
 
 
-def armar_equipo(club: str, filas: Iterable[Sequence[str]]) -> EquipoPlanillaDTO:
+def armar_equipo(club: str, filas: Iterable[Sequence[str]], marca_titulares: bool = False) -> EquipoPlanillaDTO:
     """
     Arma un equipo con las filas que siguen a sus encabezados. Deja de leer justo despues de la de `TOTALES`.
 
     Args:
         club (str): El nombre del club, tal cual esta en el archivo.
         filas (Iterable[Sequence[str]]): Las celdas de cada fila, en el orden de sus encabezados.
+        marca_titulares (bool): Lo mismo que en `armar_fila`.
 
     Raises:
         FormatoArchivoInvalidoError: Si falta la fila `TOTALES` o si un valor no se puede convertir.
     """
     jugadores: list[FilaPlanillaDTO] = []
     for celdas in filas:
-        datos = armar_fila(celdas)
+        datos = armar_fila(celdas, marca_titulares)
         if datos.nombre == NOMBRE_TOTALES:
             return EquipoPlanillaDTO(club=club, jugadores=tuple(jugadores), totales=datos)
         jugadores.append(datos)

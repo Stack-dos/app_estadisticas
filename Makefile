@@ -40,3 +40,28 @@ changelog:
 # API local sola, con la documentacion en /docs (US-236). Usa la base real de ~/.statspro/.
 api:
 	cd src && uv run python -m infraestructura.api.servidor
+
+# Front (US-237): los mismos chequeos que el job "web" del CI. La primera vez: cd web && npm ci
+web_check:
+	cd web && npm run lint && npm run tipos && npm test && npm run build
+
+# Tests E2E (US-238): un navegador contra la API real y el front compilado, con una base temporal
+web_e2e:
+	cd web && npm run build && npm run e2e
+
+# La aplicacion completa en su ventana, como la instalada, sobre una copia de tus datos (US-242)
+app:
+	cd web && npm run build
+	uv run python empaquetado/probar.py
+
+# API y front juntos, con recarga al guardar. Usa la base real de ~/.statspro/.
+web:
+	cd src && uv run python -m infraestructura.api.desarrollo
+
+# Despues de tocar un endpoint o un DTO: el contrato de la API (web/openapi.json) y los tipos del front
+tipos_api:
+	cd src && uv run python -m infraestructura.api.exportar_esquema
+	cd web && npm run tipos:api
+
+# "web" tambien es una carpeta: sin esto, make cree que ya esta hecho
+.PHONY: web

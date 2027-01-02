@@ -1,5 +1,6 @@
 """Lo comun a toda la API (US-236): el token, la forma de los errores, el correlation_id y la documentacion."""
 
+import re
 import sqlite3
 
 import pytest
@@ -47,6 +48,22 @@ def test_la_documentacion_esta_apagada_por_defecto_y_en_desarrollo_se_abre_sin_t
     assert desarrollo.get("/docs").status_code == 200
     assert desarrollo.get("/openapi.json").status_code == 200
     assert desarrollo.get("/api/version").status_code == 401
+
+
+def test_sin_sesion_solo_responden_la_version_la_cuenta_y_el_login(api):
+    publicas = {"ver_version", "buscar_version_nueva", "omitir_version", "ver_sesion", "iniciar_sesion"}
+    publicas |= {"cerrar_sesion", "registrar_usuario"}
+
+    for ruta, metodos in api.app.openapi()["paths"].items():
+        for metodo, operacion in metodos.items():
+            if operacion["operationId"] in publicas:
+                continue
+            # Los ids van con un numero: la sesion se mira igual, antes de tocar la base
+            respuesta = api.request(metodo, re.sub(r"{\w+}", "1", ruta))
+            assert (respuesta.status_code, respuesta.json()["codigo"]) in {
+                (401, "sesion_requerida"),
+                (422, "pedido_invalido"),
+            }, f"{metodo} {ruta}"
 
 
 # --- AC2: los errores
@@ -103,7 +120,7 @@ def test_los_errores_del_framework_tienen_la_misma_forma(api):
 
     assert (inexistente.status_code, inexistente.json()["codigo"]) == (404, "http_404")
     assert (metodo.status_code, metodo.json()["codigo"]) == (405, "http_405")
-    assert metodo.headers["allow"] == "GET"
+    assert metodo.headers["allow"] == "GET, HEAD"  # FastAPI suma HEAD a toda ruta GET desde la 0.170
 
 
 def test_todo_error_de_dominio_tiene_decidido_su_codigo_http():

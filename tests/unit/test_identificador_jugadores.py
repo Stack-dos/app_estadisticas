@@ -10,6 +10,7 @@ from aplicacion.servicios.identificador_jugadores import (
     IdentificadorJugadores,
     Nuevo,
     clave_nombre,
+    se_parecen,
 )
 from dominio.entidades.jugador import Jugador
 from dominio.exceptions import DatoInvalidoError
@@ -108,3 +109,26 @@ def test_un_jugador_guardado_con_guion_blando_se_reconoce_desde_el_excel():
     resultado = IdentificadorJugadores(repo).identificar(["GARCIA-LOPEZ, ANA"], id_club=1)
 
     assert resultado == [Existente(guardado)]
+
+
+@pytest.mark.parametrize(
+    ("uno", "otro", "esperado"),
+    [
+        (("Simon", "Timbo"), ("SIMON LUIS", "TIMBÓ"), True),  # falta el segundo nombre
+        (("Rami", "Sauce"), ("RAMIRO", "SAUCE"), True),  # apodo: el comienzo del nombre
+        (("Julia", "Molle"), ("ANA JULIA", "MOLLE"), True),  # usa el segundo nombre
+        (("Ulises", "Lapacho"), ("ULISES JOSE", "LAPACHO CEIBO"), True),  # un solo apellido
+        (("Ana", "Garcia"), ("ANA", "GARCIA\xadLOPEZ"), True),  # apellido con guion
+        (("Dante", "Algarobo"), ("DANTE LUIS", "ALGARROBO"), True),  # error de tipeo en el apellido
+        (("Lautro", "Tala"), ("JOSE LAUTARO", "TALA CEIBO"), True),  # y en el nombre
+        (("Gael", "Tala"), ("ANA JULIA", "TALA"), False),  # mismo apellido, otra persona
+        (("Juan", "Perez"), ("JUAN", "GOMEZ"), False),
+        (("Ana", "De La Fuente"), ("ANA", "DE LA CRUZ"), False),  # comparten "de la", no el apellido
+        (("Luis", "Sosa"), ("LUZ", "SOSA"), False),  # las cortas no toleran errores
+        (("Jo", "Sosa"), ("JOAQUIN", "SOSA"), False),  # dos letras no alcanzan
+        (("Ana", "-"), ("ANA", "SOSA"), False),  # sin apellido no se sabe
+    ],
+)
+def test_se_parecen_sugiere_nombres_cortos_y_errores_de_tipeo(uno, otro, esperado):
+    a, b = Jugador(*uno), Jugador(*otro)
+    assert (se_parecen(a, b), se_parecen(b, a)) == (esperado, esperado)

@@ -1,17 +1,16 @@
-"""Integracion US-110: un clic de la GUI deja todos sus logs (pantalla, caso de uso, repositorio) con un
-mismo correlation_id, y otro clic usa otro. Base SQLite real en memoria, sin ventana."""
+"""Integracion US-110: una accion deja todos sus logs (caso de uso, repositorio) con un mismo correlation_id, y
+otra accion usa otro. Base SQLite real en memoria. Los del pedido HTTP estan en `test_api_base.py`."""
 
 from aplicacion.casos_uso.crear_club import CrearClubUseCase
 from aplicacion.dtos.club_dto import CrearClubDTO
+from infraestructura.observabilidad import nueva_accion
 from infraestructura.persistencia.unidad_de_trabajo import SqliteUnidadDeTrabajo
 from infraestructura.repositorios.sqlite_club_repositorio import SqliteClubRepositorio
-from infraestructura.ui.flet.errores import crear_etiqueta_error, ejecutar_mostrando_errores
 
 
 def _crear(uc: CrearClubUseCase, nombre: str) -> None:
-    ejecutar_mostrando_errores(
-        lambda: uc.ejecutar(CrearClubDTO(nombre=nombre)), crear_etiqueta_error(), nombre="clubes.crear"
-    )
+    with nueva_accion("clubes.crear"):
+        uc.ejecutar(CrearClubDTO(nombre=nombre))
 
 
 def test_crear_un_club_deja_todos_sus_eventos_con_el_mismo_correlation_id(db_conexion, registros_log):
@@ -21,10 +20,8 @@ def test_crear_un_club_deja_todos_sus_eventos_con_el_mismo_correlation_id(db_con
 
     eventos = [(r.name, r.evento) for r in registros_log if hasattr(r, "evento")]
     assert eventos == [
-        ("infraestructura.ui.flet.errores", "accion_inicio"),
         ("infraestructura.repositorios.sqlite_club_repositorio", "db_insert"),
         ("aplicacion.casos_uso.crear_club", "club_creado"),
-        ("infraestructura.ui.flet.errores", "accion_fin"),
     ]
     ids = {r.correlation_id for r in registros_log}
     assert len(ids) == 1

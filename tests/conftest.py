@@ -11,12 +11,12 @@ from infraestructura.persistencia.database_manager import SQLiteManager
 
 @pytest.fixture(autouse=True)
 def prohibir_abrir_la_ventana(monkeypatch):
-    """Ningun test abre la GUI: `ft.run` bloquea hasta que se cierra la ventana y colgaria la suite (y el CI)."""
+    """Ningun test abre la GUI: `webview.start` bloquea hasta que se cierra la ventana y colgaria la suite (y el CI)."""
 
     def _falla(*args, **kwargs):
-        raise RuntimeError("Un test intento abrir la ventana de Flet (ft.run): testear sin ventana")
+        raise RuntimeError("Un test intento abrir la ventana: testear sin ventana")
 
-    monkeypatch.setattr("flet.run", _falla)
+    monkeypatch.setattr("webview.start", _falla)
 
 
 @pytest.fixture(autouse=True)

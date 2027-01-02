@@ -1,0 +1,13 @@
+# El .gitignore de la raiz ignora "lib/" (paquetes de Python); aca es codigo
+!/lib/
+
+/node_modules/
+/.next/
+/out/
+/coverage/
+/test-results/
+/playwright-report/
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+.env*

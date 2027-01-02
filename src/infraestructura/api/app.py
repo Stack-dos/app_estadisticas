@@ -1,6 +1,6 @@
 """Crea la API local de StatsPro con FastAPI (US-236, ADR-014).
 
-La API es un adaptador de entrada, igual que las pantallas de Flet: traduce un pedido HTTP a la llamada de un caso de
+La API es un adaptador de entrada: traduce un pedido HTTP a la llamada de un caso de
 uso, y su resultado a JSON. No tiene reglas de negocio.
 """
 
@@ -15,21 +15,40 @@ from fastapi.routing import APIRoute
 from fastapi.security import HTTPBearer
 
 from config.version import VERSION
-from infraestructura.api.contexto import ContextoApi, crear_gestor_db
+from infraestructura.api.contexto import ContextoApi, crear_gestor_db, exigir_sesion
 from infraestructura.api.errores import ErrorRespuesta, registrar_manejadores
 from infraestructura.api.middlewares import MiddlewareAccion, MiddlewareToken
-from infraestructura.api.rutas import sesion, version
+from infraestructura.api.rutas import clubes, importacion, jugadores, partidos, sesion, torneos, version
 from infraestructura.composicion import restaurar_sesion
 from infraestructura.logger import get_logger
 from infraestructura.observabilidad import nueva_accion
 
 logger = get_logger(__name__)
 
+# Exigen un usuario logueado, como las pantallas internas de la GUI
+ROUTERS_CON_SESION = (
+    clubes.router,
+    jugadores.router,
+    torneos.competencias,
+    torneos.categorias,
+    torneos.inscripciones,
+    partidos.router,
+    importacion.router,
+)
 RUTA_DOCS = "/docs"
 RUTA_OPENAPI = "/openapi.json"
 # Para la documentacion: cualquier endpoint puede devolver estos errores, siempre con la misma forma
+# Con descripcion propia: la que pone FastAPI sale de Python y cambia con su version (el 422, en la 3.13)
 RESPUESTAS_ERROR: dict[int | str, dict[str, Any]] = {
-    estado: {"model": ErrorRespuesta} for estado in (401, 404, 409, 422, 500, 503)
+    estado: {"model": ErrorRespuesta, "description": descripcion}
+    for estado, descripcion in {
+        401: "Falta el token o la sesión",
+        404: "No existe",
+        409: "Choca con algo que ya está guardado",
+        422: "Un dato no sirve",
+        500: "Error inesperado",
+        503: "La base no pudo guardar",
+    }.items()
 }
 
 
@@ -89,8 +108,10 @@ def crear_api(contexto: ContextoApi, token: str, *, con_docs: bool = False) -> F
     app.state.contexto = contexto
     app.state.error_arranque = None
     registrar_manejadores(app)
-    app.include_router(version.router, prefix="/api")
-    app.include_router(sesion.router, prefix="/api")
+    for publico in (version.router, sesion.router):  # se usan antes de iniciar sesion
+        app.include_router(publico, prefix="/api")
+    for privado in ROUTERS_CON_SESION:
+        app.include_router(privado, prefix="/api", dependencies=[Depends(exigir_sesion)])
     return app
 
 

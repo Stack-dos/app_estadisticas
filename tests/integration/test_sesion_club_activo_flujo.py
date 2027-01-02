@@ -6,12 +6,13 @@ simula cerrar y volver a abrir la app: objetos nuevos sobre la misma base y el m
 """
 
 import pytest
+from ayudantes_app import construir_dependencias
 
 from aplicacion.dtos.auth_dto import LoginDTO, RegistrarDTO
 from aplicacion.dtos.club_dto import CrearClubDTO
+from infraestructura.composicion import Dependencias
 from infraestructura.persistencia.json_sesion_almacen import JsonSesionAlmacen
 from infraestructura.security.password_hasher import Pbkdf2PasswordHasher
-from infraestructura.ui.flet.app import Dependencias, construir_dependencias
 
 
 @pytest.fixture

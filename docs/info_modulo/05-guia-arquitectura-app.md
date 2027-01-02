@@ -35,7 +35,7 @@ Imagina que un Caso de Uso es un carpintero. Para hacer una silla (ejecutar su a
   caso_uso.execute(datos2)
   ```
 
-Pasar las dependencias por constructor en el inicio de la app (Inyección de Dependencias) nos permite configurar todo una sola vez. Cuando el controlador (la pantalla de Flet) necesita usar el CU, simplemente llama al método con los datos, sin tener que saber de qué base de datos viene la información.
+Pasar las dependencias por constructor en el inicio de la app (Inyección de Dependencias) nos permite configurar todo una sola vez. Cuando el controlador (en StatsPro, un endpoint de la API) necesita usar el CU, simplemente llama al método con los datos, sin tener que saber de qué base de datos viene la información.
 
 #### Impacto en Testing
 Usar clases hace que las pruebas unitarias sean un paseo por el parque. Puedes instanciar tu Caso de Uso inyectando *Mocks* o *Fakes* de tus repositorios, y luego probar múltiples escenarios (éxito, fallo) llamando a `.execute()` sin re-enviar los fakes cada vez.
@@ -86,7 +86,7 @@ Imagina que la **Entidad** es tu **Pasaporte Original**. Tiene sellos de segurid
 El **DTO** es una **fotocopia o un formulario impreso** que llenas para el hotel. No tiene valor legal por sí mismo, es solo para mover tus datos de tu bolsillo a la recepción. Si rompes el formulario (DTO), no pasa nada; si alteras el pasaporte (Entidad), vas a la cárcel.
 
 ### Peligros del Acoplamiento: ¿Qué pasa si la UI usa Entidades?
-Si tu interfaz gráfica (Flet) importa directamente las Entidades del Dominio:
+Si tu interfaz gráfica importa directamente las Entidades del Dominio:
 1. **Acoplamiento Mortal:** Si mañana la regla de negocio cambia y el "nombre" del Jugador se divide en "nombre" y "apellido", tendrás que modificar cada pantalla y botón de tu UI.
 2. **Violación de Privacidad:** A veces la Entidad tiene datos sensibles (ej. `password_hash`). Si mandas la Entidad a la UI, podrías exponer datos que la pantalla no necesita, arriesgando fugas de información.
 
@@ -132,34 +132,22 @@ class JugadorOutputDTO:
 
 ---
 
-## 3. Catálogo y Mapa Completo de Casos de Uso
+## 3. Ejemplos reales de casos de uso
 
-Para mantener orden, aquí está el mapa de Casos de Uso orquestadores. Cada uno representa una "acción" o "comando" que nuestro sistema puede realizar.
+Cada uno es una acción que el sistema puede hacer. Son 51, y la lista completa está en
+[03-casos-de-uso.md](03-casos-de-uso.md). Estos cinco muestran las formas más comunes:
 
-### 📍 Hito 1: Fundamentos (US-103, US-104, US-105)
-
-| Caso de Uso (Clase) | Dependencias (Constructor) | Input DTO | Output DTO |
+| Caso de uso | Qué recibe por constructor | Entra | Sale |
 | :--- | :--- | :--- | :--- |
-| `RegistrarJugadorUseCase` | `JugadorRepositorio` | `RegistrarJugadorInputDTO` | `JugadorOutputDTO` |
-| `ActualizarPerfilJugadorUseCase` | `JugadorRepositorio` | `ActualizarJugadorInputDTO` | `JugadorOutputDTO` |
-| `CrearEquipoUseCase` | `EquipoRepositorio` | `CrearEquipoInputDTO` | `EquipoOutputDTO` |
-| `FicharJugadorEnEquipoUseCase` | `EquipoRepo`, `JugadorRepo` | `FicharJugadorInputDTO` | `bool` (Éxito) |
-| `IniciarSesionUseCase` | `UsuarioRepo`, `AuthService` | `LoginInputDTO` | `TokenSessionDTO` |
-| `CargarPartidoAtomicoUseCase` | `PartidoRepo`, `EstadisticaRepo` | `CargarPartidoInputDTO` | `ResumenPartidoOutputDTO` |
+| `RegistrarJugadorUseCase` | `JugadorRepositorio` | `CrearJugadorDTO` | `JugadorDTO` |
+| `InscribirClubEnCompetenciaUseCase` | `CompetenciaRepositorio`, `ClubRepositorio` | `InscribirClubDTO` | `InscripcionDTO` |
+| `LoginLocalUseCase` | `UsuarioRepositorio`, `PasswordHasher` | `LoginDTO` | `UsuarioDTO` |
+| `CargarPartidoUseCase` | cuatro repositorios y `UnidadDeTrabajo` | `PartidoDTO` y los boxscores | `PartidoDTO` |
+| `ListarLideresClubUseCase` | `PartidoRepositorio` | el id del club | lista de `LiderClubDTO` |
 
-### 🚀 Hitos Futuros (Hito 2 y 3)
-
-A medida que el proyecto crezca, el diseño orientado a Casos de Uso brilla, porque añadir una nueva funcionalidad es simplemente agregar una nueva clase en la capa de Aplicación, sin tocar las demás.
-
-**Hito 2: Ingesta y Motor Analítico**
-*   `ImportarPlanillaPartidoUseCase`: (Dep: parsers de Excel y PDF, `CargarPartidoUseCase`) -> Lee una planilla de partido de Gesdeportiva y la transforma en entidades del dominio.
-*   `CalcularMetricasAvanzadasUseCase`: (Dep: `EstadisticasRepo`, `MotorAnaliticoService`) -> Recalcula PER, TS%, USG% tras un partido.
-*   `SincronizarDatosNubeUseCase`: (Dep: `NubeSyncPort`) -> Sube el SQLite local a un almacenamiento en la nube.
-
-**Hito 3: Reportes, Líderes y Scouting**
-*   `GenerarReportePDFPartidoUseCase`: (Dep: `PartidoRepo`, `PDFGeneratorService`) -> Produce el PDF de cierre de juego.
-*   `ObtenerTablaLideresUseCase`: (Dep: `EstadisticasRepo`) -> (Consulta pura / Query) Retorna los top 5 anotadores.
-*   `GenerarScoutingRivalUseCase`: (Dep: `EquipoRepo`, `EstadisticasRepo`, `ScoutingService`) -> Agrega tendencias de tiro de un equipo rival.
+Agregar una funcionalidad es sumar una clase, sin tocar las demás. Las próximas están en el
+[plan de desarrollo](../plan_desarrollo_detallado.md): las fórmulas avanzadas en el Hito 2, y los informes en PDF y el
+scouting en el Hito 3.
 
 ---
 
@@ -186,7 +174,7 @@ Es como si el Dominio dijera: *"No sé quién diablos va a guardar esto, pero el
 *   `EmailSenderService` (Contrato para enviar correos, si el dominio lo exigiera para alertas críticas).
 
 **¿Dónde van las interfaces de los Casos de Uso?**
-Si tu interfaz gráfica (Flet) necesita un contrato para acoplarse a los Casos de Uso sin depender de la implementación concreta (por ejemplo, para mockear la UI en tests), esas interfaces (ej. `IRegistrarJugadorUseCase`) pertenecen a la **Capa de Aplicación** (`src/aplicacion/interfaces/`). Esto es porque Flet (Infraestructura) apunta hacia Aplicación, cumpliendo la regla de dependencias de afuera hacia adentro.
+Si tu interfaz gráfica necesita un contrato para acoplarse a los Casos de Uso sin depender de la implementación concreta (por ejemplo, para mockear la UI en tests), esas interfaces (ej. `IRegistrarJugadorUseCase`) pertenecen a la **Capa de Aplicación** (`src/aplicacion/interfaces/`). Esto es porque la interfaz (Infraestructura) apunta hacia Aplicación, cumpliendo la regla de dependencias de afuera hacia adentro.
 
 ---
 
@@ -199,7 +187,7 @@ lo que sigue es el mapa entre el concepto y lo que **realmente existe** en el re
 | :--- | :--- |
 | Caso de Uso como **clase** con un método | Clases en `src/aplicacion/casos_uso/`; el método se llama **`ejecutar()`** (no `execute`) |
 | Inyección de dependencias por constructor | `RegistrarJugadorUseCase(jugador_repo)`, `InscribirClubEnCompetenciaUseCase(repo_competencia, repo_club)` |
-| *Composition Root* | `construir_dependencias` de `ui/flet/app.py` arma una sola vez, al abrir la app, los repositorios reales y los casos de uso (ver [04-arquitectura.md](04-arquitectura.md), sección 10) |
+| *Composition Root* | `armar_dependencias` de `infraestructura/composicion.py` arma los repositorios reales y los casos de uso sobre una conexión; la API lo llama en cada pedido (ver [04-arquitectura.md](04-arquitectura.md), sección 10) |
 | Puerto de salida (interfaz en el Dominio) | Clases `ABC` en `src/dominio/repositorios/` (`JugadorRepositorio`, `ClubRepositorio`, ...), no `Protocol` (ver [07-protocolos.md](07-protocolos.md)) |
 | Entidad con invariantes | `dataclass` en `src/dominio/entidades/` que valida en `__post_init__` (tipos, rangos, reglas del boxscore) |
 | DTO de entrada / salida | `dataclass` simples en `src/aplicacion/dtos/` (`CrearJugadorDTO` entra, `JugadorDTO` sale). **No** son `frozen=True` |
@@ -208,11 +196,10 @@ lo que sigue es el mapa entre el concepto y lo que **realmente existe** en el re
 
 **Dos decisiones que conviene conocer:**
 
-- **Los casos de uso devuelven DTOs, no entidades** (con una excepción hoy: `VincularJugadorAClubUseCase` devuelve la entidad `JugadorClub`). Así la interfaz (la GUI) no queda acoplada a la forma interna del dominio.
+- **Los casos de uso devuelven DTOs, no entidades**. Así la interfaz no queda acoplada a la forma interna del dominio.
 - **Las entidades declaran su ID como `int | None`** (antes de guardarse no lo tienen) pero los DTOs de salida exigen `int`. La función `id_persistido()` de `src/utils.py` deja esa garantía explícita en un solo lugar.
 
-El catálogo real de casos de uso (qué recibe y qué devuelve cada uno, paso a paso) está en [03-casos-de-uso.md](03-casos-de-uso.md). La tabla de la sección 3 de esta guía
-es el **mapa de diseño original** del proyecto y sus nombres (`CrearEquipoUseCase`, `FicharJugadorEnEquipoUseCase`, ...) no coinciden uno a uno con los implementados.
+Qué recibe y qué devuelve cada caso de uso, paso a paso, está en [03-casos-de-uso.md](03-casos-de-uso.md).
 
 ---
 *Documento redactado para el equipo de App Estadistica. La excelencia técnica no se logra copiando código, sino entendiendo los fundamentos.*

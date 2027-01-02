@@ -1,5 +1,7 @@
 """Tests de lo comun a los lectores de la planilla de partido (US-201)."""
 
+from dataclasses import replace
+
 import pytest
 
 from dominio.exceptions import FormatoArchivoInvalidoError
@@ -110,10 +112,44 @@ def test_el_error_de_una_fila_dice_de_quien_es():
         armar_fila(celdas)
 
 
-def test_una_fila_de_21_columnas_da_lo_mismo_que_una_de_22():
-    celdas = ["4", "PEREZ, JUAN", "16:30", "2", "1/1", "100", "0/0", "0", "0/0", "0", *map(str, range(10)), "5", "+3"]
+def _celdas(num: str = "4", nombre: str = "PEREZ, JUAN", val: str = "5", mas_menos: str = "3") -> list[str]:
+    return [num, nombre, "16:30", "2", "1/1", "100", "0/0", "0", "0/0", "0", *map(str, range(10)), val, mas_menos]
 
-    assert armar_fila(celdas[:-1]) == armar_fila(celdas)
+
+def test_una_fila_de_21_columnas_da_lo_mismo_que_una_de_22_sin_mas_menos():
+    assert armar_fila(_celdas()[:-1]) == replace(armar_fila(_celdas()), masMenos=None)
+
+
+@pytest.mark.parametrize(("texto", "valor"), [("-12", -12), ("0", 0), ("+3", 3), ("", None)])
+def test_val_y_mas_menos_aceptan_negativos_y_vacio_no_es_cero(texto, valor):
+    fila = armar_fila(_celdas(val=texto, mas_menos=texto))
+
+    assert (fila.valoracion, fila.masMenos) == (valor, valor)
+
+
+@pytest.mark.parametrize(("texto", "dorsal"), [("0", "0"), ("00", "00"), ("14", "14"), ("", None)])
+def test_el_dorsal_se_guarda_como_viene(texto, dorsal):
+    assert armar_fila(_celdas(num=texto)).dorsal == dorsal
+
+
+@pytest.mark.parametrize("dato", [{"num": "4B"}, {"num": "-4"}, {"val": "x"}, {"val": "1.5"}, {"mas_menos": "--"}])
+def test_un_dorsal_val_o_mas_menos_que_no_es_numero_se_rechaza(dato):
+    with pytest.raises(FormatoArchivoInvalidoError, match=r"PEREZ, JUAN.*número entero"):
+        armar_fila(_celdas(**dato))
+
+
+def test_solo_se_sabe_quien_fue_titular_si_el_formato_lo_marca():
+    titular = armar_fila(_celdas(nombre="*PEREZ, JUAN"), marca_titulares=True)
+
+    assert (titular.nombre, titular.titular) == ("PEREZ, JUAN", True)
+    assert armar_fila(_celdas(), marca_titulares=True).titular is False
+    assert armar_fila(_celdas()).titular is None
+
+
+def test_la_fila_totales_no_tiene_datos_de_un_jugador():
+    fila = armar_fila(_celdas(num="", nombre="TOTALES", val="-60", mas_menos="0"), marca_titulares=True)
+
+    assert (fila.dorsal, fila.titular, fila.valoracion, fila.masMenos) == (None, None, None, None)
 
 
 def test_rechaza_una_fila_con_columnas_de_menos():

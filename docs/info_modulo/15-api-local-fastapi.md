@@ -16,6 +16,8 @@
 9. [Cómo agregar un endpoint](#9-cómo-agregar-un-endpoint)
 10. [Cómo se testea](#10-cómo-se-testea)
 11. [Errores comunes](#11-errores-comunes)
+12. [Los endpoints](#12-los-endpoints)
+13. [Importar un archivo](#13-importar-un-archivo)
 
 ---
 
@@ -25,16 +27,17 @@ Una **API** (*Application Programming Interface*) es la lista de cosas que un pr
 forma exacta de cada pedido y de cada respuesta. Es como el mostrador de un club: pedís "la lista de jugadores" con un
 formulario y te la dan. No entrás al archivo ni sabés cómo está ordenado.
 
-**Problema que resuelve.** En Flet la pantalla es Python, así que llama al caso de uso directamente:
-`crear_club_uc.ejecutar(dto)`. La interfaz nueva está hecha en TypeScript y corre adentro de un navegador (ADR-014).
-Desde ahí no se puede llamar a una función de Python: hace falta un idioma en común. Ese idioma es **HTTP** con **JSON**.
+**Problema que resuelve.** En la versión de Flet, retirada en la US-242, la pantalla era Python y llamaba al caso de uso
+directamente: `crear_club_uc.ejecutar(dto)`. La interfaz actual está hecha en TypeScript y corre en la ventana de
+escritorio, que es un navegador embebido (ADR-014). Desde ahí no se puede llamar a una función de Python: hace falta un
+idioma en común. Ese idioma es **HTTP** con **JSON**.
 
 ```text
-Flet:      pantalla (Python)     ── llama a la función ──▶  caso de uso ─▶ SQLite
-Next.js:   pantalla (TypeScript) ── HTTP + JSON ──▶  API ─▶ caso de uso ─▶ SQLite
+Flet (antes): pantalla (Python)     ── llama a la función ──▶  caso de uso ─▶ SQLite
+Next.js:      pantalla (TypeScript) ── HTTP + JSON ──▶  API ─▶ caso de uso ─▶ SQLite
 ```
 
-La API es un **adaptador de entrada** más de la arquitectura hexagonal, al lado de Flet. No tiene reglas de negocio: si
+La API es un **adaptador de entrada** de la arquitectura hexagonal, como lo fueron las pantallas de Flet. No tiene reglas de negocio: si
 aparece un `if` sobre básquet en `api/`, está en el lugar equivocado.
 
 Es **local** porque corre en la misma PC que la ventana y nadie de afuera puede entrar. En el Hito 5 la misma API va a
@@ -125,7 +128,7 @@ respuesta JSON
 Un **middleware** es una capa que envuelve a todas las demás: ve cada pedido antes que nadie y cada respuesta al final.
 Sirve para lo que vale para toda la API. Si el token se pidiera en cada endpoint, un día alguien se lo olvidaría en uno.
 
-`MiddlewareAccion` cumple el rol que `ejecutar_mostrando_errores` tiene en Flet: cada pedido es una acción del usuario
+`MiddlewareAccion` cumple el rol que tenía `ejecutar_mostrando_errores` en Flet: cada pedido es una acción del usuario
 (ADR-011). El log guarda el método y la ruta, pero **no los parámetros** (`?texto=...`): ahí puede viajar el nombre de
 un jugador.
 
@@ -145,7 +148,7 @@ sesión recordada.
 
 ## 6. La conexión a SQLite: una por pedido
 
-En Flet hay una sola conexión para toda la app. En la API no se puede: FastAPI atiende varios pedidos a la vez, cada uno
+En la versión de Flet había una sola conexión para toda la app. En la API no se puede: FastAPI atiende varios pedidos a la vez, cada uno
 en un hilo. Si compartieran la conexión, compartirían la **transacción**: el `rollback` de un pedido que falló podría
 deshacer lo que otro estaba guardando.
 
@@ -176,7 +179,7 @@ Todas las respuestas de error tienen la misma forma:
 }
 ```
 
-`mensaje` es para el usuario y es **el mismo texto que muestra Flet**: los dos salen de `registrar_error`. `codigo` es
+`mensaje` es para el usuario: sale de `registrar_error` (`infraestructura/errores_usuario.py`), que además lo deja en el log. Es el mismo texto que usaba Flet antes de la US-242. `codigo` es
 para el programa: el front decide con él y no con el texto, que se puede corregir.
 
 | Estado | Cuándo | `codigo` |
@@ -246,3 +249,69 @@ Un solo archivo, `test_api_servidor.py`, levanta uvicorn de verdad: prueba el pu
 - **Un manejador de errores sin `async`.** FastAPI lo corre en otro hilo y el log queda sin traceback.
 - **Una ruta fija después de una con parámetro.** Las rutas se prueban en orden: si `/clubes/{id_club}` está antes que
   `/clubes/rivales`, "rivales" se toma como un id y da 422. Las fijas van primero.
+
+## 12. Los endpoints
+
+Todas las rutas empiezan con `/api`. Las de "Sesión" y "Versión" responden sin usuario logueado; las demás piden sesión.
+
+| Área | Ruta | Métodos |
+|---|---|---|
+| Versión | `/version`, `/version/nueva` | `GET` |
+| Versión | `/version/omitida` | `POST` |
+| Sesión | `/usuarios` | `POST` (registrarse) |
+| Sesión | `/sesion` | `GET`, `POST` (login), `DELETE` (cerrar) |
+| Sesión | `/sesion/club` | `PUT` (club activo) |
+| Clubes | `/clubes` | `GET`, `POST` |
+| Clubes | `/clubes/propios`, `/clubes/rivales` | `GET` |
+| Clubes | `/clubes/{id}` | `PUT`, `DELETE` (solo rivales) |
+| Clubes | `/clubes/{id}/jugadores` | `GET`, `POST` (crear un jugador y sumarlo) |
+| Clubes | `/clubes/{id}/inscripciones` | `GET` |
+| Jugadores | `/jugadores` | `GET`, `POST` |
+| Jugadores | `/jugadores/busqueda?texto=` | `GET` |
+| Jugadores | `/jugadores/{id}` | `PUT`, `DELETE` |
+| Jugadores | `/jugadores/{id}/boxscore` | `GET` (lo que hizo en cada partido) |
+| Jugadores | `/jugadores/{id}/vinculo`, `/jugadores/{id}/vinculo/cierre` | `POST` (alta y baja en un club) |
+| Torneos | `/competencias` | `GET`, `POST` |
+| Torneos | `/competencias/{id}` | `DELETE` |
+| Torneos | `/competencias/{id}/categorias` | `GET` |
+| Torneos | `/competencias/{id}/categorias/{id}` | `POST`, `DELETE` |
+| Torneos | `/categorias`, `/categorias/{id}` | `GET` y `POST`; `DELETE` |
+| Torneos | `/inscripciones`, `/inscripciones/{id}` | `POST`; `DELETE` |
+| Torneos | `/inscripciones/{id}/jugadores` | `GET`, `POST` (agregar varios), `DELETE` (vaciar) |
+| Torneos | `/inscripciones/{id}/jugadores/{id}` | `DELETE` |
+| Partidos | `/partidos?idClub=` | `GET` (sin `idClub`, los de todos), `POST` |
+| Partidos | `/partidos/{id}` | `GET`, `PUT`, `DELETE` |
+| Partidos | `/partidos/{id}/boxscore`, `/partidos/{id}/totales` | `GET` |
+| Partidos | `/clubes/{id}/lideres` | `GET` |
+| Importación | `/importacion/listas/lectura`, `.../vista-previa`, `/importacion/listas` | `POST` |
+| Importación | `/importacion/planillas/lectura`, `.../vista-previa`, `/importacion/planillas` | `POST` |
+| Importación | `/importacion/planillas/recalculo`, `.../repetidas` | `POST` |
+
+**Cómo se eligieron las rutas (REST).** La ruta nombra una *cosa* en plural y el método dice qué hacerle: `DELETE /clubes/7`
+y no `POST /borrarClub`. Lo que pertenece a otra cosa cuelga de ella: la lista de buena fe es
+`/inscripciones/{id}/jugadores` porque cada inscripción tiene una sola. La baja de un jugador es `POST .../vinculo/cierre`
+y no un `DELETE` porque no borra nada: el vínculo queda en la historia, con su fecha de fin.
+
+## 13. Importar un archivo
+
+Un archivo no entra en un JSON. El navegador lo manda como **`multipart/form-data`**, el formato de los formularios con
+adjuntos, y FastAPI lo entrega como `UploadFile` (para eso está la dependencia `python-multipart`).
+
+```text
+1. lectura        archivo  ─▶  JSON con su contenido        no toca la base
+2. vista-previa   ese JSON ─▶  qué se crearía, qué falta    no guarda nada
+3. confirmar      ese JSON + lo que eligió el usuario  ─▶   guarda todo o nada
+```
+
+**La API no recuerda nada entre un paso y otro** (es *stateless*): el front guarda el JSON y lo vuelve a mandar. La
+alternativa era guardar el archivo en la API y devolver un número para referirse a él, pero hay que decidir cuándo
+borrarlo, y en el Hito 5 no funciona: en Vercel cada pedido puede caer en una máquina distinta.
+
+Que el JSON pase por el navegador no saltea ninguna regla: al confirmar, el caso de uso valida todo de nuevo.
+
+`archivos.py` guarda los bytes en una carpeta temporal, porque los lectores piden una ruta, y la borra apenas termina de
+leer. Del nombre que mandó el navegador usa solo la extensión y el texto para los mensajes: con un nombre como
+`../../algo.xlsx` no se puede escribir en otra carpeta.
+
+**Carga masiva:** `lectura` se llama una vez por archivo, así uno roto no frena a los demás. `repetidas` avisa si dos son
+el mismo partido, y cada planilla se confirma por separado, en su propia transacción.

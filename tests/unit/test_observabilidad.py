@@ -9,7 +9,6 @@ from logging.handlers import RotatingFileHandler
 import pytest
 
 import config.rutas as r
-from dominio.exceptions import ClubYaExisteError
 from infraestructura.logger import crear_handler
 from infraestructura.observabilidad import (
     TAPADO,
@@ -20,9 +19,6 @@ from infraestructura.observabilidad import (
     nueva_accion,
     redactar,
 )
-from infraestructura.ui.flet.errores import crear_etiqueta_error, ejecutar_mostrando_errores
-
-logger = logging.getLogger("tests.observabilidad")
 
 
 def _registro(mensaje: str = "hola", *args: object, **extras: object) -> logging.LogRecord:
@@ -185,45 +181,3 @@ def test_sink_o_nivel_desconocido_usan_el_default(tmp_path, monkeypatch):
 
     assert isinstance(handler, RotatingFileHandler)
     assert handler.level == logging.INFO
-
-
-# ------------------------------------------------------------------ inicio y fin de cada accion de la GUI
-
-
-def _eventos(registros: list[logging.LogRecord]) -> list[tuple[str, str | None]]:
-    return [(r.evento, getattr(r, "resultado", None)) for r in registros if hasattr(r, "evento")]
-
-
-def test_una_accion_ok_loguea_inicio_y_fin_con_duracion(registros_log):
-    ejecutar_mostrando_errores(lambda: logger.info("adentro"), crear_etiqueta_error(), nombre="clubes.crear")
-
-    assert _eventos(registros_log) == [("accion_inicio", None), ("accion_fin", "ok")]
-    fin = registros_log[-1]
-    assert fin.pantalla == "clubes"
-    assert fin.duracion_ms >= 0
-    assert len({r.correlation_id for r in registros_log}) == 1  # el log de adentro tambien
-    assert {r.accion for r in registros_log} == {"clubes.crear"}
-
-
-def test_un_error_de_dominio_es_warning_y_termina_en_error_dominio(registros_log):
-    def accion() -> None:
-        raise ClubYaExisteError("Ya existe un club llamado 'Atenas'")
-
-    ejecutar_mostrando_errores(accion, crear_etiqueta_error(), nombre="clubes.crear")
-
-    assert _eventos(registros_log) == [
-        ("accion_inicio", None),
-        ("error_dominio", None),
-        ("accion_fin", "error_dominio"),
-    ]
-    assert registros_log[1].levelno == logging.WARNING
-
-
-def test_un_error_inesperado_es_error_y_termina_en_error(registros_log):
-    def accion() -> None:
-        raise RuntimeError("bug")
-
-    ejecutar_mostrando_errores(accion, crear_etiqueta_error(), nombre="clubes.crear")
-
-    assert _eventos(registros_log)[-1] == ("accion_fin", "error")
-    assert registros_log[1].levelno == logging.ERROR

@@ -63,11 +63,16 @@ class PartidoRepositorio(ABC):
         pass
 
     @abstractmethod
+    def boxscore_por_jugador(self, id_jugador: int) -> list[BoxscoreFila]:
+        "Devuelve las filas de un jugador en todos sus partidos, del mas antiguo al mas reciente (US-408)"
+        pass
+
+    @abstractmethod
     def totales_por_partido(self, id_partido: int) -> list[TotalesEquipoFila]:
         "Devuelve los totales de cada equipo del partido desde la vista `v_totales_equipo_partido` (US-113)"
         pass
 
     @abstractmethod
-    def lideres_por_club(self, id_club: int, limite: int) -> list[LiderClub]:
-        "Devuelve los jugadores del club con mejor promedio de puntos, desde la vista `v_lideres_club` (US-113)"
+    def lideres_por_club(self, id_club: int) -> list[LiderClub]:
+        "Devuelve los jugadores del club con sus totales, por promedio de puntos, desde `v_lideres_club` (US-113)"
         pass

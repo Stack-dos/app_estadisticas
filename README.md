@@ -5,7 +5,7 @@ Está pensada para el básquet de Córdoba: clubes, competencias, categorías, l
 
 ## Estado actual
 
-La aplicación es de **escritorio, con ventanas** (Flet). Desde la US-105 se puede registrar un entrenador, iniciar sesión y cerrarla. La carga de clubes, jugadores, competencias, listas de buena fe y partidos ya está implementada en los casos de uso y llega a la interfaz con las pantallas de gestión (US-106 a US-108). La línea de comandos (CLI) que tenía el proyecto hasta la US-104 se retiró. El plan completo está en el [PRD](docs/plan_desarrollo_detallado.md).
+La aplicación es de **escritorio**: se abre en su propia ventana. Permite manejar clubes, jugadores, competencias, categorías y listas de buena fe, cargar partidos a mano e importar planillas en Excel o PDF. Las estadísticas avanzadas son lo próximo. El plan completo está en el [PRD](docs/plan_desarrollo_detallado.md).
 
 ## Descargar
 
@@ -14,22 +14,23 @@ portable para Windows, y `.deb` para Linux. No hace falta Python. Cómo instalar
 
 ## Inicio rápido
 
-Necesitás [uv](https://docs.astral.sh/uv/) (instala Python y las dependencias; no hace falta `pip`).
+Necesitás [uv](https://docs.astral.sh/uv/) (instala Python y las dependencias; no hace falta `pip`) y [Node](https://nodejs.org/) 24.15 o más nuevo.
 
 ```bash
 git clone https://github.com/nicopinera/app_estadisticas.git
 cd app_estadisticas
-uv sync                          # instala todo
+uv sync                          # instala lo de Python
+cd web && npm ci && npm run build && cd ..   # instala y compila la interfaz
 uv run python src/main.py        # abre la aplicación (crea la base de datos sola)
 uv run pytest                    # corre los tests
 ```
 
-La primera vez que se abre, Flet descarga su cliente de escritorio y tarda un poco más. Cómo operar el proyecto (base de datos, logs, tests, Docker, dependencias) está en el **[RUNBOOK](RUNBOOK.md)**.
+Para probar sin tocar tus datos, `make app` abre la aplicación sobre una copia. En Linux, la ventana necesita paquetes del sistema (RUNBOOK, sección 2). Cómo operar el proyecto (base de datos, logs, tests, Docker, dependencias) está en el **[RUNBOOK](RUNBOOK.md)**.
 
 ## Tecnologías
 
 - **Python ≥ 3.12**, con dependencias y entorno manejados por **uv** (`pyproject.toml` + `uv.lock`, versiones fijas).
-- **Flet** para la interfaz gráfica de escritorio.
+- **Next.js** para la interfaz (`web/`), sobre una API local en **FastAPI**. Se ven en una ventana de **pywebview**; **PyInstaller** arma el ejecutable.
 - **SQLite** para la persistencia local.
 - Calidad: **pytest** (+ cobertura), **ruff** (estilo), **mypy** (tipos), **pip-audit** (seguridad de dependencias), **Docker** y **GitHub Actions** (CI).
 
@@ -39,13 +40,14 @@ Sigue una **Arquitectura Limpia / Hexagonal**: la lógica de negocio no depende 
 
 ```text
 src/
-├── main.py             Punto de entrada: abre la GUI
+├── main.py             Punto de entrada: abre la ventana
 ├── utils.py            Helpers puros compartidos
 ├── dominio/            Entidades, contratos de repositorios y excepciones de negocio
 ├── aplicacion/         Casos de uso, DTOs y la sesión en memoria
-└── infraestructura/    SQLite, logger, seguridad y la GUI (ui/flet) y la API local (api)
+└── infraestructura/    SQLite, logger, seguridad, la API local (api) y la ventana (escritorio.py)
+web/                    La interfaz: Next.js sobre la API local
 tests/
-├── unit/               Tests sin base de datos (rápidos), incluidas las pantallas sin ventana
+├── unit/               Tests sin base de datos (rápidos)
 └── integration/        Tests con SQLite real y los casos de uso de punta a punta
 docs/                   Documentación técnica, plan de desarrollo (PRD) e informes de trabajo
 ```
@@ -58,8 +60,9 @@ docs/                   Documentación técnica, plan de desarrollo (PRD) e info
 | Plan de desarrollo, historias de usuario y decisiones | [docs/plan_desarrollo_detallado.md](docs/plan_desarrollo_detallado.md)     |
 | Qué hace cada caso de uso, paso a paso                | [docs/info_modulo/03-casos-de-uso.md](docs/info_modulo/03-casos-de-uso.md) |
 | Arquitectura, patrones, testing, Docker               | [docs/info_modulo/](docs/info_modulo/) (guías numeradas)                   |
-| La GUI: Flet, eventos, rutas y pantallas              | [13-gui-flet-y-eventos.md](docs/info_modulo/13-gui-flet-y-eventos.md)      |
+| La interfaz: Next.js, componentes y pantallas         | [16-front-nextjs.md](docs/info_modulo/16-front-nextjs.md)                  |
 | La API local: HTTP, FastAPI, token y errores          | [15-api-local-fastapi.md](docs/info_modulo/15-api-local-fastapi.md)        |
+| Estadísticas avanzadas: fórmulas y ejemplos           | [17-estadisticas-avanzadas.md](docs/info_modulo/17-estadisticas-avanzadas.md) |
 | Informes de trabajo y decisiones tomadas              | [docs/context_ia/](docs/context_ia/)                                       |
 | Ideas de mejora y revisión del CI                     | [docs/ideas-aprendizaje.md](docs/ideas-aprendizaje.md)                     |
 

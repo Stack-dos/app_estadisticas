@@ -6,6 +6,7 @@ una base distinta. Asi tambien se prueba que una conexion ve lo que guardo la an
 
 import shutil
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -13,9 +14,10 @@ from ayudantes_api import TOKEN, USUARIO
 from fastapi.testclient import TestClient
 
 import config.rutas as r
+from aplicacion.dtos.club_dto import CrearClubDTO
 from aplicacion.servicios.session_manager import SessionManager
 from infraestructura.api.app import crear_api
-from infraestructura.api.contexto import ContextoApi
+from infraestructura.api.contexto import ContextoApi, obtener_deps
 from infraestructura.persistencia.database_manager import SQLiteManager
 from infraestructura.persistencia.json_sesion_almacen import JsonSesionAlmacen
 from infraestructura.security.password_hasher import Pbkdf2PasswordHasher
@@ -63,3 +65,14 @@ def api_con_sesion(api: TestClient) -> TestClient:
     """La API con un entrenador registrado y logueado, todavia sin clubes."""
     assert api.post("/api/usuarios", json=USUARIO).status_code == 201
     return api
+
+
+@pytest.fixture
+def crear_rival(api: TestClient) -> Callable[[str], int]:
+    """Crea un club rival. La API no tiene un endpoint para eso: nacen al cargar o importar un partido."""
+
+    def crear(nombre: str) -> int:
+        with contextmanager(obtener_deps)(api.app.state.contexto) as deps:
+            return deps.crear_club_uc.ejecutar(CrearClubDTO(nombre)).idClub
+
+    return crear

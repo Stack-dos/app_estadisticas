@@ -1,0 +1,243 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Tema "Estadio" de StatsPro (US-238): el unico lugar donde se escriben colores. Los componentes usan los roles
+   (`bg-primary`, `text-destructive`...), nunca un color suelto.
+
+   Los nombres son los de shadcn/ui. Los que no trae shadcn:
+   - marca: el naranja del logo, y siempre el club propio. `marca-texto` es su version para letras sobre el fondo.
+   - rival: el lila, siempre el otro equipo.
+   - exito: verde es bueno, rojo (`destructive`) es malo o peligroso, gris es neutro.
+   - aviso: algo para revisar que no es un error.
+   La accion principal es `primary` (casi blanco en oscuro): el naranja queda libre para decir "tu club".
+   `tests/tema.test.ts` verifica que cada par de fondo y texto se lea bien en los dos modos. */
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  color-scheme: light;
+  --radius: 0.875rem;
+
+  --background: #e9f0ed;
+  --foreground: #0e1f1a;
+  --card: #ffffff;
+  --card-foreground: #0e1f1a;
+  --popover: #ffffff;
+  --popover-foreground: #0e1f1a;
+  --primary: #0e1f1a;
+  --primary-foreground: #ffffff;
+  --secondary: #d5e2dc;
+  --secondary-foreground: #0e1f1a;
+  --muted: #e3ece8;
+  --muted-foreground: #4b6159;
+  --accent: #d5e2dc;
+  --accent-foreground: #0e1f1a;
+  --destructive: #9c1c30;
+  --destructive-foreground: #ffffff;
+  --border: #c8d7d0;
+  --input: #6f877e;
+  --ring: #5540b5;
+
+  --marca: #f26a2e;
+  --marca-foreground: #1c0d05;
+  --marca-texto: #a83c0d;
+  --rival: #b9a8ff;
+  --rival-foreground: #170c10;
+  --exito: #cff0de;
+  --exito-foreground: #0d4e30;
+  --aviso: #fbe8bf;
+  --aviso-foreground: #5e4100;
+}
+
+/* Sirve tambien en una parte de la pagina: `<Estadio>` lo usa para quedar oscuro en los dos modos. La barra toma estos
+   colores mientras tiene un estadio detras. */
+html:has([data-tras-la-barra]) header[data-arriba],
+.dark {
+  color-scheme: dark;
+
+  --background: #0c1614;
+  --foreground: #f1f6f3;
+  --card: #14221e;
+  --card-foreground: #f1f6f3;
+  --popover: #1a2b26;
+  --popover-foreground: #f1f6f3;
+  --primary: #f1f6f3;
+  --primary-foreground: #0c1614;
+  --secondary: #1f322c;
+  --secondary-foreground: #f1f6f3;
+  --muted: #1f322c;
+  --muted-foreground: #a9bcb5;
+  --accent: #2a4139;
+  --accent-foreground: #f1f6f3;
+  --destructive: #ffbdc5;
+  --destructive-foreground: #52222d;
+  --border: #2d443d;
+  --input: #6d877e;
+  --ring: #b9a8ff;
+
+  --marca: #f26a2e;
+  --marca-foreground: #1c0d05;
+  --marca-texto: #ff9a6b;
+  --rival: #b9a8ff;
+  --rival-foreground: #170c10;
+  --exito: #1b4633;
+  --exito-foreground: #9bebc0;
+  --aviso: #463a14;
+  --aviso-foreground: #ffdd8f;
+}
+
+html:has([data-tras-la-barra]) header[data-arriba] {
+  --card: #14221ed9; /* el de `.dark`, translucido: el estadio se ve detras del menu */
+  background-color: transparent;
+}
+
+@theme inline {
+  --font-sans: var(--font-archivo);
+  --font-heading: var(--font-archivo);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-marca: var(--marca);
+  --color-marca-foreground: var(--marca-foreground);
+  --color-marca-texto: var(--marca-texto);
+  --color-rival: var(--rival);
+  --color-rival-foreground: var(--rival-foreground);
+  --color-exito: var(--exito);
+  --color-exito-foreground: var(--exito-foreground);
+  --color-aviso: var(--aviso);
+  --color-aviso-foreground: var(--aviso-foreground);
+
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.5);
+
+  --animate-entrada: entrada 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  --animate-rodar: rodar 1.1s cubic-bezier(0.16, 0.84, 0.24, 1) backwards;
+  --animate-barra: barra 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-columna: columna 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-camara: camara 26s ease-in-out infinite alternate;
+  --animate-flash: flash 8.2s linear infinite;
+
+  @keyframes entrada {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+  /* Solo dicen desde donde arranca: terminan en lo que ya tiene el elemento (el digito, el ancho de la barra) */
+  @keyframes rodar {
+    from {
+      transform: translateY(0);
+    }
+  }
+  @keyframes barra {
+    from {
+      width: 0;
+    }
+  }
+  @keyframes columna {
+    from {
+      height: 0;
+    }
+  }
+  @keyframes camara {
+    to {
+      transform: scale(1.045) translateX(-0.8%);
+    }
+  }
+  @keyframes flash {
+    0%,
+    1.6%,
+    100% {
+      opacity: 0;
+    }
+    0.6% {
+      opacity: 0.95;
+    }
+  }
+}
+
+/* Titulos y numeros grandes: la misma Archivo, angosta y pesada, como la de un tablero. */
+@utility cifra {
+  font-stretch: 72%;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Cada bloque entra cuando aparece, uno despues del otro. Va en el que los contiene: asi se anima el contenido al
+ * llegar de la API, y no la pantalla vacia que lo espera. El esqueleto de carga conserva su propia animacion.
+ */
+@utility cascada {
+  & > :not([data-slot="skeleton"]) {
+    animation: var(--animate-entrada);
+  }
+  & > :nth-child(2) {
+    animation-delay: 80ms;
+  }
+  & > :nth-child(3) {
+    animation-delay: 160ms;
+  }
+  & > :nth-child(n + 4) {
+    animation-delay: 240ms;
+  }
+}
+
+/* Los diez digitos, uno debajo del otro. En CSS y no en el HTML: no son texto de la pantalla. */
+@utility rodillo {
+  &::before {
+    content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9";
+    display: block;
+    line-height: 1;
+    white-space: pre;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    /* La barra de arriba esta fija: sin esto taparia la celda a la que se llega con el teclado */
+    scroll-padding-top: 9.5rem; /* en una ventana angosta el menu baja a un segundo renglon */
+    @variant lg {
+      scroll-padding-top: 6rem;
+    }
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* Quien pidio "reducir movimiento" en su sistema no ve ninguna animacion, tampoco las de shadcn. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -3,7 +3,7 @@ name: Release
 # US-109, AC9: un tag vX.Y.Z publica una version. En orden:
 #   1. version: el tag tiene que coincidir con [project].version de pyproject.toml y con VERSION de src/config/version.py
 #   2. tests:   la suite completa, en Linux y en Windows (si falla, no se publica nada)
-#   3. build:   flet build en Windows (instalador .exe + .zip portable) y en Linux (.deb)
+#   3. build:   compila el front y lo empaqueta con PyInstaller, en Windows (instalador .exe + .zip portable) y en Linux (.deb)
 #   4. publicar: GitHub Release con los tres archivos y, como notas, la seccion de la version en CHANGELOG.md
 # Un tag con sufijo (v0.1.0-rc.1) publica un pre-release: sirve para probar todo sin sacar una version de verdad.
 # El tag de una version lo crea etiquetar.yml al mergear a main, y lanza este workflow sobre el tag
@@ -57,7 +57,7 @@ jobs:
           echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
           echo "Version $VERSION (pre-release: $PRERELEASE)"
 
-  # Se prueba con Python 3.14: es el que flet build mete adentro del paquete.
+  # Se prueba con Python 3.14: es el que PyInstaller mete adentro del paquete.
   tests-linux:
     needs: version
     runs-on: ubuntu-latest
@@ -97,24 +97,44 @@ jobs:
       - name: Instalar uv y Python
         uses: astral-sh/setup-uv@v10.4.2
         with:
-          python-version: "3.12"
+          python-version: "3.14"
           enable-cache: true
 
-      # PYTHONUTF8: sin esto, flet-cli se cae al reenviar el "√" de Flutter con la consola en cp1252 (spike, paso 7).
-      # --yes: si no hay Flutter, flet baja la version que necesita.
-      - name: flet build windows
+      - name: Instalar Node (la version de web/.nvmrc)
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Compilar el front
         shell: bash
-        env:
-          PYTHONUTF8: "1"
-        run: uv run --locked --no-dev --with flet-cli==1.1.4 flet build windows --yes --no-rich-output
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Empaquetar con PyInstaller (dist/StatsPro)
+        run: uv run --locked --no-dev --group empaquetado pyinstaller empaquetado/statspro.spec --noconfirm
 
       # El .zip lleva una carpeta StatsPro adentro: al descomprimir no se desparraman los archivos.
       - name: Armar el .zip portable
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force dist, portable | Out-Null
-          Copy-Item -Recurse build/windows portable/StatsPro
-          Compress-Archive -Path portable/StatsPro -DestinationPath "dist/StatsPro-$env:VERSION-windows-x64-portable.zip"
+          New-Item -ItemType Directory -Force salida | Out-Null
+          Compress-Archive -Path dist/StatsPro -DestinationPath "salida/StatsPro-$env:VERSION-windows-x64-portable.zip"
+
+      # El instalador chico de Microsoft: statspro.iss lo usa solo si a la PC le falta WebView2. Microsoft lo actualiza en la
+      # misma direccion, asi que no hay un hash para fijar: se revisa que este firmado por ellos.
+      - name: Bajar el instalador de WebView2
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile webview2.exe
+          $firma = Get-AuthenticodeSignature webview2.exe
+          if ($firma.Status -ne "Valid" -or $firma.SignerCertificate.Subject -notlike "*O=Microsoft Corporation,*") {
+            Write-Output "::error::webview2.exe no esta firmado por Microsoft ($($firma.Status))"
+            exit 1
+          }
 
       # Inno Setup viene instalado en windows-latest
       - name: Armar el instalador .exe (Inno Setup)
@@ -122,8 +142,9 @@ jobs:
         run: |
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" `
             "/DVersion=$env:VERSION" `
-            "/DCarpetaApp=$env:GITHUB_WORKSPACE\build\windows" `
-            "/DSalida=$env:GITHUB_WORKSPACE\dist" `
+            "/DCarpetaApp=$env:GITHUB_WORKSPACE\dist\StatsPro" `
+            "/DWebView2=$env:GITHUB_WORKSPACE\webview2.exe" `
+            "/DSalida=$env:GITHUB_WORKSPACE\salida" `
             empaquetado\windows\statspro.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -131,13 +152,14 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: release-windows
-          path: dist/
+          path: salida/
           if-no-files-found: error
           retention-days: 7
 
   build-linux:
     needs: [version, tests-linux, tests-windows]
-    runs-on: ubuntu-latest
+    # Fija, no "latest": el paquete anda en esta version de Ubuntu y en las mas nuevas, no en las anteriores
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
       VERSION: ${{ needs.version.outputs.version }}
@@ -148,28 +170,39 @@ jobs:
       - name: Instalar uv y Python
         uses: astral-sh/setup-uv@v10.4.2
         with:
-          python-version: "3.12"
+          python-version: "3.14"
           enable-cache: true
 
-      # Lo que pide Flutter para compilar en Linux
+      - name: Instalar Node (la version de web/.nvmrc)
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Compilar el front
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
+      # PyGObject (la ventana usa GTK y WebKit del sistema) se compila al instalarlo
       - name: Dependencias de sistema
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
+          sudo apt-get install -y gcc pkg-config libcairo2-dev libgirepository-2.0-dev gir1.2-webkit2-4.1
 
-      - name: flet build linux
-        env:
-          PYTHONUTF8: "1"
-        run: uv run --locked --no-dev --with flet-cli==1.1.4 flet build linux --yes --no-rich-output
+      - name: Empaquetar con PyInstaller (dist/StatsPro)
+        run: uv run --locked --no-dev --group empaquetado pyinstaller empaquetado/statspro.spec --noconfirm
 
       - name: Armar el .deb
-        run: bash empaquetado/linux/armar_deb.sh "$VERSION" build/linux dist
+        run: bash empaquetado/linux/armar_deb.sh "$VERSION" dist/StatsPro salida
 
       - name: Subir el .deb
         uses: actions/upload-artifact@v7
         with:
           name: release-linux
-          path: dist/
+          path: salida/
           if-no-files-found: error
           retention-days: 7
 

@@ -199,7 +199,7 @@ cada partido cargado suma 24 filas. La va a usar el boxscore de la US-112 y el m
 ### 7.5 Las vistas de totales (para la US-203)
 
 - **`vista_totales_temporada_completa` — 68 ms, x12,5.** Agrupa las 57.600 filas de boxscore (`USE TEMP B-TREE FOR GROUP
-  BY`). Es la más cara, pero es una lectura de todo para el motor de Pandas: se hace **una vez** por cálculo, no por cada
+  BY`). Es la más cara, pero es una lectura de todo para el motor de estadísticas que viene: se hace **una vez** por cálculo, no por cada
   fila de una pantalla. Ningún índice la evita: tiene que leer todo. Si un día molesta, la opción es guardar los totales
   ya calculados (una tabla que se actualiza al cargar un partido), no un índice.
 - **`vista_totales_de_un_anio` — 8,7 ms, x1,6, pero con `SCAN jp`.** Parece contradictorio: recorre todo y casi no crece.

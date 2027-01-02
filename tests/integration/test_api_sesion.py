@@ -3,10 +3,6 @@
 import pytest
 from ayudantes_api import USUARIO
 
-from aplicacion.dtos.club_dto import CrearClubDTO
-from infraestructura.composicion import armar_dependencias
-from infraestructura.persistencia.database_manager import SQLiteManager
-
 LOGIN = {"email": USUARIO["email"], "password": USUARIO["password"]}
 VACIA = {"usuario": None, "club_activo": None}
 
@@ -14,12 +10,7 @@ VACIA = {"usuario": None, "club_activo": None}
 @pytest.fixture
 def club(api_con_sesion) -> dict[str, object]:
     """Un club del usuario logueado."""
-    contexto = api_con_sesion.app.state.contexto
-    gestor = SQLiteManager(contexto.ruta_db, "", "")
-    deps = armar_dependencias(gestor.connect(), contexto.hasher, contexto.sesion)
-    creado = deps.crear_club_uc.ejecutar(CrearClubDTO(nombre="Atenas"), contexto.sesion.usuario_actual().idUsuario)
-    gestor.close_connection()
-    return {"idClub": creado.idClub, "nombre": creado.nombre}
+    return api_con_sesion.post("/api/clubes", json={"nombre": "Atenas"}).json()
 
 
 def test_registrarse_abre_la_sesion_y_no_devuelve_la_contrasenia(api):

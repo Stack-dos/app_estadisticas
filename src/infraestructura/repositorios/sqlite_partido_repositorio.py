@@ -312,6 +312,8 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
         ).fetchone()
         if existente is not None and (permitir_actualizar_activa or existente["deleted_at"] is not None):
             sync_id = str(existente["sync_id"]) if existente["sync_id"] is not None else nuevo_sync_id()
+            # COALESCE (US-233): quien edita a mano no manda lo que trajo el archivo, y no se puede recalcular.
+            # shortcut: asi no se puede vaciar un dorsal ya guardado; cambiarlo si el formulario de la US-240 lo pide.
             cursor.execute(
                 """
                 UPDATE jugadorPartido
@@ -319,6 +321,8 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
                     T2C = ?, T2L = ?, T3C = ?, T3L = ?, T1C = ?, T1L = ?,
                     rebotesDef = ?, rebotesOf = ?, asistencias = ?, recuperos = ?, perdidas = ?,
                     taponesRecibidos = ?, taponesRealizados = ?, faltasRecibidas = ?, faltasCometidas = ?,
+                    dorsal = COALESCE(?, dorsal), titular = COALESCE(?, titular),
+                    valoracion = COALESCE(?, valoracion), masMenos = COALESCE(?, masMenos),
                     sync_id = ?, updated_at = ?, deleted_at = NULL
                 WHERE idJugador = ? AND idPartido = ?;
                 """,
@@ -341,6 +345,10 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
                     bs.taponesRealizados,
                     bs.faltasRecibidas,
                     bs.faltasCometidas,
+                    bs.dorsal,
+                    bs.titular,
+                    bs.valoracion,
+                    bs.masMenos,
                     sync_id,
                     ahora,
                     bs.idJugador,
@@ -358,8 +366,9 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
              T2C, T2L, T3C, T3L, T1C, T1L,
              rebotesDef, rebotesOf, asistencias, recuperos, perdidas,
              taponesRecibidos, taponesRealizados, faltasRecibidas, faltasCometidas,
+             dorsal, titular, valoracion, masMenos,
              sync_id, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 bs.idJugador,
@@ -382,6 +391,10 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
                 bs.taponesRealizados,
                 bs.faltasRecibidas,
                 bs.faltasCometidas,
+                bs.dorsal,
+                bs.titular,
+                bs.valoracion,
+                bs.masMenos,
                 sync_id,
                 ahora,
             ),
@@ -660,20 +673,30 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
         Returns:
             list[BoxscoreFila]: Filas de estadisticas por jugador y club (lista vacia si no hay datos).
         """
-        cursor = self.conexion.cursor()
+        query = "SELECT * FROM v_boxscore_completo WHERE id_partido = ? ORDER BY id_club, puntos DESC, nombre_jugador;"
+        return self._filas_boxscore(self.conexion.execute(query, (id_partido,)))
 
-        query = """
-        SELECT
-            id_partido, id_jugador, id_club, nombre_jugador, nombre_club,
-            minutos_jugados, puntos, t2c, t2l, t3c, t3l, t1c, t1l,
-            rebotes_def, rebotes_of, rebotes_totales, asistencias, recuperos, perdidas,
-            tapones_recibidos, tapones_realizados, faltas_recibidas, faltas_cometidas
-        FROM v_boxscore_completo
-        WHERE id_partido = ?
-        ORDER BY id_club, puntos DESC, nombre_jugador;
+    def boxscore_por_jugador(self, id_jugador: int) -> list[BoxscoreFila]:
         """
-        cursor.execute(query, (id_partido,))
+        Devuelve las filas de un jugador en todos sus partidos, leyendo la vista `v_boxscore_completo` (US-408).
 
+        Args:
+            id_jugador (int): ID del jugador.
+
+        Returns:
+            list[BoxscoreFila]: Una fila por partido, del mas antiguo al mas reciente (lista vacia si no jugo).
+        """
+        query = """
+        SELECT b.*
+        FROM v_boxscore_completo AS b
+            INNER JOIN partido AS p ON p.idPartido = b.id_partido
+        WHERE b.id_jugador = ? AND p.deleted_at IS NULL
+        ORDER BY p.fecha, b.id_partido;
+        """
+        return self._filas_boxscore(self.conexion.execute(query, (id_jugador,)))
+
+    def _filas_boxscore(self, cursor: sqlite3.Cursor) -> list[BoxscoreFila]:
+        """Convierte cada fila de `v_boxscore_completo` en su entidad."""
         return [
             BoxscoreFila(
                 idPartido=row["id_partido"],
@@ -699,6 +722,10 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
                 taponesRealizados=row["tapones_realizados"],
                 faltasRecibidas=row["faltas_recibidas"],
                 faltasCometidas=row["faltas_cometidas"],
+                dorsal=row["dorsal"],
+                titular=None if row["titular"] is None else bool(row["titular"]),  # SQLite guarda 0 o 1
+                valoracion=row["valoracion"],
+                masMenos=row["mas_menos"],
             )
             for row in cursor.fetchall()
         ]
@@ -753,37 +780,64 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
             for row in cursor.fetchall()
         ]
 
-    def lideres_por_club(self, id_club: int, limite: int) -> list[LiderClub]:
+    def lideres_por_club(self, id_club: int) -> list[LiderClub]:
         """
-        Devuelve los jugadores del club ordenados por promedio de puntos, desde `v_lideres_club` (US-113).
+        Devuelve los totales de cada jugador y los puntos de sus ultimos 5 partidos, por promedio de puntos (US-113).
+
+        Los totales salen de `v_lideres_club`.
 
         Args:
             id_club (int): ID del club.
-            limite (int): Cuantos jugadores devolver como maximo.
 
         Returns:
             list[LiderClub]: Jugadores con al menos un partido en el club (lista vacia si no hay).
         """
         cursor = self.conexion.cursor()
+        ultimos: dict[int, list[int]] = {}
+        for id_jugador, puntos in cursor.execute(
+            """
+            SELECT idJugador, puntos
+            FROM (
+                SELECT jp.idJugador, jp.puntos,
+                       ROW_NUMBER() OVER (PARTITION BY jp.idJugador ORDER BY p.fecha DESC, p.idPartido DESC) AS orden
+                FROM jugadorPartido AS jp
+                    INNER JOIN partido AS p ON jp.idPartido = p.idPartido
+                WHERE jp.idClub = ? AND jp.deleted_at IS NULL AND p.deleted_at IS NULL
+            )
+            WHERE orden <= 5
+            ORDER BY orden DESC;
+            """,
+            (id_club,),
+        ):
+            ultimos.setdefault(id_jugador, []).append(puntos)
         cursor.execute(
             """
-            SELECT id_jugador, nombre_jugador, partidos_jugados, puntos_promedio, rebotes_promedio,
-                   asistencias_promedio
+            SELECT id_jugador, nombre_jugador, partidos_jugados, puntos, t2c, t2l, t3c, t3l, t1c, t1l,
+                   rebotes_of, rebotes_def, asistencias, faltas_cometidas, minutos
             FROM v_lideres_club
             WHERE id_club = ?
-            ORDER BY puntos_promedio DESC, nombre_jugador
-            LIMIT ?;
+            ORDER BY CAST(puntos AS REAL) / partidos_jugados DESC, nombre_jugador;
             """,
-            (id_club, limite),
+            (id_club,),
         )
         return [
             LiderClub(
                 idJugador=row["id_jugador"],
                 nombreJugador=row["nombre_jugador"],
                 partidosJugados=row["partidos_jugados"],
-                puntosPromedio=float(row["puntos_promedio"]),
-                rebotesPromedio=float(row["rebotes_promedio"]),
-                asistenciasPromedio=float(row["asistencias_promedio"]),
+                puntos=row["puntos"],
+                t2c=row["t2c"],
+                t2l=row["t2l"],
+                t3c=row["t3c"],
+                t3l=row["t3l"],
+                t1c=row["t1c"],
+                t1l=row["t1l"],
+                rebotesOf=row["rebotes_of"],
+                rebotesDef=row["rebotes_def"],
+                asistencias=row["asistencias"],
+                faltasCometidas=row["faltas_cometidas"],
+                minutos=row["minutos"],
+                ultimosPuntos=ultimos[row["id_jugador"]],
             )
             for row in cursor.fetchall()
         ]

@@ -16,6 +16,9 @@ class EstadisticaInputDTO:
 
     Para el equipo propio `idJugador` es obligatorio. Para el rival (US-113) puede ser None: entonces el
     jugador se identifica por `nombre` y `apellido` dentro del club rival y, si no existe, se crea.
+
+    `dorsal`, `titular`, `valoracion` y `masMenos` son opcionales (US-233). Al editar un partido, None deja el valor
+    que ya estaba guardado.
     """
 
     idJugador: int | None
@@ -38,6 +41,10 @@ class EstadisticaInputDTO:
     faltasCometidas: int = 0
     nombre: str = ""
     apellido: str = ""
+    dorsal: str | None = None
+    titular: bool | None = None
+    valoracion: int | None = None
+    masMenos: int | None = None
 
 
 @dataclass
@@ -138,6 +145,10 @@ class BoxscoreFilaDTO:
     taponesRealizados: int
     faltasRecibidas: int
     faltasCometidas: int
+    dorsal: str | None = None
+    titular: bool | None = None
+    valoracion: int | None = None
+    masMenos: int | None = None
 
 
 @dataclass
@@ -170,10 +181,21 @@ class TotalesEquipoFilaDTO:
 
 @dataclass
 class LiderClubDTO:
-    """Sale de ListarLideresClubUseCase: promedios de un jugador en los partidos de su club (US-113)."""
+    """Sale de ListarLideresClubUseCase: totales de un jugador en los partidos de su club (US-113)."""
 
+    idJugador: int
     nombreJugador: str
     partidosJugados: int
-    puntosPromedio: float
-    rebotesPromedio: float
-    asistenciasPromedio: float
+    puntos: int
+    t2c: int
+    t2l: int
+    t3c: int
+    t3l: int
+    t1c: int
+    t1l: int
+    rebotesOf: int
+    rebotesDef: int
+    asistencias: int
+    faltasCometidas: int
+    minutos: float
+    ultimosPuntos: list[int]  # los de sus ultimos 5 partidos en el club, del mas viejo al mas nuevo

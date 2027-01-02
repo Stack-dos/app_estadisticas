@@ -1,3 +1,5 @@
+from dataclasses import astuple
+
 import pytest
 
 from aplicacion.casos_uso.cargar_partido import CargarPartidoUseCase
@@ -344,13 +346,51 @@ def test_reintentar_despues_del_fallo_no_duplica(db_conexion):
     assert _contar(db_conexion, "SELECT COUNT(*) FROM jugador WHERE apellido = 'Inventado'") == 1
 
 
-def test_lideres_por_club_promedia_desde_la_vista(db_conexion):
-    lideres = SqlitePartidoRepositorio(db_conexion).lideres_por_club(1, 3)
+def test_lideres_por_club_suma_cada_columna_y_ordena_por_promedio(db_conexion):
+    lideres = SqlitePartidoRepositorio(db_conexion).lideres_por_club(1)
 
-    assert 0 < len(lideres) <= 3
-    promedios = [lider.puntosPromedio for lider in lideres]
+    promedios = [lider.puntos / lider.partidosJugados for lider in lideres]
     assert promedios == sorted(promedios, reverse=True)
-    assert all(lider.partidosJugados >= 1 for lider in lideres)
+    sumas = db_conexion.execute(
+        "SELECT idJugador, COUNT(*), SUM(puntos), SUM(T2C), SUM(T2L), SUM(T3C), SUM(T3L), SUM(T1C), SUM(T1L), "
+        "SUM(rebotesOf), SUM(rebotesDef), SUM(asistencias), SUM(faltasCometidas), SUM(minutosJugados) "
+        "FROM jugadorPartido JOIN partido USING (idPartido) "
+        "WHERE idClub = 1 AND jugadorPartido.deleted_at IS NULL GROUP BY idJugador"
+    ).fetchall()
+    assert lideres
+    assert {(lider.idJugador, *astuple(lider)[2:-1]) for lider in lideres} == {tuple(suma) for suma in sumas}
+
+
+def test_lideres_por_club_trae_los_ultimos_5_puntajes_en_orden_de_fecha(db_conexion):
+    def cargar(fecha: str, dobles: int) -> None:
+        partido = PartidoDTO(fecha=fecha, idCompetencia=1, idCategoria=1, idClubLocal=1, idClubVisitante=2)
+        _uc_cargar(db_conexion).ejecutar(partido, _propio(dobles), TotalesEquipoDTO(idClub=2, puntos=99))
+
+    # Se cargan desordenados: vale la fecha. Son 6, asi que el mas viejo queda afuera
+    for dia, dobles in [(6, 6), (1, 1), (3, 3), (5, 5), (2, 2), (4, 4)]:
+        cargar(f"2099-01-0{dia}", dobles)
+
+    lideres = SqlitePartidoRepositorio(db_conexion).lideres_por_club(1)
+
+    assert next(lider for lider in lideres if lider.idJugador == 1).ultimosPuntos == [4, 6, 8, 10, 12]
+    assert all(len(lider.ultimosPuntos) == min(5, lider.partidosJugados) for lider in lideres)
+
+
+def test_boxscore_por_jugador_trae_sus_partidos_en_orden_de_fecha(db_conexion):
+    repo = SqlitePartidoRepositorio(db_conexion)
+    viejo = _uc_cargar(db_conexion).ejecutar(
+        PartidoDTO(fecha="2001-01-01", idCompetencia=1, idCategoria=1, idClubLocal=1, idClubVisitante=2),
+        _propio(),
+        TotalesEquipoDTO(idClub=2, puntos=40),
+    )  # el ultimo en cargarse es el mas antiguo
+
+    filas = repo.boxscore_por_jugador(1)
+
+    assert (filas[0].idPartido, filas[0].puntos) == (viejo.idPartido, 12)
+    assert {fila.idJugador for fila in filas} == {1}
+    assert len(filas) == _contar(db_conexion, "SELECT COUNT(*) FROM jugadorPartido WHERE idJugador = 1")
+    assert len(filas) > 1
+    assert repo.boxscore_por_jugador(9999) == []
 
 
 # ----------------------------------------------------------------------------- US-114: rival nuevo, editar y eliminar

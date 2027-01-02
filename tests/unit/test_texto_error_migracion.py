@@ -3,8 +3,8 @@
 from pathlib import Path
 
 import config.rutas as r
+from infraestructura.errores_usuario import texto_error_migracion
 from infraestructura.persistencia.migraciones import MigracionError
-from infraestructura.ui.flet.app import texto_error_migracion
 
 
 def test_con_copia_muestra_la_ruta_y_no_promete_nada():

@@ -38,7 +38,7 @@ Seguimos una regla única y consistente para los tipos de retorno. **Memorizarla
 | Tipo de operación     | Retorno esperado               | Ejemplo                                     |
 | --------------------- | ------------------------------ | ------------------------------------------- |
 | Búsqueda individual   | `Entidad \| None`              | `buscar_por_id(1)` → `Jugador` o `None`     |
-| Búsqueda de colección | `list[Entidad]` (nunca `None`) | `obtener_todos()` → `[...]` o `[]`          |
+| Búsqueda de colección | `list[Entidad]` (nunca `None`) | `buscar_por_club(7)` → `[...]` o `[]`       |
 | Escritura exitosa     | `Entidad` (con ID asignado)    | `guardar(j)` → `Jugador(idJugador=42, ...)` |
 | Escritura fallida     | `None` (error de DB)           | `guardar(j)` → `None`                       |
 | Error de negocio      | `raise ErrorDeDominio(...)`    | una regla de dominio → lanza su excepción |
@@ -54,33 +54,33 @@ Seguimos una regla única y consistente para los tipos de retorno. **Memorizarla
 │                    CAPA DE APLICACIÓN                       │
 │              (Casos de Uso / Servicios)                     │
 │                                                             │
-│   caso_de_uso = RegistrarEntrenador(entrenador_repo)        │
-│   entrenador_repo.guardar(entrenador)                       │
+│   uc = RegistrarJugadorUseCase(repo)                        │
+│   repo.guardar(jugador)                                     │
 └───────────────────────┬─────────────────────────────────────┘
                         │  depende de (inyección)
                         ▼
 ┌─────────────────────────────────────────────────────────────┐
 │                    CAPA DE DOMINIO                          │
-│          src/dominio/repositorios/entrenador_repositorio.py │
+│          src/dominio/repositorios/jugador_repositorio.py    │
 │                                                             │
-│   class EntrenadorRepositorio(ABC):        ◄── CONTRATO     │
+│   class JugadorRepositorio(ABC):           ◄── CONTRATO     │
 │       @abstractmethod                                       │
-│       def guardar(self, e: Entrenador) -> Entrenador | None │
+│       def guardar(self, jugador: Jugador) -> Jugador | None │
 │       @abstractmethod                                       │
-│       def buscar_por_id(self, id: int) -> Entrenador | None │
+│       def buscar_por_id(self, id_jugador) -> Jugador | None │
 └───────────────────────┬─────────────────────────────────────┘
                         │  implementa
                         ▼
 ┌─────────────────────────────────────────────────────────────┐
 │                 CAPA DE INFRAESTRUCTURA                     │
 │    src/infraestructura/repositorios/                        │
-│    sqlite_entrenador_repositorio.py                         │
+│    sqlite_jugador_repositorio.py                            │
 │                                                             │
-│   class SqliteEntrenadorRepositorio(EntrenadorRepositorio): │
+│   class SqliteJugadorRepositorio(JugadorRepositorio):       │
 │       def __init__(self, conexion: sqlite3.Connection)      │
-│       def _row_to_entity(self, row) -> Entrenador           │
-│       def guardar(self, e: Entrenador) -> Entrenador | None │
-│       def buscar_por_id(self, id: int) -> Entrenador | None │
+│       def _row_to_entity(self, row) -> Jugador              │
+│       def guardar(self, jugador: Jugador) -> Jugador | None │
+│       def buscar_por_id(self, id_jugador) -> Jugador | None │
 └─────────────────────────────────────────────────────────────┘
 ```
 

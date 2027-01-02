@@ -31,6 +31,7 @@ from aplicacion.dtos.ingest_dto import (
 from aplicacion.dtos.partido_dto import BoxscoreDTO, CuartoDTO, EstadisticaInputDTO, PartidoDTO
 from aplicacion.servicios.unidad_de_trabajo import UnidadDeTrabajo
 from aplicacion.servicios.validar_totales import COLUMNAS, validar_totales
+from dominio.entidades.partido import CAMPOS_OPCIONALES_BOXSCORE
 from dominio.exceptions import DatoInvalidoError, PartidoYaCargadoError
 from dominio.repositorios.partido_repositorio import PartidoRepositorio
 from utils import fecha_iso, id_persistido
@@ -39,7 +40,7 @@ from utils import fecha_iso, id_persistido
 logger = logging.getLogger(__name__)
 
 # Las columnas de la planilla que pasan tal cual al boxscore; `minutos` cambia de nombre (`minutosJugados`).
-_CAMPOS_ESTADISTICA = tuple(c for c in COLUMNAS if c != "minutos")
+_CAMPOS_ESTADISTICA = (*(c for c in COLUMNAS if c != "minutos"), *CAMPOS_OPCIONALES_BOXSCORE)
 
 
 def _equipos(planilla: PlanillaPartidoDTO, invertir: bool) -> tuple[EquipoPlanillaDTO, EquipoPlanillaDTO]:

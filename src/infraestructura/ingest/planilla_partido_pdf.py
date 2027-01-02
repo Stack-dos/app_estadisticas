@@ -32,10 +32,11 @@ LINEA_ENCABEZADOS = " ".join(ENCABEZADOS[1:])  # sin `Num.`, que el PDF deja en 
 INICIO_ENTRENADOR = "Entrenador:"
 CANTIDAD_VALORES = len(ENCABEZADOS) - 2  # todos menos `Num.` y `Nombre`
 
-# Lo que el PDF agrega alrededor del nombre. La | separa dos alternativas:
-# - ^(\d+\s+)?\*? : al principio (^), el dorsal con su espacio y el asterisco; el ? hace opcional a cada uno.
-# - \s*\(CAP\)$   : al final ($), `(CAP)`; las barras son para que los parentesis sean texto y no un grupo.
-MARCAS_DEL_NOMBRE = re.compile(r"^(\d+\s+)?\*?|\s*\(CAP\)$")
+# Lo que el PDF agrega alrededor del nombre, ademas del asterisco de los titulares (que lo lee `armar_fila`):
+# - ^\d+\s+     : al principio (^), el dorsal y los espacios que lo separan del nombre.
+# - \s*\(CAP\)$ : al final ($), `(CAP)`; las barras son para que los parentesis sean texto y no un grupo.
+DORSAL = re.compile(r"^\d+\s+")
+CAPITAN = re.compile(r"\s*\(CAP\)$")
 
 
 def leer_planilla_pdf(ruta: Path) -> PlanillaPartidoDTO:
@@ -94,7 +95,8 @@ def _leer_equipo(club: str, lineas: Iterator[str]) -> EquipoPlanillaDTO:
         for linea in _sin_repetidas(lineas, [club, LINEA_GRUPOS])
         if not linea.startswith(INICIO_ENTRENADOR)
     )
-    return armar_equipo(_con_guiones(club), map(_separar_celdas, _sin_repetidas(filas, [LINEA_ENCABEZADOS])))
+    celdas = map(_separar_celdas, _sin_repetidas(filas, [LINEA_ENCABEZADOS]))
+    return armar_equipo(_con_guiones(club), celdas, marca_titulares=True)
 
 
 def _separar_celdas(linea: str) -> Sequence[str]:
@@ -104,8 +106,10 @@ def _separar_celdas(linea: str) -> Sequence[str]:
     Corta desde la derecha porque el nombre tiene una cantidad variable de palabras y los valores son siempre 20.
     Si faltara uno, una palabra del nombre caeria en `MIN` y `armar_fila` la rechaza: no se corren en silencio.
     """
-    nombre, *valores = linea.rsplit(maxsplit=CANTIDAD_VALORES)
-    return ["", MARCAS_DEL_NOMBRE.sub("", nombre), *valores]
+    jugador, *valores = linea.rsplit(maxsplit=CANTIDAD_VALORES)
+    nombre = DORSAL.sub("", jugador)
+    dorsal = jugador.removesuffix(nombre)
+    return [dorsal, CAPITAN.sub("", nombre), *valores]
 
 
 def _unir_titulo(lineas: Sequence[str]) -> str:

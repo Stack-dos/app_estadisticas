@@ -1,6 +1,6 @@
 """Levanta la API local: un puerto libre en 127.0.0.1, un token por arranque y uvicorn en otro hilo (US-236).
 
-La ventana de escritorio (US-242) va a usar `ServidorLocal`. Para probar la API a mano: `make api`.
+La ventana de escritorio (`infraestructura/escritorio.py`) usa `ServidorLocal`. Para probar la API a mano: `make api`.
 """
 
 import os
@@ -41,6 +41,11 @@ class ServidorNoArrancoError(RuntimeError):
 def generar_token() -> str:
     """Un token nuevo por arranque: 32 bytes al azar, en un texto que se puede poner en una URL."""
     return secrets.token_urlsafe(32)
+
+
+def url_de_entrada(base: str, token: str) -> str:
+    """La direccion que abre la ventana. El token va despues del `#`: el navegador nunca manda esa parte al servidor."""
+    return f"{base}/#t={token}"
 
 
 def contexto_de_escritorio() -> ContextoApi:

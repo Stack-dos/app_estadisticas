@@ -114,7 +114,7 @@ para el tamaño actual del proyecto).
 
 Esta es la parte más interesante a largo plazo. Cuando el proyecto pase de "lo corro con
 `python src/main.py` desde mi entorno de desarrollo" a "lo distribuyo como un ejecutable que
-alguien más instala en su computadora" (PyInstaller o `flet build`), **ya no existe un `.env` de
+alguien más instala en su computadora" (PyInstaller), **ya no existe un `.env` de
 desarrollador** — el usuario final ni sabe qué es eso, y no tiene sentido pedirle que edite un
 archivo de texto con sintaxis de variables de entorno.
 
@@ -124,7 +124,7 @@ En ese escenario, la configuración pasa a vivir en un archivo tipo
 1. **Se genera automáticamente la primera vez que corre la app**, con valores por defecto
    sensatos (nivel de log INFO, ruta de DB en una carpeta estándar del usuario).
 2. El usuario puede editarlo a mano si quiere cambiar algo (o, más adelante, la propia GUI en
-   Flet podría tener una pantalla de "Configuración" que lo edite por él).
+   la interfaz podría tener una pantalla de "Configuración" que lo edite por él).
 
 La pieza clave del diseño: **el mismo módulo `Settings` que en desarrollo lee del `.env` puede,
 en el build empaquetado, leer de ese `config.json` en su lugar** — el resto de la aplicación

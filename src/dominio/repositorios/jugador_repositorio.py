@@ -71,3 +71,19 @@ class JugadorRepositorio(ABC):
     def listar_con_club_actual(self) -> list[JugadorConClub]:
         "Todos los jugadores de la base con su club vigente (o None), ordenados por apellido y nombre"
         pass
+
+    @abstractmethod
+    def partidos_en_comun(self, id_jugador: int, id_otro: int) -> list[str]:
+        "Los partidos que jugaron los dos, como texto para mostrar: '2026-05-10: Atenas vs Pesca' (US-234)"
+        pass
+
+    @abstractmethod
+    def contar_a_mover(self, id_queda: int, id_absorbido: int) -> tuple[int, int]:
+        "Cuantos partidos y cuantas listas de buena fe pasarian del absorbido al que queda (US-234)"
+        pass
+
+    @abstractmethod
+    def fusionar(self, id_queda: int, id_absorbido: int, vinculos: list[JugadorClub]) -> None:
+        """Pasa partidos y listas del absorbido al que queda, reemplaza los vinculos de los dos por `vinculos` y
+        elimina al absorbido (US-234). No puede haber partidos en comun: se revisa antes."""
+        pass
