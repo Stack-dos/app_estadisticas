@@ -1,13 +1,14 @@
 "use client";
 
 import { Merge, Search } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { AvisoError } from "@/components/aviso-error";
 import { DarDeBaja, EditarJugador, EliminarJugador } from "@/components/jugadores/acciones-jugador";
 import { AltaJugador } from "@/components/jugadores/alta-jugador";
 import { FusionarJugador, PosiblesDuplicados } from "@/components/jugadores/fusionar-jugador";
 import { NombreJugador } from "@/components/jugadores/nombre-jugador";
+import { UltimosPuntos } from "@/components/jugadores/ultimos-puntos";
 import { Opciones } from "@/components/opciones";
 import { Pagina } from "@/components/pagina";
 import { type Columna, TablaDatos } from "@/components/tabla-datos";
@@ -16,9 +17,10 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { type Club, usePlantel } from "@/lib/api/clubes";
 import { type Jugador, type JugadorConClub, useTodosLosJugadores } from "@/lib/api/jugadores";
-import { useLideres } from "@/lib/api/partidos";
+import { type Lider, useLideres } from "@/lib/api/partidos";
 import { useSesion } from "@/lib/api/sesion";
-import { coincide, textoFecha } from "@/lib/texto";
+import { textoMinutos } from "@/lib/minutos";
+import { coincide, decimal } from "@/lib/texto";
 
 const ALCANCES = [
   { valor: "club", texto: "Del club" },
@@ -26,14 +28,14 @@ const ALCANCES = [
 ] as const;
 type Alcance = (typeof ALCANCES)[number]["valor"];
 
-/** El plantel del club activo: buscar, sumar, corregir y dar de baja (US-112). */
+/** El plantel del club activo, con lo que promedia cada uno: buscar, sumar, corregir y dar de baja (US-112). */
 export default function Jugadores() {
   const club = useSesion().data?.club_activo;
   const [alcance, setAlcance] = useState<Alcance>("club");
   const [busqueda, setBusqueda] = useState("");
   if (!club) return null; // el marco ya lleva a elegir uno
   return (
-    <Pagina titulo="Jugadores" subtitulo={`Plantel de ${club.nombre}`} acciones={<AltaJugador club={club} />}>
+    <Pagina titulo="Jugadores" subtitulo={`Plantel de ${club.nombre}. Los números son por partido.`} acciones={<AltaJugador club={club} />}>
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative w-full max-w-sm">
           <Search aria-hidden className="absolute top-3.5 left-4 size-5 text-muted-foreground" />
@@ -80,24 +82,35 @@ const ANIO = {
 
 function Plantel({ club, busqueda }: ListaProps) {
   const pedido = usePlantel(club.idClub);
-  const lideres = useLideres(club.idClub); // de aca sale el ultimo partido de cada uno
+  const lideres = useLideres(club.idClub); // de aca salen los numeros de cada uno
   const error = pedido.error ?? lideres.error;
   if (error) {
     return <FalloLista error={error} alReintentar={() => void Promise.all([pedido.mutate(), lideres.mutate()])} />;
   }
   if (!pedido.data || !lideres.data) return <Skeleton className="h-64" />;
   const plantel = pedido.data;
-  const ultimos = new Map(lideres.data.map((lider) => [lider.idJugador, lider.ultimoPartido]));
+  const numeros = new Map(lideres.data.map((lider) => [lider.idJugador, lider]));
+  // Solo los que estan en la tabla: alguien que ya se fue del club no achica las barras de los demas
+  const maximo = Math.max(0, ...plantel.flatMap(({ id }) => numeros.get(id)?.ultimosPuntos ?? []));
+  const numero = (titulo: string, valor: (lider: Lider) => ReactNode): Columna<Jugador> => ({
+    titulo,
+    celda: ({ id }) => {
+      const lider = numeros.get(id);
+      return lider ? valor(lider) : "—"; // todavia no jugo
+    },
+    numerica: true,
+  });
   const columnas: Columna<Jugador>[] = [
     JUGADOR_PROPIO,
     ANIO,
+    numero("PJ", (l) => l.partidosJugados),
+    numero("Min", (l) => textoMinutos(l.minutos / l.partidosJugados)),
+    numero("PTS", (l) => <b>{decimal(l.puntos / l.partidosJugados)}</b>),
+    numero("REB", (l) => decimal((l.rebotesOf + l.rebotesDef) / l.partidosJugados)),
+    numero("AST", (l) => decimal(l.asistencias / l.partidosJugados)),
     {
-      titulo: "Último partido",
-      celda: ({ id }) => {
-        const fecha = ultimos.get(id);
-        return fecha ? textoFecha(fecha, { day: "numeric", month: "short", year: "numeric" }) : "—";
-      },
-      numerica: true,
+      ...numero("Últimos 5", (l) => <UltimosPuntos puntos={l.ultimosPuntos} maximo={maximo} />),
+      numerica: false,
     },
     {
       titulo: "Acciones",

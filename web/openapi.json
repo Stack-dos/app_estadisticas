@@ -7469,9 +7469,16 @@
             "type": "integer",
             "title": "Faltascometidas"
           },
-          "ultimoPartido": {
-            "type": "string",
-            "title": "Ultimopartido"
+          "minutos": {
+            "type": "number",
+            "title": "Minutos"
+          },
+          "ultimosPuntos": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Ultimospuntos"
           }
         },
         "type": "object",
@@ -7490,7 +7497,8 @@
           "rebotesDef",
           "asistencias",
           "faltasCometidas",
-          "ultimoPartido"
+          "minutos",
+          "ultimosPuntos"
         ],
         "title": "LiderClubDTO",
         "description": "Sale de ListarLideresClubUseCase: totales de un jugador en los partidos de su club (US-113)."

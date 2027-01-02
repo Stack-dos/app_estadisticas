@@ -782,7 +782,9 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
 
     def lideres_por_club(self, id_club: int) -> list[LiderClub]:
         """
-        Devuelve los totales de cada jugador, ordenados por promedio de puntos, desde `v_lideres_club` (US-113).
+        Devuelve los totales de cada jugador y los puntos de sus ultimos 5 partidos, por promedio de puntos (US-113).
+
+        Los totales salen de `v_lideres_club`.
 
         Args:
             id_club (int): ID del club.
@@ -791,10 +793,27 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
             list[LiderClub]: Jugadores con al menos un partido en el club (lista vacia si no hay).
         """
         cursor = self.conexion.cursor()
+        ultimos: dict[int, list[int]] = {}
+        for id_jugador, puntos in cursor.execute(
+            """
+            SELECT idJugador, puntos
+            FROM (
+                SELECT jp.idJugador, jp.puntos,
+                       ROW_NUMBER() OVER (PARTITION BY jp.idJugador ORDER BY p.fecha DESC, p.idPartido DESC) AS orden
+                FROM jugadorPartido AS jp
+                    INNER JOIN partido AS p ON jp.idPartido = p.idPartido
+                WHERE jp.idClub = ? AND jp.deleted_at IS NULL AND p.deleted_at IS NULL
+            )
+            WHERE orden <= 5
+            ORDER BY orden DESC;
+            """,
+            (id_club,),
+        ):
+            ultimos.setdefault(id_jugador, []).append(puntos)
         cursor.execute(
             """
             SELECT id_jugador, nombre_jugador, partidos_jugados, puntos, t2c, t2l, t3c, t3l, t1c, t1l,
-                   rebotes_of, rebotes_def, asistencias, faltas_cometidas, ultimo_partido
+                   rebotes_of, rebotes_def, asistencias, faltas_cometidas, minutos
             FROM v_lideres_club
             WHERE id_club = ?
             ORDER BY CAST(puntos AS REAL) / partidos_jugados DESC, nombre_jugador;
@@ -817,7 +836,8 @@ class SqlitePartidoRepositorio(PartidoRepositorio):
                 rebotesDef=row["rebotes_def"],
                 asistencias=row["asistencias"],
                 faltasCometidas=row["faltas_cometidas"],
-                ultimoPartido=row["ultimo_partido"],
+                minutos=row["minutos"],
+                ultimosPuntos=ultimos[row["id_jugador"]],
             )
             for row in cursor.fetchall()
         ]

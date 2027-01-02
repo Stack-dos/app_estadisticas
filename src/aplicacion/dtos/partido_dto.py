@@ -197,4 +197,5 @@ class LiderClubDTO:
     rebotesDef: int
     asistencias: int
     faltasCometidas: int
-    ultimoPartido: str
+    minutos: float
+    ultimosPuntos: list[int]  # los de sus ultimos 5 partidos en el club, del mas viejo al mas nuevo

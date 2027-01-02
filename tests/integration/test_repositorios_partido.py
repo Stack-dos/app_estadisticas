@@ -353,12 +353,27 @@ def test_lideres_por_club_suma_cada_columna_y_ordena_por_promedio(db_conexion):
     assert promedios == sorted(promedios, reverse=True)
     sumas = db_conexion.execute(
         "SELECT idJugador, COUNT(*), SUM(puntos), SUM(T2C), SUM(T2L), SUM(T3C), SUM(T3L), SUM(T1C), SUM(T1L), "
-        "SUM(rebotesOf), SUM(rebotesDef), SUM(asistencias), SUM(faltasCometidas), MAX(fecha) "
+        "SUM(rebotesOf), SUM(rebotesDef), SUM(asistencias), SUM(faltasCometidas), SUM(minutosJugados) "
         "FROM jugadorPartido JOIN partido USING (idPartido) "
         "WHERE idClub = 1 AND jugadorPartido.deleted_at IS NULL GROUP BY idJugador"
     ).fetchall()
     assert lideres
-    assert {(lider.idJugador, *astuple(lider)[2:]) for lider in lideres} == {tuple(suma) for suma in sumas}
+    assert {(lider.idJugador, *astuple(lider)[2:-1]) for lider in lideres} == {tuple(suma) for suma in sumas}
+
+
+def test_lideres_por_club_trae_los_ultimos_5_puntajes_en_orden_de_fecha(db_conexion):
+    def cargar(fecha: str, dobles: int) -> None:
+        partido = PartidoDTO(fecha=fecha, idCompetencia=1, idCategoria=1, idClubLocal=1, idClubVisitante=2)
+        _uc_cargar(db_conexion).ejecutar(partido, _propio(dobles), TotalesEquipoDTO(idClub=2, puntos=99))
+
+    # Se cargan desordenados: vale la fecha. Son 6, asi que el mas viejo queda afuera
+    for dia, dobles in [(6, 6), (1, 1), (3, 3), (5, 5), (2, 2), (4, 4)]:
+        cargar(f"2099-01-0{dia}", dobles)
+
+    lideres = SqlitePartidoRepositorio(db_conexion).lideres_por_club(1)
+
+    assert next(lider for lider in lideres if lider.idJugador == 1).ultimosPuntos == [4, 6, 8, 10, 12]
+    assert all(len(lider.ultimosPuntos) == min(5, lider.partidosJugados) for lider in lideres)
 
 
 def test_boxscore_por_jugador_trae_sus_partidos_en_orden_de_fecha(db_conexion):
