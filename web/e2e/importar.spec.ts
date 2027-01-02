@@ -6,7 +6,7 @@ import { expect, test } from "./app";
 const FIXTURES = path.join(__dirname, "../../tests/integration/fixtures");
 const CAPTURAS = process.env.CAPTURAS; // con una carpeta, guarda como se ve cada pantalla
 
-test("importar una tanda: un partido revisado, su PDF repetido y otro que ya estaba", async ({ page, api }) => {
+test("importar una tanda: un partido revisado, su PDF repetido y otro del mismo cruce; otra vez, ya estaban", async ({ page, api }) => {
   const foto = async (nombre: string) => {
     await page.waitForTimeout(CAPTURAS ? 600 : 0); // que termine la animacion de entrada
     if (CAPTURAS) await page.screenshot({ path: path.join(CAPTURAS, `${nombre}.png`), fullPage: true });
@@ -46,11 +46,11 @@ test("importar una tanda: un partido revisado, su PDF repetido y otro que ya est
   await expect(page.getByRole("status")).toContainText("Partido importado");
   await expect(excel).toContainText("Importado");
 
-  // El otro es el mismo partido con otro anio en el titulo: entre archivos parece distinto, pero la base lo frena
+  // El otro es de los mismos clubes y queda con la misma fecha, pero con otro resultado: es otro partido
   await cabb.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Importar seleccionados (1)" }).click();
-  await expect(page.getByRole("status")).toContainText("Tanda terminada: 1 importado, 1 ya cargado");
-  await expect(cabb).toContainText("Ya cargado");
+  await expect(page.getByRole("status")).toContainText("Tanda terminada: 2 importados, 0 ya cargados");
+  await expect(cabb).toContainText("Importado");
   await foto("3-terminada");
 
   // El partido importado aparece en Partidos, con su resultado
@@ -58,7 +58,22 @@ test("importar una tanda: un partido revisado, su PDF repetido y otro que ya est
   await foto("4-partidos");
   await page.goto("/partidos/importar/");
 
-  // Otra vez el mismo archivo: la vista previa avisa que ya esta
+  // Otra vez los dos en una tanda: ninguno se duplica
+  await page
+    .getByLabel("Planillas de partido")
+    .setInputFiles(
+      ["planilla_partido_anonima.xlsx", "planilla_partido_cabb_2024_anonima.xlsx"].map((n) => path.join(FIXTURES, n)),
+    );
+  await expect(page.getByText("Leyendo…")).toHaveCount(0);
+  await page.getByLabel("Competencia").selectOption(`Liga ${sufijo} (2026)`);
+  await page.getByLabel("Categoría").selectOption(`U15 ${sufijo}`);
+  await page.getByLabel("Fecha del partido").fill("2026-05-01");
+  for (const repetida of [excel, cabb]) await repetida.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Importar seleccionados (2)" }).click();
+  await expect(page.getByRole("status")).toContainText("Tanda terminada: 0 importados, 2 ya cargados");
+  await page.goto("/partidos/importar/");
+
+  // Un solo archivo: la vista previa avisa que ya esta
   await page.getByLabel("Planillas de partido").setInputFiles(path.join(FIXTURES, "planilla_partido_anonima.xlsx"));
   await page.getByLabel("Competencia").selectOption(`Liga ${sufijo} (2026)`);
   await page.getByLabel("Categoría").selectOption(`U15 ${sufijo}`);

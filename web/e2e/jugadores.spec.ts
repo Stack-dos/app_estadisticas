@@ -69,13 +69,13 @@ test("fusionar a dos que se llaman igual y a uno con apodo", async ({ page, api 
   await expect(fila("Luquitas")).toBeVisible();
   await page.getByRole("radio", { name: "En todos los clubes" }).check();
 
-  await page.getByText("Posibles duplicados (1)").click();
+  await page.getByText(/^Posibles duplicados \(\d+\)/).click(); // la base es de todos los tests: puede haber otros
   await page.getByRole("button", { name: new RegExp(`^Fusionar los dos Lucas ${apellido}`, "i") }).click();
   await dialogo.getByRole("radio", { name: `Lucas ${apellido}`, exact: false }).first().check();
   await expect(dialogo.getByText("1 vínculo con clubes")).toBeVisible();
   await dialogo.getByRole("button", { name: "Fusionar" }).click();
   await expect(dialogo).toBeHidden();
-  await expect(page.getByRole("button", { name: /^Fusionar los dos/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: new RegExp(`^Fusionar los dos Lucas ${apellido}`, "i") })).toHaveCount(0);
   await expect(fila("Lucas")).toHaveCount(1);
   await expect(fila("Lucas")).toContainText("2010"); // el año del que lo tenia
 
