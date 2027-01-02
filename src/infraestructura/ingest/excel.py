@@ -24,8 +24,11 @@ def filas_de_excel(ruta: Path) -> Iterator[Iterator[tuple[Any, ...]]]:
     except (zipfile.BadZipFile, KeyError) as e:
         # BadZipFile: no es un zip. KeyError: es un zip, pero no tiene las partes de un .xlsx.
         raise FormatoArchivoInvalidoError(f"No se pudo abrir '{ruta.name}' como un archivo de Excel.") from e
+    filas = libro.active.iter_rows(values_only=True)
     try:
-        yield libro.active.iter_rows(values_only=True)
+        yield filas
     finally:
-        # En modo read_only openpyxl deja el archivo abierto hasta cerrarlo (en Windows queda bloqueado)
+        # En modo read_only openpyxl deja el archivo abierto hasta cerrarlo (en Windows queda bloqueado). Las filas
+        # tambien lo retienen si se dejo de leer por la mitad.
+        filas.close()
         libro.close()

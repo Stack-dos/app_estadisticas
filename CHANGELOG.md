@@ -32,6 +32,8 @@ Los partidos están agrupados por mes, con el más nuevo arriba. Al abrir uno ve
 
 Al importar una planilla, la app guarda además el número de camiseta, los titulares, la valoración y el +/- cuando el archivo los trae. Los partidos que importaste con una versión anterior no tienen esos datos. Si no te acordás de las fechas de un torneo viejo, podés ponerles la misma a todas las planillas: dos partidos entre los mismos clubes se cargan los dos si el resultado es distinto, y solo se rechaza el que ya estaba cargado.
 
+El importador también entiende más planillas. Ahora lee las de las ligas provinciales, donde el club figura con su ciudad ("TIRO - Morteros") y el título no dice dónde se jugó, y las que alguien abrió y guardó en Excel, que a veces convierte los tiros en fechas: un 3/7 pasa a ser 3 de julio. La app recupera el dato solo si coincide con el porcentaje de al lado. Si una planilla no se puede leer, ahora te dice qué le falta en lugar de mostrar un error inesperado.
+
 ### Antes de actualizar
 
 En Windows, instalá la 1.2.0 encima de la que tenés. La app usa WebView2, un componente de Microsoft que Windows 11 ya trae; si te falta, el instalador lo agrega solo, y para eso necesita internet. En Linux ahora hace falta Ubuntu 24.04 o Debian 13, o una versión más nueva. Una vez que abras tus datos con la 1.2.0, la 1.1.0 ya no los va a poder abrir; la copia anterior queda en `~/.statspro/backups`.
